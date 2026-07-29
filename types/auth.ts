@@ -1,0 +1,41 @@
+export interface UserSettings {
+  theme?: "light" | "dark";
+  notifications?: boolean;
+}
+
+export interface UserProfile {
+  _id: string;
+  name: string;
+  email: string;
+  age: number | null;
+  phone: string | null;
+  avatar: string;
+  role: string;
+  settings?: UserSettings;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LoginCredentials {
+  email: string;
+  password?: string;
+  rememberMe?: boolean;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  otp: string;
+  newPassword?: string;
+}
+
+export interface RegisterCredentials {
+  name: string;
+  email: string;
+  password?: string;
+  confirmPassword?: string;
+  agreeToTerms?: boolean;
+}

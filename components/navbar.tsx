@@ -4,11 +4,54 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { Sparkles, Menu, X, ArrowRight, Sun, Moon } from "lucide-react";
+import { Sparkles, Menu, X, ArrowRight, Sun, Moon, User, LogOut, ChevronDown } from "lucide-react";
+import { getCookie, deleteCookie } from "@/lib/cookies";
+import { motion, AnimatePresence } from "framer-motion";
+import { usePathname } from "next/navigation";
+import { authService } from "@/services/auth";
+import { useAuthStore } from "@/hooks/auth/use-auth-store";
 
 export default function Navbar() {
+  const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const { user, setUser } = useAuthStore();
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+  const [hasToken, setHasToken] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+    setHasToken(!!getCookie("token"));
+  }, []);
+
+  const fetchProfile = async () => {
+    const token = getCookie("token");
+    if (!token) return;
+    try {
+      const userData = await authService.getProfile();
+      if (userData && userData.name) {
+        setUser(userData);
+      }
+    } catch (err) {
+      console.error("Error fetching user profile:", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+
+  useEffect(() => {
+    const handleProfileUpdate = () => {
+      fetchProfile();
+    };
+
+    window.addEventListener("profileUpdate", handleProfileUpdate);
+    return () => {
+      window.removeEventListener("profileUpdate", handleProfileUpdate);
+    };
+  }, []);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
@@ -57,8 +100,8 @@ export default function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        isScrolled
-          ? "py-4 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-zinc-200/50 dark:border-zinc-800/50 shadow-sm"
+        isScrolled || pathname !== "/"
+          ? "py-4 bg-zinc-100/95 dark:bg-black/95 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/80 shadow-md"
           : "py-6 bg-transparent"
       }`}
     >
@@ -96,20 +139,101 @@ export default function Navbar() {
           >
             {theme === "dark" ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
           </button>
-          <Link href="/login">
-            <button
-              type="button"
-              className="border border-indigo-600/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 hover:scale-105 hover:shadow-lg hover:shadow-indigo-600/30 active:scale-95 font-semibold px-4.5 py-1.5 rounded-lg transition-all duration-300 cursor-pointer text-sm"
-            >
-              Log In
-            </button>
-          </Link>
-          <Link href="/register">
-            <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-md shadow-indigo-600/10 px-5 rounded-lg group">
-              Get Started
-              <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Button>
-          </Link>
+          
+          {!isMounted ? (
+            <div className="h-9 w-36 bg-zinc-150/40 dark:bg-zinc-900/40 rounded-lg animate-pulse" />
+          ) : user ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                className="group flex items-center gap-2.5 p-1.5 rounded-xl border border-transparent hover:border-zinc-200/50 dark:hover:border-zinc-800/80 hover:bg-white/80 dark:hover:bg-zinc-900/80 hover:shadow-sm transition-all duration-200 active:scale-98 cursor-pointer text-zinc-700 dark:text-zinc-300 font-medium text-sm select-none"
+              >
+                {user.avatar ? (
+                  <img
+                    src={user.avatar}
+                    alt={user.name}
+                    className="w-8 h-8 rounded-full object-cover border border-zinc-200 dark:border-zinc-800 group-hover:scale-105 group-hover:ring-2 group-hover:ring-indigo-500/20 transition-all duration-200"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-600/10 group-hover:scale-105 group-hover:ring-2 group-hover:ring-indigo-500/20 transition-all duration-200">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <span className="max-w-[120px] truncate text-zinc-900 dark:text-zinc-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 font-semibold transition-colors">{user.name}</span>
+                <ChevronDown className={`h-4 w-4 text-zinc-500 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`} />
+              </button>
+
+              <AnimatePresence>
+                {isDropdownOpen && (
+                  <>
+                    {/* Click outside backdrop overlay */}
+                    <div 
+                      className="fixed inset-0 z-30" 
+                      onClick={() => setIsDropdownOpen(false)}
+                    />
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2.5 w-52 rounded-2xl bg-white/95 dark:bg-zinc-950/95 border border-zinc-200/80 dark:border-zinc-850/80 shadow-xl shadow-zinc-200/5 dark:shadow-black/60 py-2 z-45 backdrop-blur-md"
+                    >
+                      <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-900/60 mb-1.5">
+                        <p className="text-[10px] text-zinc-400 dark:text-zinc-500 font-bold uppercase tracking-wider">Signed in as</p>
+                        <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100 truncate mt-0.5">{user.name}</p>
+                      </div>
+
+                      <Link href="/profile" onClick={() => setIsDropdownOpen(false)} className="block px-2">
+                        <button
+                          type="button"
+                          className="w-full text-left px-3 py-2.5 text-sm text-zinc-650 dark:text-zinc-350 hover:bg-zinc-100/70 dark:hover:bg-zinc-900/80 hover:text-zinc-950 dark:hover:text-white rounded-xl transition-colors flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <User className="h-4.5 w-4.5 text-zinc-400 dark:text-zinc-500" />
+                          Profile
+                        </button>
+                      </Link>
+
+                      <div className="px-2 mt-1 pt-1 border-t border-zinc-100 dark:border-zinc-900/60">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDropdownOpen(false);
+                            deleteCookie("token");
+                            setUser(null);
+                            window.location.reload();
+                          }}
+                          className="w-full text-left px-3 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50/50 dark:hover:bg-red-950/20 rounded-xl transition-colors flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <LogOut className="h-4.5 w-4.5" />
+                          Sign Out
+                        </button>
+                      </div>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
+          ) : hasToken ? (
+            <div className="h-9 w-36 bg-zinc-150/40 dark:bg-zinc-900/40 rounded-lg animate-pulse" />
+          ) : (
+            <>
+              <Link href="/login">
+                <button
+                  type="button"
+                  className="border border-indigo-600/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 hover:scale-105 hover:shadow-lg hover:shadow-indigo-600/30 active:scale-95 font-semibold px-4.5 py-1.5 rounded-lg transition-all duration-300 cursor-pointer text-sm"
+                >
+                  Log In
+                </button>
+              </Link>
+              <Link href="/register">
+                <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-md shadow-indigo-600/10 px-5 rounded-lg group">
+                  Get Started
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile Navigation (Sheet) */}
@@ -150,21 +274,71 @@ export default function Navbar() {
                 </nav>
               </div>
 
-              <div className="flex flex-col gap-3">
-                <Link href="/login" className="w-full">
-                  <button
-                    type="button"
-                    className="w-full border border-indigo-600/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 active:scale-[0.98] transition-all duration-300 font-semibold py-2 rounded-lg text-sm cursor-pointer"
-                  >
-                    Log In
-                  </button>
-                </Link>
-                <Link href="/register" className="w-full">
-                  <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white">
-                    Get Started
-                  </Button>
-                </Link>
-              </div>
+              {!isMounted ? (
+                <div className="h-24 w-full bg-zinc-150/40 dark:bg-zinc-900/40 rounded-lg animate-pulse" />
+              ) : user ? (
+                <div className="flex flex-col gap-4 border-t border-zinc-100 dark:border-zinc-900 pt-6">
+                  <div className="flex items-center gap-3 px-1">
+                    {user.avatar ? (
+                      <img
+                        src={user.avatar}
+                        alt={user.name}
+                        className="w-10 h-10 rounded-full object-cover border border-zinc-200 dark:border-zinc-800"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-md shadow-indigo-600/10">
+                        {user.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="flex flex-col text-left">
+                      <span className="font-bold text-zinc-900 dark:text-white text-sm">{user.name}</span>
+                      <span className="text-xs text-zinc-500">Signed In</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2 mt-2">
+                    <Link href="/profile" className="w-full">
+                      <button
+                        type="button"
+                        className="w-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-850 text-zinc-800 dark:text-zinc-200 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <User className="h-4 w-4 text-zinc-500" />
+                        Profile
+                      </button>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        deleteCookie("token");
+                        setUser(null);
+                        window.location.reload();
+                      }}
+                      className="w-full border border-red-500/20 hover:bg-red-500/10 text-red-600 dark:text-red-400 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              ) : hasToken ? (
+                <div className="h-24 w-full bg-zinc-150/40 dark:bg-zinc-900/40 rounded-lg animate-pulse" />
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <Link href="/login" className="w-full">
+                    <button
+                      type="button"
+                      className="w-full border border-indigo-600/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 active:scale-[0.98] transition-all duration-300 font-semibold py-2 rounded-lg text-sm cursor-pointer"
+                    >
+                      Log In
+                    </button>
+                  </Link>
+                  <Link href="/register" className="w-full">
+                    <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white">
+                      Get Started
+                    </Button>
+                  </Link>
+                </div>
+              )}
             </SheetContent>
           </Sheet>
         </div>
