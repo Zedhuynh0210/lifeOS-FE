@@ -15,7 +15,9 @@ export function useLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [isUnverifiedGoogle, setIsUnverifiedGoogle] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   // Forgot / Reset password states
   const [authMode, setAuthMode] = useState<"login" | "forgot_email" | "reset_password">("login");
@@ -53,10 +55,9 @@ export function useLogin() {
 
     try {
       const data = await authService.login(formData);
-
       if (data.success) {
-        // Save JWT token in client-side cookies
-        const cookieDays = formData.rememberMe ? 30 : 7;
+        // Save security JWT token to client cookies for 7 days
+        const cookieDays = formData.rememberMe ? 7 : 1;
         setCookie("token", data.token, cookieDays);
 
         setSuccess(true);
@@ -69,8 +70,9 @@ export function useLogin() {
       } else {
         setError(data.message || "Login failed");
       }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred during login";
+      const errMsg = err.response?.data?.message || err.message || "An error occurred";
       setError(errMsg);
     } finally {
       setIsLoading(false);
@@ -83,18 +85,18 @@ export function useLogin() {
       setError("Email is required");
       return;
     }
+
     setIsLoading(true);
     setError("");
     try {
       const data = await authService.forgotPassword(forgotEmail);
-      if (data.success === true || data.success === 'true') {
-        setResetSuccessMessage(data.message || "Password reset code has been sent to your email.");
-        setError("");
-        setSuccess(false);
+      if (data.success) {
         setAuthMode("reset_password");
+        setError("");
       } else {
-        setError(data.message || "Failed to send reset code");
+        setError(data.message || "Failed to send OTP");
       }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       const errMsg = err.response?.data?.message || err.message || "An error occurred";
       setError(errMsg);
@@ -106,44 +108,80 @@ export function useLogin() {
   const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotOtp.trim()) {
-      setError("Verification code is required");
-      return;
-    }
-    if (forgotOtp.length !== 6) {
-      setError("Verification code must be exactly 6 digits");
+      setError("OTP is required");
       return;
     }
     if (!newPassword) {
       setError("New password is required");
       return;
     }
-    if (newPassword.length < 6) {
-      setError("New password must be at least 6 characters");
-      return;
-    }
+
     setIsLoading(true);
     setError("");
     try {
       const data = await authService.resetPassword({
         email: forgotEmail,
         otp: forgotOtp,
-        newPassword: newPassword
+        newPassword
       });
-      if (data.success === true || data.success === 'true') {
-        setForgotOtp("");
-        setNewPassword("");
-        setResetSuccessMessage(data.message || "Password reset successfully. You can now login with your new password.");
+      if (data.success) {
+        setResetSuccessMessage("Password reset successfully. You can now login.");
+        setSuccess(true);
         setError("");
-        setSuccess(false);
-        setAuthMode("login");
       } else {
         setError(data.message || "Failed to reset password");
       }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       const errMsg = err.response?.data?.message || err.message || "An error occurred";
       setError(errMsg);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async (realIdToken?: string) => {
+    if (!realIdToken) {
+      return "OPEN_MOCK";
+    }
+    setIsGoogleLoading(true);
+    setError("");
+    try {
+      const data = await authService.googleLogin(realIdToken);
+      if (data.success) {
+        if (data.isVerified === false) {
+          if (typeof window !== "undefined") {
+            localStorage.setItem("register_email", data.email);
+            localStorage.setItem("is_google_register", "true");
+          }
+          setIsUnverifiedGoogle(true);
+          setSuccess(true);
+          setError("");
+
+          // Redirect to verify page after 2 seconds
+          setTimeout(() => {
+            router.push("/verify");
+          }, 2000);
+        } else {
+          setCookie("token", data.token, 7);
+          setIsUnverifiedGoogle(false);
+          setSuccess(true);
+          setError("");
+          
+          // Auto navigate to homepage after 1.5 seconds
+          setTimeout(() => {
+            router.push("/");
+          }, 1500);
+        }
+      } else {
+        setError(data.message || "Google login failed");
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      const errMsg = err.response?.data?.message || err.message || "An error occurred during Google login";
+      setError(errMsg);
+    } finally {
+      setIsGoogleLoading(false);
     }
   };
 
@@ -156,6 +194,8 @@ export function useLogin() {
     success,
     setSuccess,
     isLoading,
+    isGoogleLoading,
+    isUnverifiedGoogle,
     authMode,
     setAuthMode,
     forgotEmail,
@@ -171,6 +211,7 @@ export function useLogin() {
     handleChange,
     handleSubmit,
     handleForgotPasswordSubmit,
-    handleResetPasswordSubmit
+    handleResetPasswordSubmit,
+    handleGoogleLogin
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { 
@@ -60,6 +61,8 @@ export default function EditProfileModal({
   handleUpdateProfile,
   profile
 }: EditProfileModalProps) {
+  const router = useRouter();
+
   return (
     <AnimatePresence>
       {showModal && (
@@ -308,7 +311,18 @@ export default function EditProfileModal({
 
               {/* Action Buttons */}
               <div className="flex gap-3 mt-4 border-t border-zinc-200 dark:border-zinc-800/40 pt-4">
-                {!isMandatoryUpdate && (
+                {isMandatoryUpdate ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      router.push("/");
+                    }}
+                    className="flex-1 py-4 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-all font-semibold rounded-xl"
+                  >
+                    Back
+                  </Button>
+                ) : (
                   <Button
                     type="button"
                     variant="outline"

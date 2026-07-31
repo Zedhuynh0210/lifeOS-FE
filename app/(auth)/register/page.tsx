@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { 
-  ArrowLeft, 
-  Sparkles, 
-  CheckCircle2 
+import {
+  ArrowLeft,
+  Sparkles,
+  CheckCircle2
 } from "lucide-react";
 
 // Hook
@@ -15,6 +16,7 @@ import { useRegister } from "@/hooks/auth/use-register";
 // Components
 import RegisterForm from "@/components/auth/register-form";
 import TermsModal from "@/components/auth/terms-modal";
+import MockGoogleModal from "@/components/auth/mock-google-modal";
 
 export default function RegisterPage() {
   const {
@@ -26,22 +28,34 @@ export default function RegisterPage() {
     error,
     setError,
     success,
+    isGoogleSuccess,
     isLoading,
+    isGoogleLoading,
     showTermsModal,
     setShowTermsModal,
     handleChange,
     handleSubmit,
-    acceptTerms
+    acceptTerms,
+    handleGoogleLogin
   } = useRegister();
+
+  const [showMockGoogle, setShowMockGoogle] = useState(false);
+
+  const onGoogleLoginClick = async (realIdToken?: string) => {
+    const result = await handleGoogleLogin(realIdToken);
+    if (result === "OPEN_MOCK") {
+      setShowMockGoogle(true);
+    }
+  };
 
   // Framer Motion Animation Variants
   const containerVariants: any = {
     hidden: { opacity: 0, y: 30 },
-    visible: { 
-      opacity: 1, 
+    visible: {
+      opacity: 1,
       y: 0,
-      transition: { 
-        duration: 0.6, 
+      transition: {
+        duration: 0.6,
         ease: [0.16, 1, 0.3, 1] as any,
         staggerChildren: 0.08
       }
@@ -50,8 +64,8 @@ export default function RegisterPage() {
 
   const itemVariants: any = {
     hidden: { opacity: 0, y: 15 },
-    visible: { 
-      opacity: 1, 
+    visible: {
+      opacity: 1,
       y: 0,
       transition: { duration: 0.4, ease: "easeOut" }
     }
@@ -59,17 +73,17 @@ export default function RegisterPage() {
 
   const errorVariants: any = {
     hidden: { opacity: 0, y: -10, height: 0 },
-    visible: { 
-      opacity: 1, 
-      y: 0, 
+    visible: {
+      opacity: 1,
+      y: 0,
       height: "auto",
-      transition: { type: "spring", stiffness: 500, damping: 30 } 
+      transition: { type: "spring", stiffness: 500, damping: 30 }
     },
-    exit: { 
-      opacity: 0, 
-      y: -10, 
+    exit: {
+      opacity: 0,
+      y: -10,
       height: 0,
-      transition: { duration: 0.2 } 
+      transition: { duration: 0.2 }
     }
   };
 
@@ -85,7 +99,7 @@ export default function RegisterPage() {
         <span>Back to main</span>
       </Link>
 
-      <motion.div 
+      <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="visible"
@@ -120,13 +134,15 @@ export default function RegisterPage() {
                 setShowConfirmPassword={setShowConfirmPassword}
                 error={error}
                 isLoading={isLoading}
+                isGoogleLoading={isGoogleLoading}
                 setShowTermsModal={setShowTermsModal}
                 itemVariants={itemVariants}
                 errorVariants={errorVariants}
+                handleGoogleLogin={onGoogleLoginClick}
               />
             ) : (
               // Success Screen with beautiful animations
-              <motion.div 
+              <motion.div
                 key="success-message"
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -137,16 +153,29 @@ export default function RegisterPage() {
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-zinc-900 dark:text-white">Registration Successful!</h3>
+                  <h3 className="text-xl font-bold text-zinc-900 dark:text-white">
+                    {isGoogleSuccess ? "Login Successful!" : "Registration Successful!"}
+                  </h3>
                   <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-2 max-w-xs mx-auto">
-                    Please check your email for the verification code. Redirecting you to verification page...
+                    {isGoogleSuccess
+                      ? "Welcome back to Life OS. Redirecting you to your workspace..."
+                      : "Please check your email for the verification code. Redirecting you to verification page..."
+                    }
                   </p>
                 </div>
-                <Link href="/verify" className="w-full flex justify-center mt-4">
-                  <Button className="w-full max-w-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-emerald-600/20 hover:shadow-emerald-600/30 transition-all cursor-pointer">
-                    Proceed to Verification
-                  </Button>
-                </Link>
+                {isGoogleSuccess ? (
+                  <Link href="/" className="w-full flex justify-center mt-4">
+                    <Button className="w-full max-w-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-emerald-600/20 hover:shadow-emerald-600/35 transition-all cursor-pointer">
+                      Go to Workspace
+                    </Button>
+                  </Link>
+                ) : (
+                  <Link href="/verify" className="w-full flex justify-center mt-4">
+                    <Button className="w-full max-w-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-emerald-600/20 hover:shadow-emerald-600/30 transition-all cursor-pointer">
+                      Proceed to Verification
+                    </Button>
+                  </Link>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -158,6 +187,16 @@ export default function RegisterPage() {
         showTermsModal={showTermsModal}
         setShowTermsModal={setShowTermsModal}
         onAccept={acceptTerms}
+      />
+
+      <MockGoogleModal
+        showModal={showMockGoogle}
+        onClose={() => setShowMockGoogle(false)}
+        onSelectAccount={async (email, name) => {
+          const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split('@')[0]}`;
+          setShowMockGoogle(false);
+          await handleGoogleLogin(mockToken);
+        }}
       />
     </div>
   );

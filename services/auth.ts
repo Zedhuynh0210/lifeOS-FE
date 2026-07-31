@@ -61,5 +61,20 @@ export const authService = {
   async changePassword(data: any) {
     const response = await apiClient.put("users/change-password", data);
     return response.data;
+  },
+
+  async logout() {
+    const response = await apiClient.post("users/logout");
+    return response.data;
+  },
+
+  async googleLogin(idToken: string) {
+    const response = await apiClient.post("users/google-login", { idToken });
+    return response.data;
+  },
+
+  async setPassword(data: any) {
+    const response = await apiClient.put("users/set-password", data);
+    return response.data;
   }
 };

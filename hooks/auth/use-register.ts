@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authService } from "@/services/auth";
+import { setCookie } from "@/lib/cookies";
 
 export function useRegister() {
   const router = useRouter();
@@ -16,7 +17,9 @@ export function useRegister() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [isGoogleSuccess, setIsGoogleSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -91,6 +94,51 @@ export function useRegister() {
     setFormData(prev => ({ ...prev, agreeToTerms: true }));
   };
 
+  const handleGoogleLogin = async (realIdToken?: string) => {
+    if (!realIdToken) {
+      return "OPEN_MOCK";
+    }
+    setIsGoogleLoading(true);
+    setError("");
+    try {
+      const data = await authService.googleLogin(realIdToken);
+      if (data.success) {
+        if (data.isVerified === false) {
+          if (typeof window !== "undefined") {
+            localStorage.setItem("register_email", data.email);
+            localStorage.setItem("is_google_register", "true");
+          }
+          setIsGoogleSuccess(false); // Render the registration success layout (OTP prompt)
+          setSuccess(true);
+          setError("");
+
+          // Redirect to verify page after 2 seconds
+          setTimeout(() => {
+            router.push("/verify");
+          }, 2000);
+        } else {
+          setCookie("token", data.token, 7);
+          setIsGoogleSuccess(true); // Render login success layout (Direct workspace navigation)
+          setSuccess(true);
+          setError("");
+
+          // Auto navigate to homepage after 1.5 seconds
+          setTimeout(() => {
+            router.push("/");
+          }, 1500);
+        }
+      } else {
+        setError(data.message || "Google login failed");
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } catch (err: any) {
+      const errMsg = err.response?.data?.message || err.message || "An error occurred during Google login";
+      setError(errMsg);
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
   return {
     formData,
     showPassword,
@@ -100,11 +148,14 @@ export function useRegister() {
     error,
     setError,
     success,
+    isGoogleSuccess,
     isLoading,
+    isGoogleLoading,
     showTermsModal,
     setShowTermsModal,
     handleChange,
     handleSubmit,
-    acceptTerms
+    acceptTerms,
+    handleGoogleLogin
   };
 }

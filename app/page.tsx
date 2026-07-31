@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/navbar";
+import SetPasswordModal from "@/components/auth/set-password-modal";
 
 // Modular Section Components
 import HeroSection from "@/components/landing/hero-section";
@@ -14,14 +15,24 @@ import FooterSection from "@/components/landing/footer-section";
 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
 }
 
 export default function Home() {
+  const [showSetPasswordModal, setShowSetPasswordModal] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const isGoogleRegister = localStorage.getItem("is_google_register");
+      if (isGoogleRegister === "true") {
+        setShowSetPasswordModal(true);
+      }
+    }
+  }, []);
+
   // --- MOCK INTERACTIVE STATES ---
-  
+
   // 1. Tasks Mock State
   const [tasks, setTasks] = useState([
     { id: 1, text: "Design UI dashboard mockup", category: "Design", priority: "High", done: true },
@@ -136,7 +147,7 @@ export default function Home() {
 
   useEffect(() => {
     const activeListeners: Array<{ el: HTMLElement; move: (e: MouseEvent) => void; leave: () => void }> = [];
-    
+
     const ctx = gsap.context(() => {
       // 1. Hero Entrance Animations
       gsap.from(".hero-tagline", {
@@ -323,13 +334,13 @@ export default function Home() {
           const rect = el.getBoundingClientRect();
           const x = e.clientX - rect.left;
           const y = e.clientY - rect.top;
-          
+
           const centerX = rect.width / 2;
           const centerY = rect.height / 2;
-          
-          const rotateX = ((centerY - y) / centerY) * 10; 
+
+          const rotateX = ((centerY - y) / centerY) * 10;
           const rotateY = ((x - centerX) / centerX) * -10;
-          
+
           gsap.to(el, {
             rotateX: rotateX,
             rotateY: rotateY,
@@ -374,7 +385,7 @@ export default function Home() {
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col pt-20">
-        
+
         {/* HERO SECTION */}
         <HeroSection
           tasks={tasks}
@@ -424,6 +435,11 @@ export default function Home() {
 
       {/* Footer */}
       <FooterSection />
+
+      <SetPasswordModal
+        showModal={showSetPasswordModal}
+        onClose={() => setShowSetPasswordModal(false)}
+      />
     </div>
   );
 }

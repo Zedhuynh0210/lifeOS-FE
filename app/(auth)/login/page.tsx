@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { 
-  ArrowLeft, 
-  Sparkles, 
-  CheckCircle2 
+import {
+  ArrowLeft,
+  Sparkles,
+  CheckCircle2
 } from "lucide-react";
 
 // Custom Hook
@@ -16,6 +17,7 @@ import { useLogin } from "@/hooks/auth/use-login";
 import LoginForm from "@/components/auth/login-form";
 import ForgotPasswordForm from "@/components/auth/forgot-password-form";
 import ResetPasswordForm from "@/components/auth/reset-password-form";
+import MockGoogleModal from "@/components/auth/mock-google-modal";
 
 export default function LoginPage() {
   const {
@@ -27,6 +29,7 @@ export default function LoginPage() {
     success,
     setSuccess,
     isLoading,
+    isGoogleLoading,
     authMode,
     setAuthMode,
     forgotEmail,
@@ -42,17 +45,27 @@ export default function LoginPage() {
     handleChange,
     handleSubmit,
     handleForgotPasswordSubmit,
-    handleResetPasswordSubmit
+    handleResetPasswordSubmit,
+    handleGoogleLogin
   } = useLogin();
+
+  const [showMockGoogle, setShowMockGoogle] = useState(false);
+
+  const onGoogleLoginClick = async (realIdToken?: string) => {
+    const result = await handleGoogleLogin(realIdToken);
+    if (result === "OPEN_MOCK") {
+      setShowMockGoogle(true);
+    }
+  };
 
   // Framer Motion Animation Variants
   const containerVariants: any = {
     hidden: { opacity: 0, y: 30 },
-    visible: { 
-      opacity: 1, 
+    visible: {
+      opacity: 1,
       y: 0,
-      transition: { 
-        duration: 0.6, 
+      transition: {
+        duration: 0.6,
         ease: [0.16, 1, 0.3, 1] as any,
         staggerChildren: 0.08
       }
@@ -61,8 +74,8 @@ export default function LoginPage() {
 
   const itemVariants: any = {
     hidden: { opacity: 0, y: 15 },
-    visible: { 
-      opacity: 1, 
+    visible: {
+      opacity: 1,
       y: 0,
       transition: { duration: 0.4, ease: "easeOut" }
     }
@@ -70,26 +83,26 @@ export default function LoginPage() {
 
   const errorVariants: any = {
     hidden: { opacity: 0, y: -10, height: 0 },
-    visible: { 
-      opacity: 1, 
-      y: 0, 
+    visible: {
+      opacity: 1,
+      y: 0,
       height: "auto",
-      transition: { type: "spring", stiffness: 500, damping: 30 } 
+      transition: { type: "spring", stiffness: 500, damping: 30 }
     },
-    exit: { 
-      opacity: 0, 
-      y: -10, 
+    exit: {
+      opacity: 0,
+      y: -10,
       height: 0,
-      transition: { duration: 0.2 } 
+      transition: { duration: 0.2 }
     }
   };
 
   const formVariants: any = {
     hidden: { opacity: 0, x: -20 },
-    visible: { 
-      opacity: 1, 
+    visible: {
+      opacity: 1,
       x: 0,
-      transition: { 
+      transition: {
         duration: 0.3,
         staggerChildren: 0.05
       }
@@ -109,13 +122,12 @@ export default function LoginPage() {
         <span>Back to main</span>
       </Link>
 
-      <motion.div 
+      <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="visible"
-        className={`w-full transition-all duration-500 relative z-10 ${
-          authMode === "reset_password" ? "max-w-xl" : "max-w-md"
-        }`}
+        className={`w-full transition-all duration-500 relative z-10 ${authMode === "reset_password" ? "max-w-xl" : "max-w-md"
+          }`}
       >
         {/* Glow Border Effect wrapper */}
         <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/5 via-violet-500/5 to-emerald-500/5 rounded-2xl blur-xl opacity-60 scale-[1.01] -z-10" />
@@ -141,7 +153,7 @@ export default function LoginPage() {
           <AnimatePresence mode="wait">
             {success ? (
               // Success Screen with beautiful animations
-              <motion.div 
+              <motion.div
                 key="success-message"
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -194,9 +206,11 @@ export default function LoginPage() {
                 setError={setError}
                 resetSuccessMessage={resetSuccessMessage}
                 isLoading={isLoading}
+                isGoogleLoading={isGoogleLoading}
                 formVariants={formVariants}
                 errorVariants={errorVariants}
                 itemVariants={itemVariants}
+                handleGoogleLogin={onGoogleLoginClick}
               />
             ) : authMode === "forgot_email" ? (
               <ForgotPasswordForm
@@ -233,6 +247,15 @@ export default function LoginPage() {
           </AnimatePresence>
         </div>
       </motion.div>
+      <MockGoogleModal
+        showModal={showMockGoogle}
+        onClose={() => setShowMockGoogle(false)}
+        onSelectAccount={async (email, name) => {
+          const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split('@')[0]}`;
+          setShowMockGoogle(false);
+          await handleGoogleLogin(mockToken);
+        }}
+      />
     </div>
   );
 }
