@@ -2,7 +2,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/navbar";
+import NavigationDrawer from "@/components/landing/navigation-drawer";
 import SetPasswordModal from "@/components/auth/set-password-modal";
+import { useTasksQuery, useToggleTaskMutation } from "@/hooks/queries/use-tasks-queries";
+import { useHabitsQuery, useToggleHabitMutation } from "@/hooks/queries/use-habits-queries";
 
 // Modular Section Components
 import HeroSection from "@/components/landing/hero-section";
@@ -33,48 +36,27 @@ export default function Home() {
 
   // --- MOCK INTERACTIVE STATES ---
 
-  // 1. Tasks Mock State
-  const [tasks, setTasks] = useState([
-    { id: 1, text: "Design UI dashboard mockup", category: "Design", priority: "High", done: true },
-    { id: 2, text: "Review Next.js 15 async API docs", category: "Tech", priority: "Medium", done: false },
-    { id: 3, text: "Gym workout (Leg Day routine)", category: "Health", priority: "High", done: true },
-    { id: 4, text: "Draft quarterly business review", category: "Work", priority: "Low", done: false },
-    { id: 5, text: "Read Atomic Habits (Chapter 3)", category: "Self", priority: "Medium", done: false }
-  ]);
-
+  // 1. Tasks TanStack Query State (Cached & Optimistic)
+  const { data: tasks = [] } = useTasksQuery();
+  const toggleTaskMutation = useToggleTaskMutation();
   const toggleTask = (id: number) => {
-    setTasks(tasks.map(t => t.id === id ? { ...t, done: !t.done } : t));
+    toggleTaskMutation.mutate(id);
   };
 
   const activeTasksCount = tasks.filter(t => !t.done).length;
   const completedTasksCount = tasks.filter(t => t.done).length;
-  const totalTasksCount = tasks.length;
+  const totalTasksCount = tasks.length || 1;
   const taskProgressPercentage = Math.round((completedTasksCount / totalTasksCount) * 100);
 
-  // 2. Habits Mock State
-  const [habits, setHabits] = useState([
-    { id: 1, name: "Morning Meditation", streak: 12, done: true },
-    { id: 2, name: "Drink 2.5L Water", streak: 8, done: false },
-    { id: 3, name: "Workout / Activity", streak: 5, done: true },
-    { id: 4, name: "Code 1 Hour", streak: 21, done: true }
-  ]);
-
+  // 2. Habits TanStack Query State (Cached & Optimistic)
+  const { data: habits = [] } = useHabitsQuery();
+  const toggleHabitMutation = useToggleHabitMutation();
   const toggleHabit = (id: number) => {
-    setHabits(habits.map(h => {
-      if (h.id === id) {
-        const isDone = !h.done;
-        return {
-          ...h,
-          done: isDone,
-          streak: isDone ? h.streak + 1 : Math.max(0, h.streak - 1)
-        };
-      }
-      return h;
-    }));
+    toggleHabitMutation.mutate(id);
   };
 
   const completedHabitsCount = habits.filter(h => h.done).length;
-  const habitProgressPercentage = Math.round((completedHabitsCount / habits.length) * 100);
+  const habitProgressPercentage = habits.length ? Math.round((completedHabitsCount / habits.length) * 100) : 0;
 
   // 3. Notes Mock State
   const [editorMode, setEditorMode] = useState<"code" | "preview">("code");
@@ -382,6 +364,9 @@ export default function Home() {
     <div ref={containerRef} className="flex flex-col min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 overflow-x-hidden">
       {/* Header / Navbar */}
       <Navbar />
+
+      {/* Left Body Floating Navigation Drawer with Motion Transitions */}
+      <NavigationDrawer />
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col pt-20">

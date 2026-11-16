@@ -22,7 +22,7 @@ export default function NotesSection({
   handleNoteContentChange
 }: NotesSectionProps) {
   return (
-    <section id="notes" className="px-6 py-24 max-w-7xl mx-auto">
+    <section id="notes" className="px-6 py-24 max-w-7xl mx-auto scroll-mt-24">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         
         {/* Left info column */}

@@ -4,7 +4,7 @@ import { Check, CheckCircle2, Clock, CheckSquare, Sparkles } from "lucide-react"
 
 export default function TasksSection() {
   return (
-    <section id="tasks" className="px-6 py-24 max-w-7xl mx-auto">
+    <section id="tasks" className="px-6 py-24 max-w-7xl mx-auto scroll-mt-24">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         {/* Left info column */}
         <div className="tasks-text lg:col-span-5 flex flex-col gap-6 text-left">

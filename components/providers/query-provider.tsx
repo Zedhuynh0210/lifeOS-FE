@@ -1,0 +1,26 @@
+"use client";
+
+import { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+export default function QueryProvider({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 1000 * 60 * 5, // 5 minutes: cache remains fresh, instant navigation
+            gcTime: 1000 * 60 * 30, // 30 minutes in cache memory
+            refetchOnWindowFocus: false, // Don't refetch on every window focus
+            retry: 1, // Retry failed queries once before showing error
+          },
+        },
+      })
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+    </QueryClientProvider>
+  );
+}

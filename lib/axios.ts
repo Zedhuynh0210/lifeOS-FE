@@ -7,7 +7,7 @@ const baseURL = process.env.NEXT_PUBLIC_API_URL;
 // Khởi tạo instance Axios
 const apiClient: AxiosInstance = axios.create({
   baseURL,
-  timeout: 10000, // Timeout 10s
+  timeout: 30000, // Timeout 30s cho môi trường cloud
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -24,6 +24,12 @@ apiClient.interceptors.request.use(
         config.headers.Authorization = `Bearer ${token}`;
       }
     }
+
+    // Nếu gửi FormData (ví dụ upload file), xóa Content-Type mặc định để trình duyệt tự thêm boundary
+    if (config.data instanceof FormData && config.headers) {
+      delete config.headers['Content-Type'];
+    }
+
     return config;
   },
   (error) => {
@@ -69,8 +75,12 @@ apiClient.interceptors.response.use(
           console.error(`API Error (${status}):`, error.response.data);
       }
     } else if (error.request) {
-      // Yêu cầu đã được gửi nhưng không nhận được phản hồi (Network Error)
-      console.error('Network Error: No response received from server.');
+      // Yêu cầu đã được gửi nhưng không nhận được phản hồi (Network Error hoặc Timeout)
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        console.error('Request Timeout: The server took longer than expected to respond.');
+      } else {
+        console.error('Network Error: No response received from server.');
+      }
     } else {
       // Lỗi cấu hình request
       console.error('Request configuration error:', error.message);

@@ -4,7 +4,7 @@ import { Check, Flame } from "lucide-react";
 
 export default function HabitsSection() {
   return (
-    <section id="habits" className="px-6 py-24 bg-zinc-100 dark:bg-zinc-900/30 border-y border-zinc-200/50 dark:border-zinc-800/50">
+    <section id="habits" className="px-6 py-24 bg-zinc-100 dark:bg-zinc-900/30 border-y border-zinc-200/50 dark:border-zinc-800/50 scroll-mt-24">
       <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         
         {/* Left mockup column */}

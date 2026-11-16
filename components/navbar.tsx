@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { Sparkles, Menu, X, ArrowRight, Sun, Moon, User, LogOut, ChevronDown } from "lucide-react";
+import { Sparkles, Menu, X, ArrowRight, Sun, Moon, User, LogOut, ChevronDown, ChevronRight } from "lucide-react";
 import { getCookie, deleteCookie } from "@/lib/cookies";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,9 +12,13 @@ import { authService } from "@/services/auth";
 import { useAuthStore } from "@/hooks/auth/use-auth-store";
 import { toast } from "sonner";
 
+import { useProfileQuery } from "@/hooks/queries/use-profile-query";
+import { useQueryClient } from "@tanstack/react-query";
+
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isScrolled, setIsScrolled] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const { user, setUser } = useAuthStore();
@@ -22,38 +26,19 @@ export default function Navbar() {
   const [isMounted, setIsMounted] = useState(false);
   const [hasToken, setHasToken] = useState(false);
 
+  // TanStack Query: shared cache across entire application
+  const { data: profileData } = useProfileQuery();
+
   useEffect(() => {
     setIsMounted(true);
     setHasToken(!!getCookie("token"));
   }, []);
 
-  const fetchProfile = async () => {
-    const token = getCookie("token");
-    if (!token) return;
-    try {
-      const userData = await authService.getProfile();
-      if (userData && userData.name) {
-        setUser(userData);
-      }
-    } catch (err) {
-      console.error("Error fetching user profile:", err);
+  useEffect(() => {
+    if (profileData && profileData.name) {
+      setUser(profileData);
     }
-  };
-
-  useEffect(() => {
-    fetchProfile();
-  }, []);
-
-  useEffect(() => {
-    const handleProfileUpdate = () => {
-      fetchProfile();
-    };
-
-    window.addEventListener("profileUpdate", handleProfileUpdate);
-    return () => {
-      window.removeEventListener("profileUpdate", handleProfileUpdate);
-    };
-  }, []);
+  }, [profileData, setUser]);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
@@ -86,6 +71,7 @@ export default function Navbar() {
     } catch (err) {
       console.error("Error calling logout API:", err);
     } finally {
+      queryClient.clear();
       deleteCookie("token");
       setUser(null);
       setHasToken(false);
@@ -134,18 +120,6 @@ export default function Navbar() {
           </span>
         </Link>
 
-        {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-8">
-          {navLinks.map((link) => (
-            <Link
-              key={link.name}
-              href={link.href}
-              className="text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-200"
-            >
-              {link.name}
-            </Link>
-          ))}
-        </nav>
 
         {/* Desktop CTAs */}
         <div className="hidden md:flex items-center gap-4">
@@ -194,35 +168,75 @@ export default function Navbar() {
                       initial={{ opacity: 0, y: 10, scale: 0.95 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute right-0 mt-2.5 w-52 rounded-2xl bg-white/95 dark:bg-zinc-950/95 border border-zinc-200/80 dark:border-zinc-850/80 shadow-xl shadow-zinc-200/5 dark:shadow-black/60 py-2 z-45 backdrop-blur-md"
+                      transition={{ duration: 0.16, ease: "easeOut" }}
+                      className="absolute right-0 mt-3 w-64 rounded-2xl bg-white/95 dark:bg-zinc-950/95 border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xl shadow-indigo-500/5 dark:shadow-black/70 p-2 z-45 backdrop-blur-xl select-none"
                     >
-                      <div className="px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-900/60 mb-1.5">
-                        <p className="text-[10px] text-zinc-400 dark:text-zinc-500 font-bold uppercase tracking-wider">Signed in as</p>
-                        <p className="text-sm font-bold text-zinc-800 dark:text-zinc-100 truncate mt-0.5">{user.name}</p>
+                      {/* Top Accent Gradient Line */}
+                      <div className="absolute top-0 left-4 right-4 h-[2px] bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500 rounded-full" />
+
+                      {/* User Header with Avatar replacing "Signed in as" */}
+                      <div className="flex items-center gap-3 p-2.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/60 mb-1.5">
+                        <div className="relative shrink-0">
+                          {user.avatar ? (
+                            <img
+                              src={user.avatar}
+                              alt={user.name}
+                              className="w-10 h-10 rounded-full object-cover border border-zinc-200 dark:border-zinc-700 shadow-sm"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-600/20">
+                              {user.name ? user.name.charAt(0).toUpperCase() : "U"}
+                            </div>
+                          )}
+                          {/* Active Online Indicator Dot */}
+                          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-900" />
+                        </div>
+
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                            {user.name}
+                          </span>
+                          {user.email && (
+                            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                              {user.email}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <Link href="/profile" onClick={() => setIsDropdownOpen(false)} className="block px-2">
-                        <button
-                          type="button"
-                          className="w-full text-left px-3 py-2.5 text-sm text-zinc-650 dark:text-zinc-350 hover:bg-zinc-100/70 dark:hover:bg-zinc-900/80 hover:text-zinc-950 dark:hover:text-white rounded-xl transition-colors flex items-center gap-2.5 cursor-pointer"
-                        >
-                          <User className="h-4.5 w-4.5 text-zinc-400 dark:text-zinc-500" />
-                          Profile
-                        </button>
-                      </Link>
+                      {/* Navigation Options */}
+                      <div className="flex flex-col gap-1">
+                        <Link href="/profile" onClick={() => setIsDropdownOpen(false)} className="block">
+                          <button
+                            type="button"
+                            className="group w-full text-left px-3 py-2.5 text-sm text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/90 rounded-xl transition-all flex items-center gap-3 cursor-pointer"
+                          >
+                            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                              <User className="h-4 w-4" />
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold">Account Profile</span>
+                              <span className="text-[10px] text-zinc-400 dark:text-zinc-500">Personal details & settings</span>
+                            </div>
+                            <ChevronRight className="h-3.5 w-3.5 ml-auto text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-200 group-hover:translate-x-0.5 transition-all" />
+                          </button>
+                        </Link>
+                      </div>
 
-                      <div className="px-2 mt-1 pt-1 border-t border-zinc-100 dark:border-zinc-900/60">
+                      {/* Sign Out Option */}
+                      <div className="mt-1 pt-1 border-t border-zinc-100 dark:border-zinc-800/80">
                         <button
                           type="button"
                           onClick={() => {
                             setIsDropdownOpen(false);
                             handleLogout();
                           }}
-                          className="w-full text-left px-3 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50/50 dark:hover:bg-red-950/20 rounded-xl transition-colors flex items-center gap-2.5 cursor-pointer"
+                          className="group w-full text-left px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50/70 dark:hover:bg-red-950/30 rounded-xl transition-all flex items-center gap-3 cursor-pointer"
                         >
-                          <LogOut className="h-4.5 w-4.5" />
-                          Sign Out
+                          <div className="p-1.5 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 group-hover:bg-red-600 group-hover:text-white transition-colors">
+                            <LogOut className="h-4 w-4" />
+                          </div>
+                          <span className="text-xs font-semibold">Sign Out</span>
                         </button>
                       </div>
                     </motion.div>

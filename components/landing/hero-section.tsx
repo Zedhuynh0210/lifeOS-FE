@@ -43,7 +43,7 @@ export default function HeroSection({
   handleNoteContentChange
 }: HeroSectionProps) {
   return (
-    <section id="overview" className="relative px-6 py-20 md:py-32 flex flex-col items-center text-center overflow-hidden">
+    <section id="overview" className="relative px-6 py-20 md:py-32 flex flex-col items-center text-center overflow-hidden scroll-mt-24">
       {/* Ambient Glows */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-indigo-500/10 dark:bg-indigo-500/5 rounded-full blur-[130px] pointer-events-none" />
       <div className="absolute top-1/3 left-1/3 w-[350px] h-[350px] bg-emerald-500/10 dark:bg-emerald-500/5 rounded-full blur-[110px] pointer-events-none" />

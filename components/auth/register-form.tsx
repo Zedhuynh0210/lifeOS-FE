@@ -212,7 +212,25 @@ export default function RegisterForm({
           className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-800 text-indigo-600 bg-zinc-50 dark:bg-zinc-950 focus:ring-indigo-500 focus:ring-offset-zinc-100 dark:focus:ring-offset-zinc-900 focus:ring-offset-2 accent-indigo-600 cursor-pointer"
         />
         <label htmlFor="agreeToTerms" className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 cursor-pointer">
-          I agree to the <button type="button" onClick={() => setShowTermsModal(true)} className="text-indigo-500 dark:text-indigo-400 hover:underline cursor-pointer">Terms & Conditions</button>
+          I agree to the{" "}
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setShowTermsModal(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setShowTermsModal(true);
+              }
+            }}
+            className="text-indigo-500 dark:text-indigo-400 hover:underline cursor-pointer"
+          >
+            Terms & Conditions
+          </span>
         </label>
       </motion.div>
 

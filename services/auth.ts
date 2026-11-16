@@ -51,9 +51,7 @@ export const authService = {
 
   async updateProfile(formData: FormData) {
     const response = await apiClient.put("users/profile", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data"
-      }
+      timeout: 60000, // 60s timeout for image uploads to cloud
     });
     return response.data;
   },

@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 import { Toaster } from "sonner";
+import QueryProvider from "@/components/providers/query-provider";
 
 export default function RootLayout({
   children,
@@ -32,7 +33,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script
+        <Script
+          id="theme-initializer"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
@@ -49,10 +52,12 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col">
-        {children}
-        <Toaster richColors position="top-right" />
-        <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <QueryProvider>
+          {children}
+          <Toaster richColors position="top-right" />
+          <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
+        </QueryProvider>
       </body>
     </html>
   );
