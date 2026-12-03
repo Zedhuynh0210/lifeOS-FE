@@ -15,6 +15,7 @@ import ProfileCard from "@/components/profile/profile-card";
 import EditProfileModal from "@/components/profile/edit-profile-modal";
 import ChangePasswordModal from "@/components/profile/change-password-modal";
 import SetPasswordModal from "@/components/auth/set-password-modal";
+import UserOnlyGuard from "@/components/auth/user-only-guard";
 
 export default function ProfilePage() {
   const [showSetPasswordModal, setShowSetPasswordModal] = useState(false);
@@ -69,7 +70,8 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex flex-col justify-between relative overflow-hidden transition-colors duration-300">
+    <UserOnlyGuard>
+      <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex flex-col justify-between relative overflow-hidden transition-colors duration-300">
       {/* Decorative blurs */}
       <div className="absolute top-1/4 left-1/4 w-[400px] h-[400px] bg-indigo-600/5 dark:bg-indigo-600/5 rounded-full blur-[100px] pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 w-[350px] h-[350px] bg-emerald-600/5 dark:bg-emerald-600/5 rounded-full blur-[90px] pointer-events-none" />
@@ -168,6 +170,7 @@ export default function ProfilePage() {
       />
 
       <FooterSection />
-    </div>
+      </div>
+    </UserOnlyGuard>
   );
 }

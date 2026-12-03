@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
 import { setCookie } from "@/lib/cookies";
+import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
+import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 
 export function useLogin() {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // Login form states
   const [formData, setFormData] = useState({
@@ -15,6 +19,7 @@ export function useLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [redirectPath, setRedirectPath] = useState("/");
   const [isUnverifiedGoogle, setIsUnverifiedGoogle] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -59,14 +64,19 @@ export function useLogin() {
         // Save security JWT token to client cookies for 7 days
         const cookieDays = formData.rememberMe ? 7 : 1;
         setCookie("token", data.token, cookieDays);
+        queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
+
+        const role = await resolveUserRoleAfterAuth(data, data.token);
+        const targetPath = getRedirectPathByRole(role);
+        setRedirectPath(targetPath);
 
         setSuccess(true);
         setError("");
 
-        // Auto navigate to homepage after 2 seconds
+        // Auto navigate based on role (ADMIN -> /admin, USER -> /)
         setTimeout(() => {
-          router.push("/");
-        }, 2000);
+          router.push(targetPath);
+        }, 1500);
       } else {
         setError(data.message || "Login failed");
       }
@@ -164,19 +174,25 @@ export function useLogin() {
           }, 2000);
         } else {
           setCookie("token", data.token, 7);
+          queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
           if (typeof window !== "undefined") {
             // Check if user logged in via Google and hasn't set a traditional password yet
             if (data.hasPassword === false || data.user?.hasPassword === false || data.isNewUser || !data.hasPassword) {
               localStorage.setItem("prompt_set_password", "true");
             }
           }
+
+          const role = await resolveUserRoleAfterAuth(data, data.token);
+          const targetPath = getRedirectPathByRole(role);
+          setRedirectPath(targetPath);
+
           setIsUnverifiedGoogle(false);
           setSuccess(true);
           setError("");
           
-          // Auto navigate to homepage after 1.5 seconds
+          // Auto navigate based on role (ADMIN -> /admin, USER -> /)
           setTimeout(() => {
-            router.push("/");
+            router.push(targetPath);
           }, 1500);
         }
       } else {
@@ -199,6 +215,7 @@ export function useLogin() {
     setError,
     success,
     setSuccess,
+    redirectPath,
     isLoading,
     isGoogleLoading,
     isUnverifiedGoogle,

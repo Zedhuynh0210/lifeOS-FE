@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
 import { setCookie } from "@/lib/cookies";
+import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
+import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 
 export function useRegister() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -17,6 +21,7 @@ export function useRegister() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [redirectPath, setRedirectPath] = useState("/");
   const [isGoogleSuccess, setIsGoogleSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -118,19 +123,25 @@ export function useRegister() {
           }, 2000);
         } else {
           setCookie("token", data.token, 7);
+          queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
           if (typeof window !== "undefined") {
             // Google user needs to set password for standard login
             if (data.hasPassword === false || data.user?.hasPassword === false || data.isNewUser || !data.hasPassword) {
               localStorage.setItem("prompt_set_password", "true");
             }
           }
+
+          const role = await resolveUserRoleAfterAuth(data, data.token);
+          const targetPath = getRedirectPathByRole(role);
+          setRedirectPath(targetPath);
+
           setIsGoogleSuccess(true); // Render login success layout (Direct workspace navigation)
           setSuccess(true);
           setError("");
 
-          // Auto navigate to homepage after 1.5 seconds
+          // Auto navigate based on role (ADMIN -> /admin, USER -> /)
           setTimeout(() => {
-            router.push("/");
+            router.push(targetPath);
           }, 1500);
         }
       } else {
@@ -154,6 +165,7 @@ export function useRegister() {
     error,
     setError,
     success,
+    redirectPath,
     isGoogleSuccess,
     isLoading,
     isGoogleLoading,

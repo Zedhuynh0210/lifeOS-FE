@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/navbar";
 import NavigationDrawer from "@/components/landing/navigation-drawer";
 import SetPasswordModal from "@/components/auth/set-password-modal";
+import UserOnlyGuard from "@/components/auth/user-only-guard";
 import { useTasksQuery, useToggleTaskMutation } from "@/hooks/queries/use-tasks-queries";
 import { useHabitsQuery, useToggleHabitMutation } from "@/hooks/queries/use-habits-queries";
 
@@ -362,7 +363,8 @@ export default function Home() {
   }, []);
 
   return (
-    <div ref={containerRef} className="flex flex-col min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 overflow-x-hidden">
+    <UserOnlyGuard>
+      <div ref={containerRef} className="flex flex-col min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 overflow-x-hidden">
       {/* Header / Navbar */}
       <Navbar />
 
@@ -426,6 +428,7 @@ export default function Home() {
         showModal={showSetPasswordModal}
         onClose={() => setShowSetPasswordModal(false)}
       />
-    </div>
+      </div>
+    </UserOnlyGuard>
   );
 }

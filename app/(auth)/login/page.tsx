@@ -28,6 +28,7 @@ export default function LoginPage() {
     setError,
     success,
     setSuccess,
+    redirectPath,
     isLoading,
     isGoogleLoading,
     authMode,
@@ -169,7 +170,10 @@ export default function LoginPage() {
                     {resetSuccessMessage ? "Reset Successful!" : "Login Successful!"}
                   </h3>
                   <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-2 max-w-xs mx-auto">
-                    {resetSuccessMessage || "Welcome back to Life OS. Redirecting you to your workspace..."}
+                    {resetSuccessMessage ||
+                      (redirectPath === "/admin"
+                        ? "Welcome back, Admin. Redirecting you to the Admin Panel..."
+                        : "Welcome back to Life OS. Redirecting you to your workspace...")}
                   </p>
                 </div>
                 {resetSuccessMessage ? (
@@ -188,9 +192,9 @@ export default function LoginPage() {
                     Go to Login
                   </button>
                 ) : (
-                  <Link href="/" className="w-full flex justify-center mt-4">
+                  <Link href={redirectPath} className="w-full flex justify-center mt-4">
                     <Button className="w-full max-w-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-emerald-600/20 hover:shadow-emerald-600/35 transition-all cursor-pointer">
-                      Go to Workspace
+                      {redirectPath === "/admin" ? "Go to Admin Panel" : "Go to Workspace"}
                     </Button>
                   </Link>
                 )}

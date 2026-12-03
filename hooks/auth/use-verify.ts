@@ -1,10 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
 import { setCookie } from "@/lib/cookies";
+import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
+import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 
 export function useVerify() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [timeLeft, setTimeLeft] = useState(60);
   const [error, setError] = useState("");
@@ -93,18 +97,22 @@ export function useVerify() {
       if (data.success) {
         // Save security JWT token to client cookies for 7 days
         setCookie("token", data.token, 7);
+        queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
 
         // Clean temporary register email from localStorage
         if (typeof window !== "undefined") {
           localStorage.removeItem("register_email");
         }
 
+        const role = await resolveUserRoleAfterAuth(data, data.token);
+        const targetPath = getRedirectPathByRole(role);
+
         setSuccess(true);
         setError("");
 
-        // Automatically navigate to homepage after 2 seconds
+        // Automatically navigate based on role (ADMIN -> /admin, USER -> /)
         setTimeout(() => {
-          router.push("/");
+          router.push(targetPath);
         }, 2000);
       } else {
         setError(data.message || "Verification failed");
