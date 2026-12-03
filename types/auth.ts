@@ -11,9 +11,16 @@ export interface UserProfile {
   phone: string | null;
   avatar: string;
   role: string;
+  hasPassword?: boolean;
+  authProvider?: "local" | "google" | string;
   settings?: UserSettings;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SetPasswordRequest {
+  password: string;
+  confirmPassword: string;
 }
 
 export interface LoginCredentials {

@@ -28,7 +28,8 @@ export default function Home() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const isGoogleRegister = localStorage.getItem("is_google_register");
-      if (isGoogleRegister === "true") {
+      const promptSetPassword = localStorage.getItem("prompt_set_password");
+      if (isGoogleRegister === "true" || promptSetPassword === "true") {
         setShowSetPasswordModal(true);
       }
     }

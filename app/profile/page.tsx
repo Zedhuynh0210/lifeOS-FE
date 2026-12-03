@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/navbar";
 import FooterSection from "@/components/landing/footer-section";
@@ -13,8 +14,11 @@ import { useProfile } from "@/hooks/auth/use-profile";
 import ProfileCard from "@/components/profile/profile-card";
 import EditProfileModal from "@/components/profile/edit-profile-modal";
 import ChangePasswordModal from "@/components/profile/change-password-modal";
+import SetPasswordModal from "@/components/auth/set-password-modal";
 
 export default function ProfilePage() {
+  const [showSetPasswordModal, setShowSetPasswordModal] = useState(false);
+
   const {
     profile,
     isLoading,
@@ -102,6 +106,7 @@ export default function ProfilePage() {
                 setShowModal(true);
               }}
               onChangePasswordClick={() => setShowPasswordModal(true)}
+              onSetPasswordClick={() => setShowSetPasswordModal(true)}
               formatDate={formatDate}
             />
           </motion.div>
@@ -154,6 +159,12 @@ export default function ProfilePage() {
         setPasswordError={setPasswordError}
         passwordSuccessMsg={passwordSuccessMsg}
         handleChangePassword={handleChangePassword}
+      />
+
+      {/* Modal - Set Password (for Google OAuth users) */}
+      <SetPasswordModal
+        showModal={showSetPasswordModal}
+        onClose={() => setShowSetPasswordModal(false)}
       />
 
       <FooterSection />

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { renderGoogleSignInButton, setGoogleAuthCallback } from "@/lib/google-auth";
 import { 
   Mail, 
   Lock, 
@@ -49,50 +50,34 @@ export default function LoginForm({
   itemVariants,
   handleGoogleLogin
 }: LoginFormProps) {
+  const handleGoogleLoginRef = useRef(handleGoogleLogin);
+
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    
-    const initGoogle = () => {
-      // @ts-ignore
-      if (typeof window !== "undefined" && window.google) {
-        // @ts-ignore
-        window.google.accounts.id.initialize({
-          client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "538548710835-br9sot2tot9bditoktj1npr1lqe3tpdq.apps.googleusercontent.com",
-          callback: (response: any) => {
-            handleGoogleLogin(response.credential);
-          }
-        });
+    handleGoogleLoginRef.current = handleGoogleLogin;
+    setGoogleAuthCallback((credential) => handleGoogleLoginRef.current(credential));
+  }, [handleGoogleLogin]);
 
-        const element = document.getElementById("google-signin-button-overlay-login");
-        if (element) {
-          // @ts-ignore
-          window.google.accounts.id.renderButton(
-            element,
-            { 
-              type: "standard",
-              theme: "outline",
-              size: "large",
-              width: 320,
-            }
-          );
-        }
-        return true;
-      }
-      return false;
-    };
+  useEffect(() => {
+    if (isGoogleLoading || isLoading) return;
 
-    if (!initGoogle()) {
+    let interval: NodeJS.Timeout | undefined;
+    const render = () =>
+      renderGoogleSignInButton("google-signin-button-overlay-login", (credential) => {
+        handleGoogleLoginRef.current(credential);
+      });
+
+    if (!render()) {
       interval = setInterval(() => {
-        if (initGoogle()) {
+        if (render() && interval) {
           clearInterval(interval);
         }
-      }, 1000);
+      }, 500);
     }
 
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [handleGoogleLogin]);
+  }, [isGoogleLoading, isLoading]);
 
   return (
     <motion.form 

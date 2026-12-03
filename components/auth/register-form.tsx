@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { renderGoogleSignInButton, setGoogleAuthCallback } from "@/lib/google-auth";
 import { 
   User, 
   Mail, 
@@ -47,50 +48,34 @@ export default function RegisterForm({
   errorVariants,
   handleGoogleLogin
 }: RegisterFormProps) {
+  const handleGoogleLoginRef = useRef(handleGoogleLogin);
+
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    
-    const initGoogle = () => {
-      // @ts-ignore
-      if (typeof window !== "undefined" && window.google) {
-        // @ts-ignore
-        window.google.accounts.id.initialize({
-          client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "538548710835-br9sot2tot9bditoktj1npr1lqe3tpdq.apps.googleusercontent.com",
-          callback: (response: any) => {
-            handleGoogleLogin(response.credential);
-          }
-        });
+    handleGoogleLoginRef.current = handleGoogleLogin;
+    setGoogleAuthCallback((credential) => handleGoogleLoginRef.current(credential));
+  }, [handleGoogleLogin]);
 
-        const element = document.getElementById("google-signin-button-overlay-register");
-        if (element) {
-          // @ts-ignore
-          window.google.accounts.id.renderButton(
-            element,
-            { 
-              type: "standard",
-              theme: "outline",
-              size: "large",
-              width: 320,
-            }
-          );
-        }
-        return true;
-      }
-      return false;
-    };
+  useEffect(() => {
+    if (isGoogleLoading || isLoading) return;
 
-    if (!initGoogle()) {
+    let interval: NodeJS.Timeout | undefined;
+    const render = () =>
+      renderGoogleSignInButton("google-signin-button-overlay-register", (credential) => {
+        handleGoogleLoginRef.current(credential);
+      });
+
+    if (!render()) {
       interval = setInterval(() => {
-        if (initGoogle()) {
+        if (render() && interval) {
           clearInterval(interval);
         }
-      }, 1000);
+      }, 500);
     }
 
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [handleGoogleLogin]);
+  }, [isGoogleLoading, isLoading]);
 
   return (
     <motion.form 
@@ -238,15 +223,19 @@ export default function RegisterForm({
       <motion.div variants={itemVariants} className="mt-2">
         <Button 
           type="submit" 
-          disabled={isLoading || isGoogleLoading}
-          className="w-full max-w-xs mx-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-600/20 hover:shadow-indigo-600/35 transition-all flex justify-center items-center gap-2 group cursor-pointer"
+          disabled={!formData.agreeToTerms || isLoading || isGoogleLoading}
+          className={`w-full max-w-xs mx-auto font-bold py-4 rounded-xl transition-all flex justify-center items-center gap-2 group ${
+            formData.agreeToTerms
+              ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/25 hover:shadow-indigo-600/40 cursor-pointer"
+              : "bg-zinc-300 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-500 shadow-none cursor-not-allowed opacity-70"
+          }`}
         >
           {isLoading ? (
             <span className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
           ) : (
             <>
               <span>Get Started</span>
-              <ArrowLeft className="h-4.5 w-4.5 rotate-180 transition-transform group-hover:translate-x-1" />
+              <ArrowLeft className={`h-4.5 w-4.5 rotate-180 transition-transform ${formData.agreeToTerms ? "group-hover:translate-x-1" : ""}`} />
             </>
           )}
         </Button>

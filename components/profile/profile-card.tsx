@@ -19,6 +19,7 @@ interface ProfileCardProps {
   profile: UserProfile;
   onEditClick: () => void;
   onChangePasswordClick: () => void;
+  onSetPasswordClick: () => void;
   formatDate: (dateStr?: string) => string;
 }
 
@@ -26,6 +27,7 @@ export default function ProfileCard({
   profile,
   onEditClick,
   onChangePasswordClick,
+  onSetPasswordClick,
   formatDate
 }: ProfileCardProps) {
   return (
@@ -61,20 +63,30 @@ export default function ProfileCard({
           <Button
             onClick={onEditClick}
             variant="outline"
-            className="rounded-xl flex items-center justify-center gap-2 py-3 px-4 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-200 transition-all font-semibold w-full md:min-w-[150px]"
+            className="rounded-xl flex items-center justify-center gap-2 py-3 px-4 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-200 transition-all font-semibold w-full md:min-w-[150px] cursor-pointer"
           >
             <Pencil className="h-4 w-4" />
             Edit Profile
           </Button>
 
-          <Button
-            onClick={onChangePasswordClick}
-            variant="outline"
-            className="rounded-xl flex items-center justify-center gap-2 py-3 px-4 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-200 transition-all font-semibold w-full md:min-w-[150px]"
-          >
-            <KeyRound className="h-4 w-4" />
-            Change Password
-          </Button>
+          {profile.hasPassword === false ? (
+            <Button
+              onClick={onSetPasswordClick}
+              className="rounded-xl flex items-center justify-center gap-2 py-3 px-4 bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white transition-all font-bold shadow-md shadow-indigo-600/20 w-full md:min-w-[150px] cursor-pointer"
+            >
+              <KeyRound className="h-4 w-4" />
+              Set Password
+            </Button>
+          ) : (
+            <Button
+              onClick={onChangePasswordClick}
+              variant="outline"
+              className="rounded-xl flex items-center justify-center gap-2 py-3 px-4 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-200 transition-all font-semibold w-full md:min-w-[150px] cursor-pointer"
+            >
+              <KeyRound className="h-4 w-4" />
+              Change Password
+            </Button>
+          )}
         </div>
       </div>
 
@@ -144,6 +156,35 @@ export default function ProfileCard({
               <CheckCircle2 className="h-3.5 w-3.5" />
               Verified Account
             </span>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-3.5">
+          <div className="p-2 bg-zinc-100 dark:bg-zinc-800/50 rounded-lg text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800/60 shrink-0 transition-colors duration-300">
+            <KeyRound className="h-5 w-5" />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">Account Password</h3>
+            {profile.hasPassword === false ? (
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <span className="inline-flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 font-bold bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-lg">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Not configured (Google)
+                </span>
+                <button
+                  type="button"
+                  onClick={onSetPasswordClick}
+                  className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                >
+                  Set Now →
+                </button>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-500 font-bold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-lg mt-1">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Configured
+              </span>
+            )}
           </div>
         </div>
 

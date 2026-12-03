@@ -18,6 +18,8 @@ export function useProfileQuery() {
     },
     enabled: !!token,
     staleTime: 1000 * 60 * 5, // 5 minutes: data is fresh, 0ms load when switching routes
+    // Khi disabled (không có token), trả null ngay thay vì pending mãi
+    placeholderData: null,
   });
 }
 
@@ -38,5 +40,18 @@ export function useUpdateProfileMutation() {
 export function useChangePasswordMutation() {
   return useMutation({
     mutationFn: (data: any) => authService.changePassword(data),
+  });
+}
+
+export function useSetPasswordMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: { password: string; confirmPassword: string }) => authService.setPassword(data),
+    onSuccess: () => {
+      // Invalidate profile query so hasPassword changes to true across the app
+      queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
+      window.dispatchEvent(new Event("profileUpdate"));
+    },
   });
 }

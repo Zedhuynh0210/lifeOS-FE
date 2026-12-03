@@ -50,12 +50,13 @@ export function useProfile() {
   const [passwordSuccessMsg, setPasswordSuccessMsg] = useState("");
 
   // --- TanStack Query Integration ---
-  const { data: queryData, isLoading: isQueryLoading, refetch } = useProfileQuery();
+  const { data: queryData, isLoading: isQueryLoading, fetchStatus, refetch } = useProfileQuery();
   const updateProfileMutation = useUpdateProfileMutation();
   const changePasswordMutation = useChangePasswordMutation();
 
-  // Consistent loading state on SSR and initial hydration to prevent hydration mismatch
-  const isLoading = !isMounted || isQueryLoading;
+  // isLoading chỉ true khi: chưa mount, HOẶC đang fetch thực sự (fetchStatus=fetching)
+  // Tránh trường hợp query disabled (logout) nhưng isLoading vẫn true (TanStack v5 pending state)
+  const isLoading = !isMounted || (isQueryLoading && fetchStatus !== "idle");
 
   const hasInitializedInputs = useRef(false);
 

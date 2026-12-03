@@ -194,8 +194,9 @@ export default function RegisterPage() {
         onClose={() => setShowMockGoogle(false)}
         onSelectAccount={async (email, name) => {
           const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split('@')[0]}`;
-          setShowMockGoogle(false);
+          // Không đóng modal vội — để loading hiện trong modal, modal tự biến mất khi navigate
           await handleGoogleLogin(mockToken);
+          setShowMockGoogle(false);
         }}
       />
     </div>

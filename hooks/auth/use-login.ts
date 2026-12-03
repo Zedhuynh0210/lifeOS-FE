@@ -164,6 +164,12 @@ export function useLogin() {
           }, 2000);
         } else {
           setCookie("token", data.token, 7);
+          if (typeof window !== "undefined") {
+            // Check if user logged in via Google and hasn't set a traditional password yet
+            if (data.hasPassword === false || data.user?.hasPassword === false || data.isNewUser || !data.hasPassword) {
+              localStorage.setItem("prompt_set_password", "true");
+            }
+          }
           setIsUnverifiedGoogle(false);
           setSuccess(true);
           setError("");

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { Sparkles, Menu, X, ArrowRight, Sun, Moon, User, LogOut, ChevronDown, ChevronRight } from "lucide-react";
+import { Sparkles, Menu, ArrowRight, Sun, Moon, User, LogOut, ChevronDown, ChevronRight } from "lucide-react";
 import { getCookie, deleteCookie } from "@/lib/cookies";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
@@ -33,6 +33,9 @@ export default function Navbar() {
     setIsMounted(true);
     setHasToken(!!getCookie("token"));
   }, []);
+
+  // Source of truth: dùng profileData từ query trực tiếp, không chờ store sync
+  const displayUser = profileData || user;
 
   useEffect(() => {
     if (profileData && profileData.name) {
@@ -122,7 +125,7 @@ export default function Navbar() {
 
 
         {/* Desktop CTAs */}
-        <div className="hidden md:flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-4" suppressHydrationWarning>
           <button
             type="button"
             onClick={toggleTheme}
@@ -132,27 +135,27 @@ export default function Navbar() {
             {theme === "dark" ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
           </button>
           
-          {!isMounted ? (
-            <div className="h-9 w-36 bg-zinc-150/40 dark:bg-zinc-900/40 rounded-lg animate-pulse" />
-          ) : user ? (
+          {displayUser ? (
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 className="group flex items-center gap-2.5 p-1.5 rounded-xl border border-transparent hover:border-zinc-200/50 dark:hover:border-zinc-800/80 hover:bg-white/80 dark:hover:bg-zinc-900/80 hover:shadow-sm transition-all duration-200 active:scale-98 cursor-pointer text-zinc-700 dark:text-zinc-300 font-medium text-sm select-none"
               >
-                {user.avatar ? (
+                {displayUser.avatar ? (
                   <img
-                    src={user.avatar}
-                    alt={user.name}
+                    src={displayUser.avatar}
+                    alt={displayUser.name || "User"}
                     className="w-8 h-8 rounded-full object-cover border border-zinc-200 dark:border-zinc-800 group-hover:scale-105 group-hover:ring-2 group-hover:ring-indigo-500/20 transition-all duration-200"
                   />
                 ) : (
                   <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-600/10 group-hover:scale-105 group-hover:ring-2 group-hover:ring-indigo-500/20 transition-all duration-200">
-                    {user.name.charAt(0).toUpperCase()}
+                    {displayUser.name ? displayUser.name.charAt(0).toUpperCase() : "U"}
                   </div>
                 )}
-                <span className="max-w-[120px] truncate text-zinc-900 dark:text-zinc-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 font-semibold transition-colors">{user.name}</span>
+                <span className="max-w-[120px] truncate text-zinc-900 dark:text-zinc-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 font-semibold transition-colors">
+                  {displayUser.name || "User"}
+                </span>
                 <ChevronDown className={`h-4 w-4 text-zinc-500 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`} />
               </button>
 
@@ -177,15 +180,15 @@ export default function Navbar() {
                       {/* User Header with Avatar replacing "Signed in as" */}
                       <div className="flex items-center gap-3 p-2.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/60 mb-1.5">
                         <div className="relative shrink-0">
-                          {user.avatar ? (
+                          {displayUser.avatar ? (
                             <img
-                              src={user.avatar}
-                              alt={user.name}
+                              src={displayUser.avatar}
+                              alt={displayUser.name || "User"}
                               className="w-10 h-10 rounded-full object-cover border border-zinc-200 dark:border-zinc-700 shadow-sm"
                             />
                           ) : (
                             <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-600/20">
-                              {user.name ? user.name.charAt(0).toUpperCase() : "U"}
+                              {displayUser.name ? displayUser.name.charAt(0).toUpperCase() : "U"}
                             </div>
                           )}
                           {/* Active Online Indicator Dot */}
@@ -194,11 +197,11 @@ export default function Navbar() {
 
                         <div className="flex flex-col min-w-0">
                           <span className="text-sm font-bold text-zinc-900 dark:text-white truncate">
-                            {user.name}
+                            {displayUser.name || "User"}
                           </span>
-                          {user.email && (
+                          {displayUser.email && (
                             <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                              {user.email}
+                              {displayUser.email}
                             </span>
                           )}
                         </div>
@@ -244,9 +247,21 @@ export default function Navbar() {
                 )}
               </AnimatePresence>
             </div>
+          ) : !isMounted ? (
+            /* Trước khi authen (lúc reload / mount): loading skeleton cho nút Log In và Get Started */
+            <div className="flex items-center gap-3 animate-pulse">
+              <div className="w-[78px] h-9 rounded-lg border border-indigo-600/20 bg-indigo-50/10 dark:bg-indigo-950/20" />
+              <div className="w-[124px] h-9 rounded-lg bg-indigo-600/30 dark:bg-indigo-600/20" />
+            </div>
           ) : hasToken ? (
-            <div className="h-9 w-36 bg-zinc-150/40 dark:bg-zinc-900/40 rounded-lg animate-pulse" />
+            /* Khi đã authen: loading skeleton cho User Header with Avatar */
+            <div className="flex items-center gap-2.5 p-1.5 rounded-xl border border-transparent bg-zinc-100/60 dark:bg-zinc-900/60 animate-pulse">
+              <div className="w-8 h-8 rounded-full bg-zinc-300 dark:bg-zinc-700 shrink-0" />
+              <div className="w-20 h-4 rounded-md bg-zinc-300 dark:bg-zinc-700" />
+              <div className="w-3.5 h-3.5 rounded bg-zinc-300/60 dark:bg-zinc-700/60 shrink-0" />
+            </div>
           ) : (
+            /* Khi chưa authen sau khi đã mount: nút Log In và Get Started */
             <>
               <Link href="/login">
                 <button
@@ -304,24 +319,24 @@ export default function Navbar() {
                 </nav>
               </div>
 
-              {!isMounted ? (
-                <div className="h-24 w-full bg-zinc-150/40 dark:bg-zinc-900/40 rounded-lg animate-pulse" />
-              ) : user ? (
+              {displayUser ? (
                 <div className="flex flex-col gap-4 border-t border-zinc-100 dark:border-zinc-900 pt-6">
                   <div className="flex items-center gap-3 px-1">
-                    {user.avatar ? (
+                    {displayUser.avatar ? (
                       <img
-                        src={user.avatar}
-                        alt={user.name}
+                        src={displayUser.avatar}
+                        alt={displayUser.name || "User"}
                         className="w-10 h-10 rounded-full object-cover border border-zinc-200 dark:border-zinc-800"
                       />
                     ) : (
                       <div className="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-md shadow-indigo-600/10">
-                        {user.name.charAt(0).toUpperCase()}
+                        {displayUser.name ? displayUser.name.charAt(0).toUpperCase() : "U"}
                       </div>
                     )}
                     <div className="flex flex-col text-left">
-                      <span className="font-bold text-zinc-900 dark:text-white text-sm">{user.name}</span>
+                      <span className="font-bold text-zinc-900 dark:text-white text-sm">
+                        {displayUser.name || "User"}
+                      </span>
                       <span className="text-xs text-zinc-500">Signed In</span>
                     </div>
                   </div>
@@ -346,8 +361,21 @@ export default function Navbar() {
                     </button>
                   </div>
                 </div>
+              ) : !isMounted ? (
+                /* Mobile trước khi authen (reload): loading skeleton cho nút Log In và Get Started */
+                <div className="flex flex-col gap-3 pt-6 border-t border-zinc-100 dark:border-zinc-900 animate-pulse">
+                  <div className="w-full h-10 rounded-lg bg-indigo-50/10 border border-indigo-500/20" />
+                  <div className="w-full h-10 rounded-lg bg-indigo-600/30" />
+                </div>
               ) : hasToken ? (
-                <div className="h-24 w-full bg-zinc-150/40 dark:bg-zinc-900/40 rounded-lg animate-pulse" />
+                /* Mobile khi đã authen: loading skeleton cho User Header */
+                <div className="flex items-center gap-3 px-1 pt-6 border-t border-zinc-100 dark:border-zinc-900 animate-pulse">
+                  <div className="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-800 shrink-0" />
+                  <div className="flex flex-col gap-1.5 flex-1">
+                    <div className="w-28 h-4 rounded bg-zinc-200 dark:bg-zinc-800" />
+                    <div className="w-20 h-3 rounded bg-zinc-200/70 dark:bg-zinc-800/70" />
+                  </div>
+                </div>
               ) : (
                 <div className="flex flex-col gap-3">
                   <Link href="/login" className="w-full">

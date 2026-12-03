@@ -54,7 +54,7 @@ const menuItems: MenuItem[] = [
 
 export default function NavigationDrawer() {
   const [activeSection, setActiveSection] = useState<string>("overview");
-  const [isExpanded, setIsExpanded] = useState<boolean>(true);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
@@ -124,7 +124,7 @@ export default function NavigationDrawer() {
           <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-emerald-500/15 dark:bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
 
           {/* Drawer Header & Collapse Toggle */}
-          <div className="flex items-center justify-between pb-2 mb-1 border-b border-zinc-100 dark:border-zinc-800/80 px-1.5 pt-0.5">
+          <div className={`flex items-center pb-2 mb-1 border-b border-zinc-100 dark:border-zinc-800/80 px-1.5 pt-0.5 ${isExpanded ? "justify-between" : "justify-center"}`}>
             <AnimatePresence mode="wait">
               {isExpanded ? (
                 <motion.div
@@ -148,7 +148,7 @@ export default function NavigationDrawer() {
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer ml-auto"
+              className={`p-1.5 rounded-xl text-zinc-400 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer ${isExpanded ? "ml-auto" : "mx-auto"}`}
               title={isExpanded ? "Collapse drawer" : "Expand drawer"}
               aria-label={isExpanded ? "Collapse drawer" : "Expand drawer"}
             >

@@ -118,6 +118,12 @@ export function useRegister() {
           }, 2000);
         } else {
           setCookie("token", data.token, 7);
+          if (typeof window !== "undefined") {
+            // Google user needs to set password for standard login
+            if (data.hasPassword === false || data.user?.hasPassword === false || data.isNewUser || !data.hasPassword) {
+              localStorage.setItem("prompt_set_password", "true");
+            }
+          }
           setIsGoogleSuccess(true); // Render login success layout (Direct workspace navigation)
           setSuccess(true);
           setError("");

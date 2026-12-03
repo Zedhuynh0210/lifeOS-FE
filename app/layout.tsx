@@ -32,27 +32,16 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <head>
+      <head />
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        {/* Theme initializer: chạy trước khi hydrate để tránh flash */}
         <Script
           id="theme-initializer"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  const theme = localStorage.getItem('theme');
-                  if (theme === 'light') {
-                    document.documentElement.classList.remove('dark');
-                  } else {
-                    document.documentElement.classList.add('dark');
-                  }
-                } catch (e) {}
-              })();
-            `
+            __html: `try{var t=localStorage.getItem('theme');if(t==='light'){document.documentElement.classList.remove('dark')}else{document.documentElement.classList.add('dark')}}catch(e){}`
           }}
         />
-      </head>
-      <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <QueryProvider>
           {children}
           <Toaster richColors position="top-right" />

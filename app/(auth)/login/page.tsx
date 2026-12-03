@@ -51,6 +51,7 @@ export default function LoginPage() {
 
   const [showMockGoogle, setShowMockGoogle] = useState(false);
 
+  // Wrapper: nếu Google SDK chưa load thì mở mock modal fallback
   const onGoogleLoginClick = async (realIdToken?: string) => {
     const result = await handleGoogleLogin(realIdToken);
     if (result === "OPEN_MOCK") {
@@ -247,13 +248,16 @@ export default function LoginPage() {
           </AnimatePresence>
         </div>
       </motion.div>
+
+      {/* Mock Google Modal - fallback khi Google SDK chưa load (dev/localhost) */}
       <MockGoogleModal
         showModal={showMockGoogle}
         onClose={() => setShowMockGoogle(false)}
         onSelectAccount={async (email, name) => {
           const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split('@')[0]}`;
-          setShowMockGoogle(false);
+          // Không đóng modal vội — để loading hiện trong modal, modal tự biến mất khi navigate
           await handleGoogleLogin(mockToken);
+          setShowMockGoogle(false);
         }}
       />
     </div>

@@ -1,5 +1,5 @@
 import apiClient from "@/lib/axios";
-import { LoginCredentials, ResetPasswordRequest } from "@/types/auth";
+import { LoginCredentials, ResetPasswordRequest, SetPasswordRequest } from "@/types/auth";
 
 export const authService = {
   async login(credentials: LoginCredentials) {
@@ -71,8 +71,11 @@ export const authService = {
     return response.data;
   },
 
-  async setPassword(data: any) {
-    const response = await apiClient.put("users/set-password", data);
+  async setPassword(data: SetPasswordRequest) {
+    const response = await apiClient.put("users/set-password", {
+      password: data.password,
+      confirmPassword: data.confirmPassword
+    });
     return response.data;
   }
 };
