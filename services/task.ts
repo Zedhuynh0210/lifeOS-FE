@@ -1,0 +1,123 @@
+import apiClient from "@/lib/axios";
+import {
+  ApiTask,
+  ApiTaskPriority,
+  CreateTaskPayload,
+  CreateTaskResponse,
+  GetTasksResponse,
+  KanbanTask,
+  TaskPriority,
+  TaskStatus,
+} from "@/types/task";
+
+export function normalizeTaskStatus(status?: string): TaskStatus {
+  const normalized = (status || "").trim().toUpperCase();
+  switch (normalized) {
+    case "IN_PROGRESS":
+    case "INPROGRESS":
+    case "DOING":
+      return "in_progress";
+    case "REVIEW":
+    case "IN_REVIEW":
+      return "review";
+    case "DONE":
+    case "COMPLETED":
+      return "done";
+    case "TODO":
+    default:
+      return "todo";
+  }
+}
+
+export function normalizeTaskPriority(priority?: string): TaskPriority {
+  const normalized = (priority || "").trim().toUpperCase();
+  switch (normalized) {
+    case "URGENT":
+      return "urgent";
+    case "HIGH":
+      return "high";
+    case "LOW":
+      return "low";
+    case "MEDIUM":
+    default:
+      return "medium";
+  }
+}
+
+export function mapApiTaskToKanban(task: ApiTask): KanbanTask {
+  return {
+    id: task._id,
+    title: task.title,
+    description: task.description || undefined,
+    status: normalizeTaskStatus(task.status),
+    priority: normalizeTaskPriority(task.priority),
+    tags: Array.isArray(task.tags) ? task.tags.filter(Boolean) : [],
+    deadline: task.deadline || undefined,
+    subtasks: Array.isArray(task.subtasks)
+      ? task.subtasks.map((sub, idx) => ({
+          id: sub._id || `sub-${task._id}-${idx}`,
+          title: sub.title,
+          done: Boolean(sub.isCompleted),
+        }))
+      : [],
+    userId: task.userId,
+    completedAt: task.completedAt ?? null,
+    deletedAt: task.deletedAt ?? null,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+  };
+}
+
+export function toApiTaskPriority(priority: TaskPriority): ApiTaskPriority {
+  return priority.toUpperCase();
+}
+
+export function toIsoDeadline(dateStr?: string): string | undefined {
+  if (!dateStr || !dateStr.trim()) return undefined;
+  const parsed = new Date(
+    dateStr.includes("T") ? dateStr : `${dateStr.trim()}T17:00:00.000Z`
+  );
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return parsed.toISOString();
+}
+
+export const taskService = {
+  async getTasks(): Promise<KanbanTask[]> {
+    const response = await apiClient.get<GetTasksResponse | ApiTask[]>("tasks");
+    const payload = response.data;
+    const rawList = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+    return rawList.map(mapApiTaskToKanban);
+  },
+
+  async createTask(payload: CreateTaskPayload): Promise<KanbanTask | null> {
+    const body: CreateTaskPayload = {
+      title: payload.title.trim(),
+      priority: payload.priority,
+      ...(payload.description?.trim()
+        ? { description: payload.description.trim() }
+        : {}),
+      ...(payload.deadline ? { deadline: payload.deadline } : {}),
+      ...(payload.tags && payload.tags.length > 0 ? { tags: payload.tags } : {}),
+    };
+
+    const response = await apiClient.post<CreateTaskResponse | ApiTask>("tasks", body);
+    const resData = response.data;
+
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to create task");
+      }
+      return resData.data?._id ? mapApiTaskToKanban(resData.data) : null;
+    }
+
+    if (resData && typeof resData === "object" && "_id" in resData) {
+      return mapApiTaskToKanban(resData as ApiTask);
+    }
+
+    return null;
+  },
+};

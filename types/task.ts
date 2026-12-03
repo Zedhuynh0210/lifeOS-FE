@@ -1,0 +1,79 @@
+export type TaskStatus = "todo" | "in_progress" | "review" | "done";
+
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
+
+export type ApiTaskStatus = "TODO" | "IN_PROGRESS" | "REVIEW" | "IN_REVIEW" | "DONE" | string;
+
+export type ApiTaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT" | string;
+
+export interface ApiSubtask {
+  _id: string;
+  title: string;
+  isCompleted: boolean;
+}
+
+export interface ApiTask {
+  _id: string;
+  title: string;
+  description?: string;
+  priority: ApiTaskPriority;
+  status: ApiTaskStatus;
+  deletedAt?: string | null;
+  deadline?: string | null;
+  tags?: string[];
+  subtasks?: ApiSubtask[];
+  userId?: string;
+  completedAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface GetTasksResponse {
+  success: boolean;
+  data: ApiTask[];
+  message?: string;
+}
+
+export interface CreateTaskPayload {
+  title: string;
+  description?: string;
+  priority: ApiTaskPriority;
+  deadline?: string;
+  tags?: string[];
+}
+
+export interface CreateTaskResponse {
+  success: boolean;
+  data?: ApiTask;
+  message?: string;
+}
+
+export interface TaskSubtask {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface KanbanTask {
+  id: string;
+  title: string;
+  description?: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  tags: string[];
+  deadline?: string; // ISO string or YYYY-MM-DD
+  subtasks: TaskSubtask[];
+  userId?: string;
+  completedAt?: string | null;
+  deletedAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface KanbanColumnConfig {
+  id: TaskStatus;
+  title: string;
+  dotColor: string;
+  badgeColor: string;
+  accentBorder: string;
+}
