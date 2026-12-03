@@ -59,6 +59,7 @@ export function useProfile() {
   const isLoading = !isMounted || (isQueryLoading && fetchStatus !== "idle");
 
   const hasInitializedInputs = useRef(false);
+  const hasOpenedSettingsQuery = useRef(false);
 
   // Synchronize state when TanStack Query retrieves cached/fresh data
   useEffect(() => {
@@ -112,6 +113,17 @@ export function useProfile() {
       }
     }
   }, [isMounted, router]);
+
+  // Open Edit Profile & App Settings modal when navigated via /profile?settings=1
+  useEffect(() => {
+    if (!isMounted || !profile || hasOpenedSettingsQuery.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("settings") === "1") {
+      hasOpenedSettingsQuery.current = true;
+      handleSetShowModal(true);
+      window.history.replaceState({}, "", "/profile");
+    }
+  }, [isMounted, profile, handleSetShowModal]);
 
   useEffect(() => {
     if (showModal || showPasswordModal) {
