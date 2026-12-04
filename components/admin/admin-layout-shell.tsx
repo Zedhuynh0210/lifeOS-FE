@@ -24,6 +24,7 @@ import { isAdminRole } from "@/lib/auth-role";
 import { authService } from "@/services/auth";
 import { useAuthStore } from "@/hooks/auth/use-auth-store";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 
 interface NavItem {
   label: string;
@@ -49,11 +50,15 @@ export default function AdminLayoutShell({
   const queryClient = useQueryClient();
   const { setUser } = useAuthStore();
 
-  const [isMounted, setIsMounted] = useState(false);
-  const [hasToken, setHasToken] = useState(false);
+  const isMounted = useIsMounted();
+  const hasToken = isMounted && !!getCookie("token");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const [themeOverride, setThemeOverride] = useState<"light" | "dark" | null>(null);
   const hasRedirectedRef = useRef(false);
+
+  const theme: "light" | "dark" =
+    themeOverride ??
+    (isMounted && localStorage.getItem("theme") === "light" ? "light" : "dark");
 
   const {
     data: profile,
@@ -63,20 +68,11 @@ export default function AdminLayoutShell({
   } = useProfileQuery();
 
   useEffect(() => {
-    setIsMounted(true);
-    const token = getCookie("token");
-    setHasToken(!!token);
-
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (savedTheme === "light" || savedTheme === "dark") {
-      setTheme(savedTheme);
-    }
-
-    if (!token && !hasRedirectedRef.current) {
+    if (isMounted && !hasToken && !hasRedirectedRef.current) {
       hasRedirectedRef.current = true;
       router.replace("/login?redirect=/admin");
     }
-  }, [router]);
+  }, [isMounted, hasToken, router]);
 
   useEffect(() => {
     if (!isMounted || !hasToken) return;
@@ -105,13 +101,9 @@ export default function AdminLayoutShell({
 
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
+    setThemeOverride(nextTheme);
     localStorage.setItem("theme", nextTheme);
-    if (nextTheme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
+    document.documentElement.classList.toggle("dark", nextTheme === "dark");
   };
 
   const handleLogout = async () => {

@@ -3,7 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
 import { getCookie } from "@/lib/cookies";
-import { UserProfile } from "@/types/auth";
+import { ChangePasswordRequest, UserProfile } from "@/types/auth";
 
 export const PROFILE_QUERY_KEY = ["profile"] as const;
 
@@ -28,7 +28,7 @@ export function useUpdateProfileMutation() {
 
   return useMutation({
     mutationFn: (formData: FormData) => authService.updateProfile(formData),
-    onSuccess: (updatedData) => {
+    onSuccess: () => {
       // Invalidate and refetch profile data in background
       queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
       // Notify other parts of the app (like Navbar)
@@ -39,7 +39,7 @@ export function useUpdateProfileMutation() {
 
 export function useChangePasswordMutation() {
   return useMutation({
-    mutationFn: (data: any) => authService.changePassword(data),
+    mutationFn: (data: ChangePasswordRequest) => authService.changePassword(data),
   });
 }
 

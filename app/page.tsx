@@ -7,6 +7,7 @@ import SetPasswordModal from "@/components/auth/set-password-modal";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import { useTasksQuery, useToggleTaskMutation } from "@/hooks/queries/use-tasks-queries";
 import { useHabitsQuery, useToggleHabitMutation } from "@/hooks/queries/use-habits-queries";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 
 // Modular Section Components
 import HeroSection from "@/components/landing/hero-section";
@@ -24,17 +25,14 @@ if (typeof window !== "undefined") {
 }
 
 export default function Home() {
-  const [showSetPasswordModal, setShowSetPasswordModal] = useState(false);
+  const isMounted = useIsMounted();
+  const [dismissedSetPassword, setDismissedSetPassword] = useState(false);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const isGoogleRegister = localStorage.getItem("is_google_register");
-      const promptSetPassword = localStorage.getItem("prompt_set_password");
-      if (isGoogleRegister === "true" || promptSetPassword === "true") {
-        setShowSetPasswordModal(true);
-      }
-    }
-  }, []);
+  const showSetPasswordModal =
+    isMounted &&
+    !dismissedSetPassword &&
+    (localStorage.getItem("is_google_register") === "true" ||
+      localStorage.getItem("prompt_set_password") === "true");
 
   // --- MOCK INTERACTIVE STATES ---
 
@@ -45,7 +43,6 @@ export default function Home() {
     toggleTaskMutation.mutate(id);
   };
 
-  const activeTasksCount = tasks.filter(t => !t.done).length;
   const completedTasksCount = tasks.filter(t => t.done).length;
   const totalTasksCount = tasks.length || 1;
   const taskProgressPercentage = Math.round((completedTasksCount / totalTasksCount) * 100);
@@ -426,7 +423,7 @@ export default function Home() {
 
       <SetPasswordModal
         showModal={showSetPasswordModal}
-        onClose={() => setShowSetPasswordModal(false)}
+        onClose={() => setDismissedSetPassword(true)}
       />
       </div>
     </UserOnlyGuard>

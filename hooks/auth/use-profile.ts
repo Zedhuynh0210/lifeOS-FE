@@ -1,40 +1,64 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import imageCompression from "browser-image-compression";
 import { useAuthStore } from "@/hooks/auth/use-auth-store";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 import { getCookie } from "@/lib/cookies";
-import { UserProfile } from "@/types/auth";
-import { 
-  useProfileQuery, 
-  useUpdateProfileMutation, 
-  useChangePasswordMutation 
+import { getApiErrorMessage } from "@/lib/axios";
+import {
+  useProfileQuery,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
 } from "@/hooks/queries/use-profile-query";
 
 export function useProfile() {
   const router = useRouter();
+  const isMounted = useIsMounted();
   const { setUser: setStoreUser } = useAuthStore();
-  const [isMounted, setIsMounted] = useState(false);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [showModal, setShowModal] = useState(false);
-  const [isMandatoryUpdate, setIsMandatoryUpdate] = useState(false);
 
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  // --- TanStack Query Integration ---
+  const { data: queryData, isLoading: isQueryLoading, fetchStatus, refetch } = useProfileQuery();
+  const updateProfileMutation = useUpdateProfileMutation();
+  const changePasswordMutation = useChangePasswordMutation();
 
-  // Form input states
-  const [nameInput, setNameInput] = useState("");
-  const [ageInput, setAgeInput] = useState("");
-  const [phoneInput, setPhoneInput] = useState("");
+  const profile = queryData ?? null;
+  const isLoading = !isMounted || (isQueryLoading && fetchStatus !== "idle");
+
+  // Derived mandatory update check
+  const isMandatoryUpdate =
+    !!profile && (profile.age === null || profile.age === undefined || !profile.phone);
+
+  // Modal visibility override (null = auto-open if mandatory or ?settings=1)
+  const [modalOverride, setModalOverride] = useState<boolean | null>(null);
+  const [openedFromSettingsQuery] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("settings") === "1";
+  });
+
+  const showModal =
+    modalOverride ?? (isMandatoryUpdate || (!!profile && openedFromSettingsQuery));
+
+  // Form draft states (null = fall back cleanly to latest profile values without overwriting user typing)
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [ageDraft, setAgeDraft] = useState<string | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
+  const [themeDraft, setThemeDraft] = useState<string | null>(null);
+  const [notificationsDraft, setNotificationsDraft] = useState<boolean | null>(null);
+
+  const nameInput = nameDraft ?? profile?.name ?? "";
+  const ageInput =
+    ageDraft ??
+    (profile?.age !== null && profile?.age !== undefined ? String(profile.age) : "");
+  const phoneInput = phoneDraft ?? profile?.phone ?? "";
+  const themeSetting = themeDraft ?? profile?.settings?.theme ?? "dark";
+  const notificationsSetting =
+    notificationsDraft ?? profile?.settings?.notifications !== false;
+
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
-
-  // Settings states
-  const [themeSetting, setThemeSetting] = useState("dark");
-  const [notificationsSetting, setNotificationsSetting] = useState(true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -49,61 +73,34 @@ export function useProfile() {
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccessMsg, setPasswordSuccessMsg] = useState("");
 
-  // --- TanStack Query Integration ---
-  const { data: queryData, isLoading: isQueryLoading, fetchStatus, refetch } = useProfileQuery();
-  const updateProfileMutation = useUpdateProfileMutation();
-  const changePasswordMutation = useChangePasswordMutation();
-
-  // isLoading chỉ true khi: chưa mount, HOẶC đang fetch thực sự (fetchStatus=fetching)
-  // Tránh trường hợp query disabled (logout) nhưng isLoading vẫn true (TanStack v5 pending state)
-  const isLoading = !isMounted || (isQueryLoading && fetchStatus !== "idle");
-
-  const hasInitializedInputs = useRef(false);
-  const hasOpenedSettingsQuery = useRef(false);
-
-  // Synchronize state when TanStack Query retrieves cached/fresh data
+  // Sync external auth store when profile arrives
   useEffect(() => {
     if (queryData) {
-      setProfile(queryData);
       setStoreUser(queryData);
-
-      // Only pre-fill input states on first load so user typing isn't overwritten
-      if (!hasInitializedInputs.current) {
-        setNameInput(queryData.name || "");
-        setAgeInput(queryData.age !== null && queryData.age !== undefined ? String(queryData.age) : "");
-        setPhoneInput(queryData.phone || "");
-
-        const settingsObj = queryData.settings || {};
-        setThemeSetting(settingsObj.theme || "dark");
-        setNotificationsSetting(settingsObj.notifications !== false);
-        hasInitializedInputs.current = true;
-      }
-
-      // If age or phone is missing, trigger mandatory update
-      if (queryData.age === null || queryData.age === undefined || !queryData.phone) {
-        setIsMandatoryUpdate(true);
-        setShowModal(true);
-      } else {
-        setIsMandatoryUpdate(false);
-      }
     }
   }, [queryData, setStoreUser]);
 
-  // When opening modal, always sync latest profile values into form inputs
+  // Clean ?settings=1 from URL once profile is loaded
+  useEffect(() => {
+    if (isMounted && profile && openedFromSettingsQuery) {
+      window.history.replaceState({}, "", "/profile");
+    }
+  }, [isMounted, profile, openedFromSettingsQuery]);
+
+  // Reset drafts whenever user opens/closes the modal explicitly
   const handleSetShowModal = useCallback((show: boolean) => {
-    if (show && profile) {
-      setNameInput(profile.name || "");
-      setAgeInput(profile.age !== null && profile.age !== undefined ? String(profile.age) : "");
-      setPhoneInput(profile.phone || "");
-      const settingsObj = profile.settings || {};
-      setThemeSetting(settingsObj.theme || "dark");
-      setNotificationsSetting(settingsObj.notifications !== false);
+    if (show) {
+      setNameDraft(null);
+      setAgeDraft(null);
+      setPhoneDraft(null);
+      setThemeDraft(null);
+      setNotificationsDraft(null);
       setAvatarFile(null);
       setAvatarPreview(null);
       setError("");
     }
-    setShowModal(show);
-  }, [profile]);
+    setModalOverride(show);
+  }, []);
 
   useEffect(() => {
     if (isMounted) {
@@ -113,17 +110,6 @@ export function useProfile() {
       }
     }
   }, [isMounted, router]);
-
-  // Open Edit Profile & App Settings modal when navigated via /profile?settings=1
-  useEffect(() => {
-    if (!isMounted || !profile || hasOpenedSettingsQuery.current) return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("settings") === "1") {
-      hasOpenedSettingsQuery.current = true;
-      handleSetShowModal(true);
-      window.history.replaceState({}, "", "/profile");
-    }
-  }, [isMounted, profile, handleSetShowModal]);
 
   useEffect(() => {
     if (showModal || showPasswordModal) {
@@ -141,10 +127,8 @@ export function useProfile() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Show instant preview for immediate UI feedback
     setAvatarPreview(URL.createObjectURL(file));
 
-    // If file is already small (under 200KB), no need to compress
     if (file.size <= 200 * 1024) {
       setAvatarFile(file);
       return;
@@ -153,20 +137,25 @@ export function useProfile() {
     try {
       setIsCompressing(true);
       const options = {
-        maxSizeMB: 0.25, // Maximum 250KB (down from 5MB-10MB)
-        maxWidthOrHeight: 800, // Standard avatar resolution
+        maxSizeMB: 0.25,
+        maxWidthOrHeight: 800,
         useWebWorker: true,
         fileType: "image/jpeg",
       };
 
       const compressedBlob = await imageCompression(file, options);
-      const compressedFile = new File([compressedBlob], file.name.replace(/\.[^/.]+$/, ".jpg"), {
-        type: "image/jpeg",
-      });
+      const compressedFile = new File(
+        [compressedBlob],
+        file.name.replace(/\.[^/.]+$/, ".jpg"),
+        { type: "image/jpeg" }
+      );
 
       setAvatarFile(compressedFile);
     } catch (compressionErr) {
-      console.warn("Client image compression skipped or failed, using original file:", compressionErr);
+      console.warn(
+        "Client image compression skipped or failed, using original file:",
+        compressionErr
+      );
       setAvatarFile(file);
     } finally {
       setIsCompressing(false);
@@ -206,7 +195,7 @@ export function useProfile() {
 
       const settingsObj = {
         theme: themeSetting,
-        notifications: notificationsSetting
+        notifications: notificationsSetting,
       };
       formData.append("settings", JSON.stringify(settingsObj));
 
@@ -214,36 +203,36 @@ export function useProfile() {
         formData.append("avatar", avatarFile);
       }
 
-      // Execute TanStack Query mutation
       const data = await updateProfileMutation.mutateAsync(formData);
 
-      const isSuccess = data?.success !== false && (data?.success || data?.user || data?.data || data?.status === "success");
+      const isSuccess =
+        data?.success !== false &&
+        (data?.success || data?.user || data?.data || data?.status === "success");
 
       if (isSuccess) {
         setSuccessMsg("Profile updated successfully.");
         setAvatarFile(null);
         setAvatarPreview(null);
+        setNameDraft(null);
+        setAgeDraft(null);
+        setPhoneDraft(null);
+        setThemeDraft(null);
+        setNotificationsDraft(null);
 
-        // Refetch to ensure all components get the updated profile cache
         await refetch();
 
         if (parsedAge > 0 && phoneInput.trim()) {
-          setIsMandatoryUpdate(false);
           setTimeout(() => {
-            setShowModal(false);
+            setModalOverride(false);
             setSuccessMsg("");
           }, 1000);
         }
       } else {
         setError(data?.message || "Failed to update profile.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error submitting profile update:", err);
-      if (err.code === "ECONNABORTED" || err.message?.includes("timeout")) {
-        setError("Request timed out. The server may still be processing your image. Please reload in a moment.");
-      } else {
-        setError(err.response?.data?.message || err.message || "Something went wrong. Please try again.");
-      }
+      setError(getApiErrorMessage(err, "Something went wrong. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -265,13 +254,11 @@ export function useProfile() {
       const data = await changePasswordMutation.mutateAsync({
         currentPassword: currentPasswordInput,
         newPassword: newPasswordInput,
-        confirmNewPassword: confirmNewPasswordInput
+        confirmNewPassword: confirmNewPasswordInput,
       });
 
       if (data?.success) {
         setPasswordSuccessMsg("Password changed successfully.");
-
-        // Clear fields
         setCurrentPasswordInput("");
         setNewPasswordInput("");
         setConfirmNewPasswordInput("");
@@ -283,9 +270,11 @@ export function useProfile() {
       } else {
         setPasswordError(data?.message || "Failed to change password.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error submitting password change:", err);
-      setPasswordError(err.response?.data?.message || err.message || "Something went wrong. Please try again.");
+      setPasswordError(
+        getApiErrorMessage(err, "Something went wrong. Please try again.")
+      );
     } finally {
       setIsPasswordSubmitting(false);
     }
@@ -298,21 +287,20 @@ export function useProfile() {
     showModal,
     setShowModal: handleSetShowModal,
     isMandatoryUpdate,
-    setIsMandatoryUpdate,
     nameInput,
-    setNameInput,
+    setNameInput: (val: string) => setNameDraft(val),
     ageInput,
-    setAgeInput,
+    setAgeInput: (val: string) => setAgeDraft(val),
     phoneInput,
-    setPhoneInput,
+    setPhoneInput: (val: string) => setPhoneDraft(val),
     avatarFile,
     setAvatarFile,
     avatarPreview,
     setAvatarPreview,
     themeSetting,
-    setThemeSetting,
+    setThemeSetting: (val: string) => setThemeDraft(val),
     notificationsSetting,
-    setNotificationsSetting,
+    setNotificationsSetting: (val: boolean) => setNotificationsDraft(val),
     isSubmitting: isSubmitting || isCompressing,
     error,
     setError,
@@ -333,6 +321,6 @@ export function useProfile() {
     setPasswordSuccessMsg,
     handleFileChange,
     handleUpdateProfile,
-    handleChangePassword
+    handleChangePassword,
   };
 }

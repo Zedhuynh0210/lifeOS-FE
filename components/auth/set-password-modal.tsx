@@ -15,6 +15,7 @@ import {
   X
 } from "lucide-react";
 import { useSetPasswordMutation } from "@/hooks/queries/use-profile-query";
+import { getApiErrorMessage } from "@/lib/axios";
 import { toast } from "sonner";
 
 interface SetPasswordModalProps {
@@ -40,10 +41,6 @@ export default function SetPasswordModal({
   useEffect(() => {
     if (showModal) {
       document.body.style.overflow = "hidden";
-      setPassword("");
-      setConfirmPassword("");
-      setError("");
-      setSuccessMsg("");
     } else {
       document.body.style.overflow = "";
     }
@@ -51,6 +48,13 @@ export default function SetPasswordModal({
       document.body.style.overflow = "";
     };
   }, [showModal]);
+
+  const resetFields = () => {
+    setPassword("");
+    setConfirmPassword("");
+    setError("");
+    setSuccessMsg("");
+  };
 
   // Password strength calculation
   const getPasswordStrength = (pw: string) => {
@@ -113,14 +117,14 @@ export default function SetPasswordModal({
         }
 
         setTimeout(() => {
+          resetFields();
           onClose();
         }, 1200);
       } else {
         setError(data?.message || "Failed to set password. Please try again.");
       }
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred while setting your password.";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred while setting your password."));
     }
   };
 
@@ -129,6 +133,7 @@ export default function SetPasswordModal({
       localStorage.removeItem("is_google_register");
       localStorage.removeItem("prompt_set_password");
     }
+    resetFields();
     toast.info("Password setup skipped. You can always configure it later in your Profile settings.");
     onClose();
   };

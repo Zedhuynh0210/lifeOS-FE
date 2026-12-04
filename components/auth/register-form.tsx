@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { renderGoogleSignInButton, setGoogleAuthCallback } from "@/lib/google-auth";
 import { 
@@ -16,7 +16,13 @@ import {
 } from "lucide-react";
 
 interface RegisterFormProps {
-  formData: any;
+  formData: {
+    name: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+    agreeToTerms: boolean;
+  };
   handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleSubmit: (e: React.FormEvent) => void;
   showPassword: boolean;
@@ -27,8 +33,8 @@ interface RegisterFormProps {
   isLoading: boolean;
   isGoogleLoading: boolean;
   setShowTermsModal: (show: boolean) => void;
-  itemVariants: any;
-  errorVariants: any;
+  itemVariants: Variants;
+  errorVariants: Variants;
   handleGoogleLogin: (realIdToken?: string) => void;
 }
 

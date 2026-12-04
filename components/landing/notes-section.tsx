@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, FileText, Brain, ChevronRight } from "lucide-react";
+import { Check, FileText } from "lucide-react";
 
 interface NotesSectionProps {
   notesList: Array<{ id: number; title: string; tag: string; time: string; content: string }>;
@@ -36,7 +36,7 @@ export default function NotesSection({
             ))}
           </h2>
           <p className="text-zinc-600 dark:text-zinc-400 leading-relaxed">
-            Don't let ideas disappear. Jot down summaries, take notes in Markdown, attach category tags, and connect different nodes of knowledge together with bidirectional wiki-links.
+            Don&apos;t let ideas disappear. Jot down summaries, take notes in Markdown, attach category tags, and connect different nodes of knowledge together with bidirectional wiki-links.
           </p>
           
           <ul className="flex flex-col gap-3 font-semibold text-sm text-zinc-700 dark:text-zinc-300">

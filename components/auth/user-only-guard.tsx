@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { getCookie } from "@/lib/cookies";
 import { extractRoleFromJwt, isAdminRole } from "@/lib/auth-role";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 
 /**
- * Prevents ADMIN accounts from accessing normal USER app pages (e.g. /, /profile).
+ * Prevents ADMIN accounts from accessing normal USER app pages (e.g. /, /profile, /tasks).
  * Guests and USER accounts render normally without interruption.
  */
 export default function UserOnlyGuard({
@@ -17,25 +18,23 @@ export default function UserOnlyGuard({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [isRedirectingAdmin, setIsRedirectingAdmin] = useState(false);
+  const isMounted = useIsMounted();
   const hasRedirectedRef = useRef(false);
   const { data: profile } = useProfileQuery();
 
+  const token = isMounted ? getCookie("token") : null;
+  const jwtRole = token ? extractRoleFromJwt(token) : null;
+  const isAdminUser =
+    isMounted && !!token && (isAdminRole(jwtRole) || isAdminRole(profile?.role));
+
   useEffect(() => {
-    const token = getCookie("token");
-    if (!token) return;
-
-    const jwtRole = extractRoleFromJwt(token);
-    if (isAdminRole(jwtRole) || isAdminRole(profile?.role)) {
-      setIsRedirectingAdmin(true);
-      if (!hasRedirectedRef.current) {
-        hasRedirectedRef.current = true;
-        router.replace("/admin");
-      }
+    if (isAdminUser && !hasRedirectedRef.current) {
+      hasRedirectedRef.current = true;
+      router.replace("/admin");
     }
-  }, [profile, router]);
+  }, [isAdminUser, router]);
 
-  if (isRedirectingAdmin || isAdminRole(profile?.role)) {
+  if (isAdminUser) {
     return (
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col items-center justify-center gap-3 text-zinc-600 dark:text-zinc-400">
         <Loader2 className="h-8 w-8 text-indigo-600 animate-spin" />

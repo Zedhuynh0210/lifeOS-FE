@@ -62,7 +62,7 @@ export default function TermsModal({
                   Acceptance of Terms
                 </h4>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  By registering for, accessing, or using Life OS ("the Service"), you agree to be bound by these Terms & Conditions. If you do not agree to all terms, you may not access or use the Service.
+                  By registering for, accessing, or using Life OS (&quot;the Service&quot;), you agree to be bound by these Terms & Conditions. If you do not agree to all terms, you may not access or use the Service.
                 </p>
               </div>
 
@@ -102,7 +102,7 @@ export default function TermsModal({
                   Limitation of Liability
                 </h4>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  The Service is provided on an "AS IS" and "AS AVAILABLE" basis. Life OS shall not be held liable for any data loss, service interruptions, or server outages, nor any direct or indirect damages.
+                  The Service is provided on an &quot;AS IS&quot; and &quot;AS AVAILABLE&quot; basis. Life OS shall not be held liable for any data loss, service interruptions, or server outages, nor any direct or indirect damages.
                 </p>
               </div>
             </div>

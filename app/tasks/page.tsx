@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import Navbar from "@/components/navbar";
@@ -8,19 +8,19 @@ import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import KanbanBoard from "@/components/tasks/kanban-board";
 import { getCookie } from "@/lib/cookies";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 
 export default function TasksPage() {
   const router = useRouter();
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const isMounted = useIsMounted();
+  const hasToken = isMounted && !!getCookie("token");
+  const isCheckingAuth = !isMounted || !hasToken;
 
   useEffect(() => {
-    const token = getCookie("token");
-    if (!token) {
+    if (isMounted && !hasToken) {
       router.replace("/login?redirect=/tasks");
-      return;
     }
-    setIsCheckingAuth(false);
-  }, [router]);
+  }, [isMounted, hasToken, router]);
 
   return (
     <UserOnlyGuard>

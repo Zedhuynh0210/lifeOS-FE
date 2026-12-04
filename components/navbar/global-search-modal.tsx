@@ -75,19 +75,21 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
   const { data: tasks = [] } = useTasksQuery();
   const { data: habits = [] } = useHabitsQuery();
 
+  const handleClose = () => {
+    setQuery("");
+    setCategory("all");
+    setActiveIndex(0);
+    onClose();
+  };
+
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setCategory("all");
-      setActiveIndex(0);
-      document.body.style.overflow = "hidden";
-      const timer = setTimeout(() => inputRef.current?.focus(), 40);
-      return () => {
-        clearTimeout(timer);
-        document.body.style.overflow = "";
-      };
-    }
-    return undefined;
+    if (!open) return;
+    document.body.style.overflow = "hidden";
+    const timer = setTimeout(() => inputRef.current?.focus(), 40);
+    return () => {
+      clearTimeout(timer);
+      document.body.style.overflow = "";
+    };
   }, [open]);
 
   const allItems = useMemo<SearchResultItem[]>(() => {
@@ -152,12 +154,8 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
     });
   }, [allItems, category, query]);
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query, category]);
-
   const handleSelect = (item: SearchResultItem) => {
-    onClose();
+    handleClose();
     router.push(item.href);
   };
 
@@ -167,7 +165,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        handleClose();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         setActiveIndex((prev) =>
@@ -223,7 +221,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={onClose}
+            onClick={handleClose}
             className="fixed inset-0 bg-zinc-950/45 dark:bg-black/70 backdrop-blur-xs"
           />
 
@@ -242,14 +240,20 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                 ref={inputRef}
                 type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActiveIndex(0);
+                }}
                 placeholder="Search tasks, notes, habits, expenses..."
                 className="flex-1 bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  onClick={() => {
+                    setQuery("");
+                    setActiveIndex(0);
+                  }}
                   className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                   aria-label="Clear search"
                 >
@@ -258,7 +262,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
               )}
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="px-1.5 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 text-[10px] font-mono font-semibold text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 ESC
@@ -273,7 +277,10 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setCategory(tab.id)}
+                    onClick={() => {
+                      setCategory(tab.id);
+                      setActiveIndex(0);
+                    }}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                       isSelected
                         ? "bg-indigo-600 text-white shadow-xs"

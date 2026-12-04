@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { renderGoogleSignInButton, setGoogleAuthCallback } from "@/lib/google-auth";
 import { 
@@ -16,7 +16,11 @@ import {
 } from "lucide-react";
 
 interface LoginFormProps {
-  formData: any;
+  formData: {
+    email: string;
+    password: string;
+    rememberMe: boolean;
+  };
   handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleSubmit: (e: React.FormEvent) => void;
   setAuthMode: (mode: "login" | "forgot_email" | "reset_password") => void;
@@ -27,9 +31,9 @@ interface LoginFormProps {
   resetSuccessMessage: string;
   isLoading: boolean;
   isGoogleLoading: boolean;
-  formVariants: any;
-  errorVariants: any;
-  itemVariants: any;
+  formVariants: Variants;
+  errorVariants: Variants;
+  itemVariants: Variants;
   handleGoogleLogin: (realIdToken?: string) => void;
 }
 
@@ -252,7 +256,7 @@ export default function LoginForm({
 
       {/* Switch link */}
       <motion.p variants={itemVariants} className="text-center text-xs text-zinc-500 dark:text-zinc-450 font-semibold mt-2.5">
-        Don't have an account?{" "}
+        Don&apos;t have an account?{" "}
         <Link href="/register" className="text-indigo-500 dark:text-indigo-400 hover:underline hover:text-indigo-455 transition-colors">
           Sign up now
         </Link>

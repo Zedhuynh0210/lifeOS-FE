@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import type { MutableRefObject } from "react";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, AlertCircle, CheckCircle2, RotateCcw } from "lucide-react";
 
@@ -10,14 +11,14 @@ interface VerifyFormProps {
   error: string;
   infoMessage: string;
   isLoading: boolean;
-  inputRefs: any;
+  inputRefs: MutableRefObject<Array<HTMLInputElement | null>>;
   handleChange: (index: number, value: string) => void;
   handleKeyDown: (index: number, e: React.KeyboardEvent<HTMLInputElement>) => void;
   handlePaste: (e: React.ClipboardEvent<HTMLInputElement>) => void;
   handleSubmit: (e: React.FormEvent) => void;
   handleResend: () => void;
-  itemVariants: any;
-  errorVariants: any;
+  itemVariants: Variants;
+  errorVariants: Variants;
 }
 
 export default function VerifyForm({

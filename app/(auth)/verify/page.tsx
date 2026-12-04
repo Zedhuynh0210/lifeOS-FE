@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { 
   ArrowLeft, 
@@ -20,7 +20,6 @@ export default function VerifyPage() {
     otp,
     timeLeft,
     error,
-    setError,
     infoMessage,
     success,
     isLoading,
@@ -34,20 +33,20 @@ export default function VerifyPage() {
   } = useVerify();
 
   // Framer Motion Animation Variants
-  const containerVariants: any = {
+  const containerVariants: Variants = {
     hidden: { opacity: 0, y: 30 },
     visible: { 
       opacity: 1, 
       y: 0,
       transition: { 
         duration: 0.6, 
-        ease: [0.16, 1, 0.3, 1] as any,
+        ease: [0.16, 1, 0.3, 1] as const,
         staggerChildren: 0.08
       }
     }
   };
 
-  const itemVariants: any = {
+  const itemVariants: Variants = {
     hidden: { opacity: 0, y: 15 },
     visible: { 
       opacity: 1, 
@@ -56,7 +55,7 @@ export default function VerifyPage() {
     }
   };
 
-  const errorVariants: any = {
+  const errorVariants: Variants = {
     hidden: { opacity: 0, y: -10, height: 0 },
     visible: { 
       opacity: 1, 

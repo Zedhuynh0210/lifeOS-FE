@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Mail, Lock, Sparkles, Eye, EyeOff, ArrowLeft, AlertCircle, CheckCircle2 } from "lucide-react";
 
@@ -19,8 +19,8 @@ interface ResetPasswordFormProps {
   resetSuccessMessage: string;
   setResetSuccessMessage: (msg: string) => void;
   isLoading: boolean;
-  formVariants: any;
-  errorVariants: any;
+  formVariants: Variants;
+  errorVariants: Variants;
 }
 
 export default function ResetPasswordForm({

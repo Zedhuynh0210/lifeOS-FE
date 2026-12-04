@@ -1,18 +1,34 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { getCookie, deleteCookie } from './cookies';
 
-// Định nghĩa base URL từ biến môi trường, fallback về localhost backend nếu không cấu hình
-const baseURL = process.env.NEXT_PUBLIC_API_URL;
+// Định nghĩa base URL từ biến môi trường, fallback về Render backend nếu chưa cấu hình trên Vercel
+const baseURL =
+  process.env.NEXT_PUBLIC_API_URL || "https://lifeos-be-mmx9.onrender.com/";
 
 // Khởi tạo instance Axios
 const apiClient: AxiosInstance = axios.create({
   baseURL,
-  timeout: 30000, // Timeout 30s cho môi trường cloud
+  timeout: 60000, // Timeout 60s cho Render Free Tier cold start & upload
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   },
 });
+
+export function getApiErrorMessage(err: unknown, fallback = "Something went wrong"): string {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as { message?: string } | undefined;
+    if (data?.message) return data.message;
+    if (err.code === "ECONNABORTED" || err.message?.includes("timeout")) {
+      return "Request timed out. The server may be waking up, please try again.";
+    }
+    if (err.message) return err.message;
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return fallback;
+}
 
 // Request Interceptor: Tự động đính kèm Token trước khi gửi request
 apiClient.interceptors.request.use(

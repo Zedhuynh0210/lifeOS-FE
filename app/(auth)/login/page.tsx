@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
@@ -51,30 +52,35 @@ export default function LoginPage() {
   } = useLogin();
 
   const [showMockGoogle, setShowMockGoogle] = useState(false);
+  const isDevelopment = process.env.NODE_ENV === "development";
 
-  // Wrapper: nếu Google SDK chưa load thì mở mock modal fallback
+  // Wrapper: chỉ cho phép mở MockGoogleModal ở môi trường development
   const onGoogleLoginClick = async (realIdToken?: string) => {
     const result = await handleGoogleLogin(realIdToken);
     if (result === "OPEN_MOCK") {
-      setShowMockGoogle(true);
+      if (isDevelopment) {
+        setShowMockGoogle(true);
+      } else {
+        toast.info("Google Sign-In is loading. Please try again in a moment.");
+      }
     }
   };
 
   // Framer Motion Animation Variants
-  const containerVariants: any = {
+  const containerVariants: Variants = {
     hidden: { opacity: 0, y: 30 },
     visible: {
       opacity: 1,
       y: 0,
       transition: {
         duration: 0.6,
-        ease: [0.16, 1, 0.3, 1] as any,
+        ease: [0.16, 1, 0.3, 1] as const,
         staggerChildren: 0.08
       }
     }
   };
 
-  const itemVariants: any = {
+  const itemVariants: Variants = {
     hidden: { opacity: 0, y: 15 },
     visible: {
       opacity: 1,
@@ -83,7 +89,7 @@ export default function LoginPage() {
     }
   };
 
-  const errorVariants: any = {
+  const errorVariants: Variants = {
     hidden: { opacity: 0, y: -10, height: 0 },
     visible: {
       opacity: 1,
@@ -99,7 +105,7 @@ export default function LoginPage() {
     }
   };
 
-  const formVariants: any = {
+  const formVariants: Variants = {
     hidden: { opacity: 0, x: -20 },
     visible: {
       opacity: 1,
@@ -253,17 +259,18 @@ export default function LoginPage() {
         </div>
       </motion.div>
 
-      {/* Mock Google Modal - fallback khi Google SDK chưa load (dev/localhost) */}
-      <MockGoogleModal
-        showModal={showMockGoogle}
-        onClose={() => setShowMockGoogle(false)}
-        onSelectAccount={async (email, name) => {
-          const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split('@')[0]}`;
-          // Không đóng modal vội — để loading hiện trong modal, modal tự biến mất khi navigate
-          await handleGoogleLogin(mockToken);
-          setShowMockGoogle(false);
-        }}
-      />
+      {/* Mock Google Modal - chỉ hoạt động ở môi trường development */}
+      {isDevelopment && (
+        <MockGoogleModal
+          showModal={showMockGoogle}
+          onClose={() => setShowMockGoogle(false)}
+          onSelectAccount={async (email, name) => {
+            const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split('@')[0]}`;
+            await handleGoogleLogin(mockToken);
+            setShowMockGoogle(false);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
@@ -26,7 +27,6 @@ export default function RegisterPage() {
     showConfirmPassword,
     setShowConfirmPassword,
     error,
-    setError,
     success,
     redirectPath,
     isGoogleSuccess,
@@ -41,29 +41,34 @@ export default function RegisterPage() {
   } = useRegister();
 
   const [showMockGoogle, setShowMockGoogle] = useState(false);
+  const isDevelopment = process.env.NODE_ENV === "development";
 
   const onGoogleLoginClick = async (realIdToken?: string) => {
     const result = await handleGoogleLogin(realIdToken);
     if (result === "OPEN_MOCK") {
-      setShowMockGoogle(true);
+      if (isDevelopment) {
+        setShowMockGoogle(true);
+      } else {
+        toast.info("Google Sign-In is loading. Please try again in a moment.");
+      }
     }
   };
 
   // Framer Motion Animation Variants
-  const containerVariants: any = {
+  const containerVariants: Variants = {
     hidden: { opacity: 0, y: 30 },
     visible: {
       opacity: 1,
       y: 0,
       transition: {
         duration: 0.6,
-        ease: [0.16, 1, 0.3, 1] as any,
+        ease: [0.16, 1, 0.3, 1] as const,
         staggerChildren: 0.08
       }
     }
   };
 
-  const itemVariants: any = {
+  const itemVariants: Variants = {
     hidden: { opacity: 0, y: 15 },
     visible: {
       opacity: 1,
@@ -72,7 +77,7 @@ export default function RegisterPage() {
     }
   };
 
-  const errorVariants: any = {
+  const errorVariants: Variants = {
     hidden: { opacity: 0, y: -10, height: 0 },
     visible: {
       opacity: 1,
@@ -192,16 +197,17 @@ export default function RegisterPage() {
         onAccept={acceptTerms}
       />
 
-      <MockGoogleModal
-        showModal={showMockGoogle}
-        onClose={() => setShowMockGoogle(false)}
-        onSelectAccount={async (email, name) => {
-          const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split('@')[0]}`;
-          // Không đóng modal vội — để loading hiện trong modal, modal tự biến mất khi navigate
-          await handleGoogleLogin(mockToken);
-          setShowMockGoogle(false);
-        }}
-      />
+      {isDevelopment && (
+        <MockGoogleModal
+          showModal={showMockGoogle}
+          onClose={() => setShowMockGoogle(false)}
+          onSelectAccount={async (email, name) => {
+            const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split('@')[0]}`;
+            await handleGoogleLogin(mockToken);
+            setShowMockGoogle(false);
+          }}
+        />
+      )}
     </div>
   );
 }

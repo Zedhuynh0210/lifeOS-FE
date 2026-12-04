@@ -3,8 +3,10 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
 import { setCookie } from "@/lib/cookies";
+import { getApiErrorMessage } from "@/lib/axios";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 
 export function useVerify() {
   const router = useRouter();
@@ -14,20 +16,11 @@ export function useVerify() {
   const [error, setError] = useState("");
   const [infoMessage, setInfoMessage] = useState("");
   const [success, setSuccess] = useState(false);
+  const isMounted = useIsMounted();
   const [isLoading, setIsLoading] = useState(false);
-  const [email, setEmail] = useState("");
+  const email = isMounted ? localStorage.getItem("register_email") || "" : "";
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
-
-  // Retrieve email from localStorage on mount
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const storedEmail = localStorage.getItem("register_email");
-      if (storedEmail) {
-        setEmail(storedEmail);
-      }
-    }
-  }, []);
 
   // Countdown timer for resending OTP
   useEffect(() => {
@@ -117,9 +110,8 @@ export function useVerify() {
       } else {
         setError(data.message || "Verification failed");
       }
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred during verification";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred during verification"));
     } finally {
       setIsLoading(false);
     }
@@ -145,9 +137,8 @@ export function useVerify() {
       } else {
         setError(data.message || "Failed to resend code");
       }
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred while resending the code";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred while resending the code"));
     } finally {
       setIsLoading(false);
     }

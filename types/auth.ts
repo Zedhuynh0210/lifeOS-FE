@@ -23,6 +23,12 @@ export interface SetPasswordRequest {
   confirmPassword: string;
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmNewPassword: string;
+}
+
 export interface LoginCredentials {
   email: string;
   password?: string;

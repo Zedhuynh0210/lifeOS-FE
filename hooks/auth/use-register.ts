@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
 import { setCookie } from "@/lib/cookies";
+import { getApiErrorMessage } from "@/lib/axios";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 
@@ -87,9 +88,8 @@ export function useRegister() {
       } else {
         setError(data.message || "Registration failed");
       }
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred during registration";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred during registration"));
     } finally {
       setIsLoading(false);
     }

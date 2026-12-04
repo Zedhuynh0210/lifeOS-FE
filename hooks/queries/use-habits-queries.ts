@@ -27,7 +27,7 @@ export function useHabitsQuery() {
         if (saved) {
           try {
             return JSON.parse(saved);
-          } catch (e) {}
+          } catch {}
         }
       }
       return DEFAULT_HABITS;

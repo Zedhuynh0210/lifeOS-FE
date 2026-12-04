@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -20,13 +20,16 @@ import Navbar from "@/components/navbar";
 import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import { getCookie } from "@/lib/cookies";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
 import { useTasksQuery, useToggleTaskMutation } from "@/hooks/queries/use-tasks-queries";
 import { useHabitsQuery, useToggleHabitMutation } from "@/hooks/queries/use-habits-queries";
 
 export default function DashboardOverviewPage() {
   const router = useRouter();
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const isMounted = useIsMounted();
+  const hasToken = isMounted && !!getCookie("token");
+  const isCheckingAuth = !isMounted || !hasToken;
 
   const { data: profile } = useProfileQuery();
   const { data: tasks = [] } = useTasksQuery();
@@ -35,13 +38,10 @@ export default function DashboardOverviewPage() {
   const toggleHabitMutation = useToggleHabitMutation();
 
   useEffect(() => {
-    const token = getCookie("token");
-    if (!token) {
+    if (isMounted && !hasToken) {
       router.replace("/login?redirect=/dashboard");
-      return;
     }
-    setIsCheckingAuth(false);
-  }, [router]);
+  }, [isMounted, hasToken, router]);
 
   const completedTasks = tasks.filter((t) => t.done).length;
   const totalTasks = tasks.length;

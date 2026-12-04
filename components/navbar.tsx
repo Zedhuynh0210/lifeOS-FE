@@ -33,6 +33,7 @@ import { useAuthStore } from "@/hooks/auth/use-auth-store";
 import { toast } from "sonner";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
 import { useQueryClient } from "@tanstack/react-query";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 
 interface MenuPillRect {
   left: number;
@@ -67,31 +68,39 @@ export default function Navbar() {
   const queryClient = useQueryClient();
   const { user, setUser } = useAuthStore();
 
+  const isMounted = useIsMounted();
   const [isScrolled, setIsScrolled] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
-  const [isMounted, setIsMounted] = useState(false);
-  const [hasToken, setHasToken] = useState(false);
+  const [themeOverride, setThemeOverride] = useState<"light" | "dark" | null>(null);
+  const [loggedOutLocally, setLoggedOutLocally] = useState(false);
 
-  // Interactive popovers & modals
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const theme: "light" | "dark" =
+    themeOverride ??
+    (isMounted && localStorage.getItem("theme") === "light" ? "light" : "dark");
+  const hasToken = isMounted && !loggedOutLocally && !!getCookie("token");
+
+  // Interactive popovers & modals (scoped to current pathname so route change auto-closes them)
+  const [profileOpenPath, setProfileOpenPath] = useState<string | null>(null);
+  const [notifOpenPath, setNotifOpenPath] = useState<string | null>(null);
+  const [mobileMenuOpenPath, setMobileMenuOpenPath] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const isProfileOpen = profileOpenPath === pathname;
+  const isNotifOpen = notifOpenPath === pathname;
+  const isMobileMenuOpen = mobileMenuOpenPath === pathname;
+
+  const setIsProfileOpen = (open: boolean) => setProfileOpenPath(open ? pathname : null);
+  const setIsNotifOpen = (open: boolean) => setNotifOpenPath(open ? pathname : null);
+  const setIsMobileMenuOpen = (open: boolean) => setMobileMenuOpenPath(open ? pathname : null);
 
   // Sliding pill states for Desktop USER menu
   const menuItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
-  const initialActiveRectRef = useRef<MenuPillRect | null>(lastActiveMenuRect);
+  const [initialActiveRect] = useState<MenuPillRect | null>(() => lastActiveMenuRect);
   const [activeMenuRect, setActiveMenuRect] = useState<MenuPillRect | null>(null);
   const [hoveredMenuRect, setHoveredMenuRect] = useState<MenuPillRect | null>(null);
   const [hoveredHref, setHoveredHref] = useState<string | null>(null);
 
   // TanStack Query: shared cache across entire application
   const { data: profileData } = useProfileQuery();
-
-  useEffect(() => {
-    setIsMounted(true);
-    setHasToken(!!getCookie("token"));
-  }, []);
 
   // Source of truth: prefer fresh profileData from query
   const displayUser = profileData || user;
@@ -103,16 +112,11 @@ export default function Navbar() {
     }
   }, [profileData, setUser]);
 
-  // Theme initialization sync
+  // Keep document root class in sync with current theme
   useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (savedTheme === "light" || savedTheme === "dark") {
-      setTheme(savedTheme);
-      document.documentElement.classList.toggle("dark", savedTheme === "dark");
-    } else {
-      document.documentElement.classList.add("dark");
-    }
-  }, []);
+    if (!isMounted) return;
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [isMounted, theme]);
 
   // Scroll listener
   useEffect(() => {
@@ -128,8 +132,8 @@ export default function Navbar() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setIsProfileOpen(false);
-        setIsNotifOpen(false);
+        setProfileOpenPath(null);
+        setNotifOpenPath(null);
         setIsSearchOpen((prev) => !prev);
       }
     };
@@ -137,16 +141,9 @@ export default function Navbar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isRegularUser]);
 
-  // Close popovers on route change
-  useEffect(() => {
-    setIsProfileOpen(false);
-    setIsNotifOpen(false);
-    setIsMobileMenuOpen(false);
-  }, [pathname]);
-
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
+    setThemeOverride(nextTheme);
     localStorage.setItem("theme", nextTheme);
     document.documentElement.classList.toggle("dark", nextTheme === "dark");
   };
@@ -161,7 +158,7 @@ export default function Navbar() {
       deleteCookie("token");
       lastActiveMenuRect = null;
       setUser(null);
-      setHasToken(false);
+      setLoggedOutLocally(true);
       toast.success("Logged out successfully.", {
         description: "Goodbye! See you soon.",
       });
@@ -272,10 +269,10 @@ export default function Navbar() {
                     key="navbar-active-pill"
                     aria-hidden="true"
                     initial={
-                      initialActiveRectRef.current
+                      initialActiveRect
                         ? {
-                            x: initialActiveRectRef.current.left,
-                            width: initialActiveRectRef.current.width,
+                            x: initialActiveRect.left,
+                            width: initialActiveRect.width,
                             opacity: 1,
                           }
                         : {

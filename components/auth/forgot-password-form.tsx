@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Mail, ArrowLeft, AlertCircle } from "lucide-react";
 
@@ -12,8 +12,8 @@ interface ForgotPasswordFormProps {
   error: string;
   setError: (err: string) => void;
   isLoading: boolean;
-  formVariants: any;
-  errorVariants: any;
+  formVariants: Variants;
+  errorVariants: Variants;
 }
 
 export default function ForgotPasswordForm({

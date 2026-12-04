@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Wrench } from "lucide-react";
@@ -8,6 +8,7 @@ import Navbar from "@/components/navbar";
 import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import { getCookie } from "@/lib/cookies";
+import { useIsMounted } from "@/hooks/use-is-mounted";
 
 interface WorkspacePlaceholderProps {
   title: string;
@@ -31,16 +32,15 @@ export default function WorkspacePlaceholder({
   accentClass = "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
 }: WorkspacePlaceholderProps) {
   const router = useRouter();
-  const [isChecking, setIsChecking] = useState(true);
+  const isMounted = useIsMounted();
+  const hasToken = isMounted && !!getCookie("token");
+  const isChecking = !isMounted || !hasToken;
 
   useEffect(() => {
-    const token = getCookie("token");
-    if (!token) {
+    if (isMounted && !hasToken) {
       router.replace(`/login?redirect=${encodeURIComponent(routePath)}`);
-      return;
     }
-    setIsChecking(false);
-  }, [router, routePath]);
+  }, [isMounted, hasToken, router, routePath]);
 
   return (
     <UserOnlyGuard>
