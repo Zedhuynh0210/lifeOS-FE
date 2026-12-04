@@ -10,6 +10,7 @@ import {
   KANBAN_TASKS_QUERY_KEY,
   useCreateTaskMutation,
   useKanbanTasksQuery,
+  useUpdateTaskMutation,
 } from "@/hooks/queries/use-kanban-tasks-query";
 import { KanbanTask, TaskPriority, TaskStatus } from "@/types/task";
 
@@ -28,6 +29,7 @@ export function useKanbanBoard() {
     refetch,
   } = useKanbanTasksQuery();
   const createTaskMutation = useCreateTaskMutation();
+  const updateTaskMutation = useUpdateTaskMutation();
 
   // Filters & view state
   const [searchQuery, setSearchQuery] = useState("");
@@ -74,7 +76,7 @@ export function useKanbanBoard() {
   const doneCount = tasks.filter((t) => t.status === "done").length;
   const completionRate = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const isInitialLoading = isLoading && fetchStatus !== "idle";
-  const isSubmitting = createTaskMutation.isPending;
+  const isSubmitting = createTaskMutation.isPending || updateTaskMutation.isPending;
   const hasActiveFilters =
     searchQuery.trim() !== "" || priorityFilter !== "all" || tagFilter !== "all";
   const errorMessage =
@@ -117,24 +119,27 @@ export function useKanbanBoard() {
     setModalOpen(false);
   };
 
-  // Create via POST /tasks; edit remains local until PUT/PATCH API is added
+  // Create via POST /tasks; Edit via PUT /tasks/{id}
   const handleSaveTask = async (
     payload: Omit<KanbanTask, "id" | "createdAt">,
     existingId?: string
   ) => {
+    const apiPayload = {
+      title: payload.title,
+      description: payload.description,
+      priority: toApiTaskPriority(payload.priority),
+      deadline: toIsoDeadline(payload.deadline),
+      tags: payload.tags,
+    };
+
     if (existingId) {
-      updateCachedTasks((prev) =>
-        prev.map((t) => (t.id === existingId ? { ...t, ...payload } : t))
-      );
-      toast.success("Task updated locally");
-    } else {
-      await createTaskMutation.mutateAsync({
-        title: payload.title,
-        description: payload.description,
-        priority: toApiTaskPriority(payload.priority),
-        deadline: toIsoDeadline(payload.deadline),
-        tags: payload.tags,
+      await updateTaskMutation.mutateAsync({
+        id: existingId,
+        payload: apiPayload,
       });
+      toast.success("Task updated successfully");
+    } else {
+      await createTaskMutation.mutateAsync(apiPayload);
       toast.success("Task created successfully");
     }
   };

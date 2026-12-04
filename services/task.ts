@@ -8,6 +8,8 @@ import {
   KanbanTask,
   TaskPriority,
   TaskStatus,
+  UpdateTaskPayload,
+  UpdateTaskResponse,
 } from "@/types/task";
 
 export function normalizeTaskStatus(status?: string): TaskStatus {
@@ -110,6 +112,35 @@ export const taskService = {
     if (resData && typeof resData === "object" && "success" in resData) {
       if (resData.success === false) {
         throw new Error(resData.message || "Failed to create task");
+      }
+      return resData.data?._id ? mapApiTaskToKanban(resData.data) : null;
+    }
+
+    if (resData && typeof resData === "object" && "_id" in resData) {
+      return mapApiTaskToKanban(resData as ApiTask);
+    }
+
+    return null;
+  },
+
+  async updateTask(id: string, payload: UpdateTaskPayload): Promise<KanbanTask | null> {
+    const body: UpdateTaskPayload = {
+      title: payload.title.trim(),
+      description: payload.description?.trim() ?? "",
+      priority: payload.priority,
+      tags: payload.tags ?? [],
+      ...(payload.deadline ? { deadline: payload.deadline } : {}),
+    };
+
+    const response = await apiClient.put<UpdateTaskResponse | ApiTask>(
+      `tasks/${encodeURIComponent(id)}`,
+      body
+    );
+    const resData = response.data;
+
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to update task");
       }
       return resData.data?._id ? mapApiTaskToKanban(resData.data) : null;
     }

@@ -48,6 +48,20 @@ export interface CreateTaskResponse {
   message?: string;
 }
 
+export interface UpdateTaskPayload {
+  title: string;
+  description?: string;
+  priority: ApiTaskPriority;
+  deadline?: string;
+  tags?: string[];
+}
+
+export interface UpdateTaskResponse {
+  success: boolean;
+  data?: ApiTask;
+  message?: string;
+}
+
 export interface TaskSubtask {
   id: string;
   title: string;

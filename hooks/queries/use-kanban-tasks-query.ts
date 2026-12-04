@@ -3,7 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { taskService } from "@/services/task";
 import { getCookie } from "@/lib/cookies";
-import { CreateTaskPayload, KanbanTask } from "@/types/task";
+import { CreateTaskPayload, KanbanTask, UpdateTaskPayload } from "@/types/task";
 
 export const KANBAN_TASKS_QUERY_KEY = ["kanban-tasks"] as const;
 
@@ -29,6 +29,28 @@ export function useCreateTaskMutation() {
           const exists = prev.some((t) => t.id === createdTask.id);
           return exists ? prev : [createdTask, ...prev];
         });
+      }
+      queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+    },
+  });
+}
+
+export interface UpdateTaskVariables {
+  id: string;
+  payload: UpdateTaskPayload;
+}
+
+export function useUpdateTaskMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, payload }: UpdateTaskVariables) =>
+      taskService.updateTask(id, payload),
+    onSuccess: (updatedTask) => {
+      if (updatedTask) {
+        queryClient.setQueryData<KanbanTask[]>(KANBAN_TASKS_QUERY_KEY, (prev = []) =>
+          prev.map((t) => (t.id === updatedTask.id ? updatedTask : t))
+        );
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
     },
