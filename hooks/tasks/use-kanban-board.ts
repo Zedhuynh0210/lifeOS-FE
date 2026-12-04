@@ -50,7 +50,7 @@ export function useKanbanBoard() {
   // Create / Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<KanbanTask | null>(null);
-  const [modalDefaultStatus, setModalDefaultStatus] = useState<TaskStatus>("todo");
+  const [modalDefaultStatus, setModalDefaultStatus] = useState<TaskStatus>("TODO");
 
   // Dynamically extract unique tags from fetched tasks
   const availableTags = useMemo(() => {
@@ -75,7 +75,7 @@ export function useKanbanBoard() {
   }, [tasks, searchQuery, priorityFilter, tagFilter]);
 
   const totalCount = tasks.length;
-  const doneCount = tasks.filter((t) => t.status === "done").length;
+  const doneCount = tasks.filter((t) => t.status === "DONE").length;
   const completionRate = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const isInitialLoading = isLoading && fetchStatus !== "idle";
   const isSubmitting =
@@ -108,7 +108,7 @@ export function useKanbanBoard() {
   };
 
   // Modal triggers
-  const openCreateModal = (status: TaskStatus = "todo") => {
+  const openCreateModal = (status: TaskStatus = "TODO") => {
     setEditingTask(null);
     setModalDefaultStatus(status);
     setModalOpen(true);

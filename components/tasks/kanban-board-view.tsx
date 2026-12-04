@@ -64,7 +64,7 @@ export default function KanbanBoardView({
         totalCount={totalCount}
         completionRate={completionRate}
         onRefetch={handleRefetch}
-        onCreateTask={() => openCreateModal("todo")}
+        onCreateTask={() => openCreateModal("TODO")}
       />
 
       <KanbanToolbar

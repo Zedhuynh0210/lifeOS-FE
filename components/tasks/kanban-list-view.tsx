@@ -54,7 +54,7 @@ export default function KanbanListView({
                       e.stopPropagation();
                       onMoveStatus(
                         task.id,
-                        task.status === "done" ? "todo" : "done"
+                        task.status === "DONE" ? "TODO" : "DONE"
                       );
                     }}
                     aria-label="Toggle done"
@@ -62,7 +62,7 @@ export default function KanbanListView({
                   >
                     <CheckCircle2
                       className={`h-4.5 w-4.5 transition-colors ${
-                        task.status === "done"
+                        task.status === "DONE"
                           ? "text-emerald-500"
                           : "text-zinc-300 dark:text-zinc-700 hover:text-indigo-500"
                       }`}
@@ -71,7 +71,7 @@ export default function KanbanListView({
                   <div className="min-w-0">
                     <p
                       className={`text-sm font-semibold truncate ${
-                        task.status === "done"
+                        task.status === "DONE"
                           ? "line-through text-zinc-400"
                           : "text-zinc-900 dark:text-zinc-100"
                       }`}

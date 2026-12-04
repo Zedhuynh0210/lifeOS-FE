@@ -53,7 +53,7 @@ function toDateInputValue(isoOrDate?: string): string {
 }
 
 function TaskModalInner({
-  initialStatus = "todo",
+  initialStatus = "TODO",
   task,
   isSubmitting = false,
   onClose,
@@ -486,7 +486,7 @@ function TaskModalInner({
 
 export default function TaskModal({
   open,
-  initialStatus = "todo",
+  initialStatus = "TODO",
   task,
   isSubmitting = false,
   onClose,

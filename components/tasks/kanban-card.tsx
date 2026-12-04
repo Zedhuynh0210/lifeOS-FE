@@ -185,7 +185,7 @@ export default function KanbanCard({
       {/* Title & Description */}
       <h3
         className={`text-sm font-semibold leading-snug ${
-          task.status === "done"
+          task.status === "DONE"
             ? "line-through text-zinc-400 dark:text-zinc-500"
             : "text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
         }`}
@@ -227,7 +227,7 @@ export default function KanbanCard({
         <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/70 flex items-center justify-between">
           <span
             className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-              task.status === "done"
+              task.status === "DONE"
                 ? "text-zinc-400 dark:text-zinc-500 bg-zinc-100/70 dark:bg-zinc-800/60"
                 : due.tone === "overdue"
                   ? "text-rose-600 dark:text-rose-400 bg-rose-500/10"

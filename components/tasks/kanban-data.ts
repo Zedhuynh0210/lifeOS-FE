@@ -2,28 +2,28 @@ import { KanbanColumnConfig, TaskPriority } from "@/types/task";
 
 export const KANBAN_COLUMNS: KanbanColumnConfig[] = [
   {
-    id: "todo",
+    id: "TODO",
     title: "To Do",
     dotColor: "bg-zinc-400 dark:bg-zinc-500",
     badgeColor: "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300",
     accentBorder: "border-zinc-300 dark:border-zinc-700",
   },
   {
-    id: "in_progress",
+    id: "IN_PROGRESS",
     title: "In Progress",
     dotColor: "bg-indigo-500",
     badgeColor: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
     accentBorder: "border-indigo-500/40",
   },
   {
-    id: "review",
+    id: "IN_REVIEW",
     title: "In Review",
     dotColor: "bg-amber-500",
     badgeColor: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
     accentBorder: "border-amber-500/40",
   },
   {
-    id: "done",
+    id: "DONE",
     title: "Done",
     dotColor: "bg-emerald-500",
     badgeColor: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",

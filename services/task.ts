@@ -21,16 +21,16 @@ export function normalizeTaskStatus(status?: string): TaskStatus {
     case "IN_PROGRESS":
     case "INPROGRESS":
     case "DOING":
-      return "in_progress";
-    case "REVIEW":
+      return "IN_PROGRESS";
     case "IN_REVIEW":
-      return "review";
+    case "REVIEW":
+      return "IN_REVIEW";
     case "DONE":
     case "COMPLETED":
-      return "done";
+      return "DONE";
     case "TODO":
     default:
-      return "todo";
+      return "TODO";
   }
 }
 
@@ -78,17 +78,7 @@ export function toApiTaskPriority(priority: TaskPriority): ApiTaskPriority {
 }
 
 export function toApiTaskStatus(status: TaskStatus): ApiTaskStatus {
-  switch (status) {
-    case "in_progress":
-      return "IN_PROGRESS";
-    case "review":
-      return "REVIEW";
-    case "done":
-      return "DONE";
-    case "todo":
-    default:
-      return "TODO";
-  }
+  return status;
 }
 
 export function toIsoDeadline(dateStr?: string): string | undefined {

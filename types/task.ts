@@ -1,8 +1,8 @@
-export type TaskStatus = "todo" | "in_progress" | "review" | "done";
+export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
-export type ApiTaskStatus = "TODO" | "IN_PROGRESS" | "REVIEW" | "IN_REVIEW" | "DONE" | string;
+export type ApiTaskStatus = TaskStatus;
 
 export type ApiTaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT" | string;
 
