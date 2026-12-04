@@ -73,18 +73,18 @@ export default function KanbanCard({
       animate={{ opacity: isDragging ? 0.45 : 1, y: 0, scale: isDragging ? 0.98 : 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.18 }}
-      draggable
-      onDragStart={(e) =>
-        onDragStart(e as unknown as React.DragEvent<HTMLDivElement>, task.id)
-      }
-      onDragEnd={onDragEnd}
-      onClick={() => onEdit(task)}
-      className={`group relative rounded-xl bg-white dark:bg-zinc-900 border transition-all duration-200 p-3.5 cursor-grab active:cursor-grabbing select-none ${
-        isDragging
-          ? "border-indigo-500 ring-2 ring-indigo-500/25 shadow-lg"
-          : "border-zinc-200/85 dark:border-zinc-800/90 hover:border-indigo-500/40 dark:hover:border-indigo-500/40 hover:shadow-md hover:shadow-zinc-900/[0.04] dark:hover:shadow-black/40"
-      }`}
     >
+      <div
+        draggable
+        onDragStart={(e) => onDragStart(e, task.id)}
+        onDragEnd={onDragEnd}
+        onClick={() => onEdit(task)}
+        className={`group relative rounded-xl bg-white dark:bg-zinc-900 border transition-all duration-200 p-3.5 cursor-grab active:cursor-grabbing select-none ${
+          isDragging
+            ? "border-indigo-500 ring-2 ring-indigo-500/25 shadow-lg"
+            : "border-zinc-200/85 dark:border-zinc-800/90 hover:border-indigo-500/40 dark:hover:border-indigo-500/40 hover:shadow-md hover:shadow-zinc-900/[0.04] dark:hover:shadow-black/40"
+        }`}
+      >
       {/* Top Row: Priority + Tags + Actions */}
       <div className="flex items-start justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -241,6 +241,7 @@ export default function KanbanCard({
           </span>
         </div>
       )}
+      </div>
     </motion.div>
   );
 }

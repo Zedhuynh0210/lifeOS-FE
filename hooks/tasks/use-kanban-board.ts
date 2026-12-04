@@ -217,9 +217,9 @@ export function useKanbanBoard() {
 
   // Drag & Drop handlers
   const handleDragStart = (e: React.DragEvent<HTMLDivElement>, taskId: string) => {
-    setDraggingTaskId(taskId);
     e.dataTransfer.setData("text/plain", taskId);
     e.dataTransfer.effectAllowed = "move";
+    setDraggingTaskId(taskId);
   };
 
   const handleDragEnd = () => {
