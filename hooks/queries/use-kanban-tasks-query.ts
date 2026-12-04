@@ -1,9 +1,14 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { taskService } from "@/services/task";
+import { taskService, toApiTaskStatus } from "@/services/task";
 import { getCookie } from "@/lib/cookies";
-import { CreateTaskPayload, KanbanTask, UpdateTaskPayload } from "@/types/task";
+import {
+  CreateTaskPayload,
+  KanbanTask,
+  TaskStatus,
+  UpdateTaskPayload,
+} from "@/types/task";
 
 export const KANBAN_TASKS_QUERY_KEY = ["kanban-tasks"] as const;
 
@@ -52,6 +57,49 @@ export function useUpdateTaskMutation() {
           prev.map((t) => (t.id === updatedTask.id ? updatedTask : t))
         );
       }
+      queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+    },
+  });
+}
+
+export interface UpdateTaskStatusVariables {
+  id: string;
+  status: TaskStatus;
+}
+
+export function useUpdateTaskStatusMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, status }: UpdateTaskStatusVariables) =>
+      taskService.updateTaskStatus(id, { status: toApiTaskStatus(status) }),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      const previousTasks =
+        queryClient.getQueryData<KanbanTask[]>(KANBAN_TASKS_QUERY_KEY) ?? [];
+
+      queryClient.setQueryData<KanbanTask[]>(KANBAN_TASKS_QUERY_KEY, (prev = []) =>
+        prev.map((t) => (t.id === id ? { ...t, status } : t))
+      );
+
+      return { previousTasks };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousTasks) {
+        queryClient.setQueryData<KanbanTask[]>(
+          KANBAN_TASKS_QUERY_KEY,
+          context.previousTasks
+        );
+      }
+    },
+    onSuccess: (updatedTask) => {
+      if (updatedTask) {
+        queryClient.setQueryData<KanbanTask[]>(KANBAN_TASKS_QUERY_KEY, (prev = []) =>
+          prev.map((t) => (t.id === updatedTask.id ? updatedTask : t))
+        );
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
     },
   });

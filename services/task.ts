@@ -2,6 +2,7 @@ import apiClient from "@/lib/axios";
 import {
   ApiTask,
   ApiTaskPriority,
+  ApiTaskStatus,
   CreateTaskPayload,
   CreateTaskResponse,
   GetTasksResponse,
@@ -10,6 +11,8 @@ import {
   TaskStatus,
   UpdateTaskPayload,
   UpdateTaskResponse,
+  UpdateTaskStatusPayload,
+  UpdateTaskStatusResponse,
 } from "@/types/task";
 
 export function normalizeTaskStatus(status?: string): TaskStatus {
@@ -72,6 +75,20 @@ export function mapApiTaskToKanban(task: ApiTask): KanbanTask {
 
 export function toApiTaskPriority(priority: TaskPriority): ApiTaskPriority {
   return priority.toUpperCase();
+}
+
+export function toApiTaskStatus(status: TaskStatus): ApiTaskStatus {
+  switch (status) {
+    case "in_progress":
+      return "IN_PROGRESS";
+    case "review":
+      return "REVIEW";
+    case "done":
+      return "DONE";
+    case "todo":
+    default:
+      return "TODO";
+  }
 }
 
 export function toIsoDeadline(dateStr?: string): string | undefined {
@@ -141,6 +158,30 @@ export const taskService = {
     if (resData && typeof resData === "object" && "success" in resData) {
       if (resData.success === false) {
         throw new Error(resData.message || "Failed to update task");
+      }
+      return resData.data?._id ? mapApiTaskToKanban(resData.data) : null;
+    }
+
+    if (resData && typeof resData === "object" && "_id" in resData) {
+      return mapApiTaskToKanban(resData as ApiTask);
+    }
+
+    return null;
+  },
+
+  async updateTaskStatus(
+    id: string,
+    payload: UpdateTaskStatusPayload
+  ): Promise<KanbanTask | null> {
+    const response = await apiClient.put<UpdateTaskStatusResponse | ApiTask>(
+      `tasks/${encodeURIComponent(id)}/status`,
+      { status: payload.status }
+    );
+    const resData = response.data;
+
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to update task status");
       }
       return resData.data?._id ? mapApiTaskToKanban(resData.data) : null;
     }

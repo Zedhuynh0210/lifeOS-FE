@@ -62,6 +62,16 @@ export interface UpdateTaskResponse {
   message?: string;
 }
 
+export interface UpdateTaskStatusPayload {
+  status: ApiTaskStatus;
+}
+
+export interface UpdateTaskStatusResponse {
+  success: boolean;
+  data?: ApiTask;
+  message?: string;
+}
+
 export interface TaskSubtask {
   id: string;
   title: string;

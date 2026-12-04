@@ -11,6 +11,7 @@ import {
   useCreateTaskMutation,
   useKanbanTasksQuery,
   useUpdateTaskMutation,
+  useUpdateTaskStatusMutation,
 } from "@/hooks/queries/use-kanban-tasks-query";
 import { KanbanTask, TaskPriority, TaskStatus } from "@/types/task";
 
@@ -30,6 +31,7 @@ export function useKanbanBoard() {
   } = useKanbanTasksQuery();
   const createTaskMutation = useCreateTaskMutation();
   const updateTaskMutation = useUpdateTaskMutation();
+  const updateTaskStatusMutation = useUpdateTaskStatusMutation();
 
   // Filters & view state
   const [searchQuery, setSearchQuery] = useState("");
@@ -76,7 +78,10 @@ export function useKanbanBoard() {
   const doneCount = tasks.filter((t) => t.status === "done").length;
   const completionRate = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
   const isInitialLoading = isLoading && fetchStatus !== "idle";
-  const isSubmitting = createTaskMutation.isPending || updateTaskMutation.isPending;
+  const isSubmitting =
+    createTaskMutation.isPending ||
+    updateTaskMutation.isPending ||
+    updateTaskStatusMutation.isPending;
   const hasActiveFilters =
     searchQuery.trim() !== "" || priorityFilter !== "all" || tagFilter !== "all";
   const errorMessage =
@@ -119,7 +124,7 @@ export function useKanbanBoard() {
     setModalOpen(false);
   };
 
-  // Create via POST /tasks; Edit via PUT /tasks/{id}
+  // Create via POST /tasks; Edit via PUT /tasks/{id} (+ PUT /tasks/{id}/status if status changed)
   const handleSaveTask = async (
     payload: Omit<KanbanTask, "id" | "createdAt">,
     existingId?: string
@@ -133,10 +138,19 @@ export function useKanbanBoard() {
     };
 
     if (existingId) {
+      const existingTask = tasks.find((t) => t.id === existingId);
       await updateTaskMutation.mutateAsync({
         id: existingId,
         payload: apiPayload,
       });
+
+      if (existingTask && existingTask.status !== payload.status) {
+        await updateTaskStatusMutation.mutateAsync({
+          id: existingId,
+          status: payload.status,
+        });
+      }
+
       toast.success("Task updated successfully");
     } else {
       await createTaskMutation.mutateAsync(apiPayload);
@@ -156,10 +170,17 @@ export function useKanbanBoard() {
     const targetColTitle =
       KANBAN_COLUMNS.find((c) => c.id === targetStatus)?.title || targetStatus;
 
-    updateCachedTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, status: targetStatus } : t))
+    updateTaskStatusMutation.mutate(
+      { id: taskId, status: targetStatus },
+      {
+        onSuccess: () => {
+          toast.success(`Moved to ${targetColTitle}`);
+        },
+        onError: (err: unknown) => {
+          toast.error(getApiErrorMessage(err, "Failed to update task status"));
+        },
+      }
     );
-    toast.success(`Moved to ${targetColTitle}`);
   };
 
   // Inline quick add
