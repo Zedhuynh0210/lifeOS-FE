@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { authService } from "@/services/auth";
 import { setCookie } from "@/lib/cookies";
 import { getApiErrorMessage } from "@/lib/axios";
@@ -27,6 +28,10 @@ export function useRegister() {
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+
+  // Mock Google modal state (development only)
+  const [showMockGoogle, setShowMockGoogle] = useState(false);
+  const isDevelopment = process.env.NODE_ENV === "development";
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -147,13 +152,33 @@ export function useRegister() {
       } else {
         setError(data.message || "Google login failed");
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred during Google login";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred during Google login"));
     } finally {
       setIsGoogleLoading(false);
     }
+  };
+
+  // Wrapper: chỉ cho phép mở MockGoogleModal ở môi trường development
+  const handleGoogleLoginClick = async (realIdToken?: string) => {
+    const result = await handleGoogleLogin(realIdToken);
+    if (result === "OPEN_MOCK") {
+      if (isDevelopment) {
+        setShowMockGoogle(true);
+      } else {
+        toast.info("Google Sign-In is loading. Please try again in a moment.");
+      }
+    }
+  };
+
+  const handleMockGoogleSelect = async (email: string, name: string) => {
+    const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split("@")[0]}`;
+    await handleGoogleLogin(mockToken);
+    setShowMockGoogle(false);
+  };
+
+  const handleCloseMockGoogle = () => {
+    setShowMockGoogle(false);
   };
 
   return {
@@ -169,11 +194,19 @@ export function useRegister() {
     isGoogleSuccess,
     isLoading,
     isGoogleLoading,
+    isDevelopment,
     showTermsModal,
     setShowTermsModal,
+    showMockGoogle,
+    setShowMockGoogle,
     handleChange,
     handleSubmit,
     acceptTerms,
-    handleGoogleLogin
+    handleGoogleLogin,
+    handleGoogleLoginClick,
+    handleMockGoogleSelect,
+    handleCloseMockGoogle
   };
 }
+
+export type UseRegisterReturn = ReturnType<typeof useRegister>;

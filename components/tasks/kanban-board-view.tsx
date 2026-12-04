@@ -1,0 +1,138 @@
+"use client";
+
+import KanbanColumn from "@/components/tasks/kanban-column";
+import KanbanHeader from "@/components/tasks/kanban-header";
+import KanbanListView from "@/components/tasks/kanban-list-view";
+import { KanbanErrorBanner, KanbanSkeleton } from "@/components/tasks/kanban-states";
+import KanbanToolbar from "@/components/tasks/kanban-toolbar";
+import TaskModal from "@/components/tasks/task-modal";
+import { KANBAN_COLUMNS } from "@/components/tasks/kanban-data";
+import type { UseKanbanBoardReturn } from "@/hooks/tasks/use-kanban-board";
+
+export type KanbanBoardViewProps = UseKanbanBoardReturn;
+
+export default function KanbanBoardView({
+  isFetching,
+  isError,
+  errorMessage,
+  isInitialLoading,
+  isSubmitting,
+  searchQuery,
+  setSearchQuery,
+  priorityFilter,
+  setPriorityFilter,
+  tagFilter,
+  setTagFilter,
+  viewMode,
+  setViewMode,
+  availableTags,
+  filteredTasks,
+  totalCount,
+  doneCount,
+  completionRate,
+  hasActiveFilters,
+  clearFilters,
+  handleRefetch,
+  draggingTaskId,
+  dragOverColumn,
+  handleDragStart,
+  handleDragEnd,
+  handleColumnDragOver,
+  handleColumnDragLeave,
+  handleColumnDrop,
+  quickAddCol,
+  quickAddTitle,
+  setQuickAddTitle,
+  openQuickAdd,
+  cancelQuickAdd,
+  handleQuickAddSubmit,
+  modalOpen,
+  editingTask,
+  modalDefaultStatus,
+  openCreateModal,
+  openEditModal,
+  closeModal,
+  handleSaveTask,
+  handleDeleteTask,
+  handleMoveStatus,
+}: KanbanBoardViewProps) {
+  return (
+    <div className="flex flex-col gap-5">
+      <KanbanHeader
+        isFetching={isFetching}
+        doneCount={doneCount}
+        totalCount={totalCount}
+        completionRate={completionRate}
+        onRefetch={handleRefetch}
+        onCreateTask={() => openCreateModal("todo")}
+      />
+
+      <KanbanToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        priorityFilter={priorityFilter}
+        onPriorityChange={setPriorityFilter}
+        tagFilter={tagFilter}
+        onTagChange={setTagFilter}
+        availableTags={availableTags}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={clearFilters}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      />
+
+      {isError && (
+        <KanbanErrorBanner message={errorMessage} onRetry={handleRefetch} />
+      )}
+
+      {isInitialLoading ? (
+        <KanbanSkeleton />
+      ) : viewMode === "board" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+          {KANBAN_COLUMNS.map((col) => (
+            <KanbanColumn
+              key={col.id}
+              column={col}
+              tasks={filteredTasks.filter((t) => t.status === col.id)}
+              isDropTarget={dragOverColumn === col.id}
+              draggingTaskId={draggingTaskId}
+              isQuickAddOpen={quickAddCol === col.id}
+              quickAddTitle={quickAddTitle}
+              isSubmitting={isSubmitting}
+              onQuickAddTitleChange={setQuickAddTitle}
+              onOpenQuickAdd={() => openQuickAdd(col.id)}
+              onCancelQuickAdd={cancelQuickAdd}
+              onQuickAddSubmit={handleQuickAddSubmit}
+              onOpenCreateModal={() => openCreateModal(col.id)}
+              onDragOver={(e) => handleColumnDragOver(e, col.id)}
+              onDragLeave={(e) => handleColumnDragLeave(e, col.id)}
+              onDrop={(e) => handleColumnDrop(e, col.id)}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+              onEditTask={openEditModal}
+              onMoveStatus={handleMoveStatus}
+              onDeleteTask={handleDeleteTask}
+            />
+          ))}
+        </div>
+      ) : (
+        <KanbanListView
+          tasks={filteredTasks}
+          hasActiveFilters={hasActiveFilters}
+          onEdit={openEditModal}
+          onMoveStatus={handleMoveStatus}
+        />
+      )}
+
+      <TaskModal
+        open={modalOpen}
+        initialStatus={modalDefaultStatus}
+        task={editingTask}
+        isSubmitting={isSubmitting}
+        onClose={closeModal}
+        onSave={handleSaveTask}
+        onDelete={handleDeleteTask}
+      />
+    </div>
+  );
+}

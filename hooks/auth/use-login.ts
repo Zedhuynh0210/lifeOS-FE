@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { authService } from "@/services/auth";
+import { getApiErrorMessage } from "@/lib/axios";
 import { setCookie } from "@/lib/cookies";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
+
+export type LoginAuthMode = "login" | "forgot_email" | "reset_password";
 
 export function useLogin() {
   const router = useRouter();
@@ -24,8 +28,12 @@ export function useLogin() {
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  // Mock Google modal state (development only)
+  const [showMockGoogle, setShowMockGoogle] = useState(false);
+  const isDevelopment = process.env.NODE_ENV === "development";
+
   // Forgot / Reset password states
-  const [authMode, setAuthMode] = useState<"login" | "forgot_email" | "reset_password">("login");
+  const [authMode, setAuthMode] = useState<LoginAuthMode>("login");
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotOtp, setForgotOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -80,10 +88,8 @@ export function useLogin() {
       } else {
         setError(data.message || "Login failed");
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred"));
     } finally {
       setIsLoading(false);
     }
@@ -106,10 +112,8 @@ export function useLogin() {
       } else {
         setError(data.message || "Failed to send OTP");
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred"));
     } finally {
       setIsLoading(false);
     }
@@ -141,10 +145,8 @@ export function useLogin() {
       } else {
         setError(data.message || "Failed to reset password");
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred"));
     } finally {
       setIsLoading(false);
     }
@@ -189,7 +191,7 @@ export function useLogin() {
           setIsUnverifiedGoogle(false);
           setSuccess(true);
           setError("");
-          
+
           // Auto navigate based on role (ADMIN -> /admin, USER -> /)
           setTimeout(() => {
             router.push(targetPath);
@@ -198,13 +200,42 @@ export function useLogin() {
       } else {
         setError(data.message || "Google login failed");
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (err: any) {
-      const errMsg = err.response?.data?.message || err.message || "An error occurred during Google login";
-      setError(errMsg);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "An error occurred during Google login"));
     } finally {
       setIsGoogleLoading(false);
     }
+  };
+
+  // Wrapper: chỉ cho phép mở MockGoogleModal ở môi trường development
+  const handleGoogleLoginClick = async (realIdToken?: string) => {
+    const result = await handleGoogleLogin(realIdToken);
+    if (result === "OPEN_MOCK") {
+      if (isDevelopment) {
+        setShowMockGoogle(true);
+      } else {
+        toast.info("Google Sign-In is loading. Please try again in a moment.");
+      }
+    }
+  };
+
+  const handleMockGoogleSelect = async (email: string, name: string) => {
+    const mockToken = `mock_google_token_${email}_${encodeURIComponent(name)}_googleid_${email.split("@")[0]}`;
+    await handleGoogleLogin(mockToken);
+    setShowMockGoogle(false);
+  };
+
+  const handleCloseMockGoogle = () => {
+    setShowMockGoogle(false);
+  };
+
+  const handleBackToLoginAfterReset = () => {
+    setSuccess(false);
+    setResetSuccessMessage("");
+    setAuthMode("login");
+    setForgotEmail("");
+    setForgotOtp("");
+    setNewPassword("");
   };
 
   return {
@@ -219,6 +250,9 @@ export function useLogin() {
     isLoading,
     isGoogleLoading,
     isUnverifiedGoogle,
+    isDevelopment,
+    showMockGoogle,
+    setShowMockGoogle,
     authMode,
     setAuthMode,
     forgotEmail,
@@ -235,6 +269,12 @@ export function useLogin() {
     handleSubmit,
     handleForgotPasswordSubmit,
     handleResetPasswordSubmit,
-    handleGoogleLogin
+    handleGoogleLogin,
+    handleGoogleLoginClick,
+    handleMockGoogleSelect,
+    handleCloseMockGoogle,
+    handleBackToLoginAfterReset
   };
 }
+
+export type UseLoginReturn = ReturnType<typeof useLogin>;
