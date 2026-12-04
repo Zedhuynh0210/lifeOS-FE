@@ -37,10 +37,6 @@ export default function HeroSection({
   notesList,
   activeNoteId,
   setActiveNoteId,
-  activeNote,
-  editorMode,
-  setEditorMode,
-  handleNoteContentChange
 }: HeroSectionProps) {
   return (
     <section id="overview" className="relative px-6 py-20 md:py-32 flex flex-col items-center text-center overflow-hidden scroll-mt-24">
