@@ -1,5 +1,9 @@
 import apiClient from "@/lib/axios";
 import {
+  DEFAULT_PAGE_LIMIT,
+  normalizePagination,
+} from "@/components/ui/pagination";
+import {
   ApiTask,
   ApiTaskPriority,
   ApiTaskStatus,
@@ -8,6 +12,7 @@ import {
   DeleteTaskResponse,
   GetTasksResponse,
   KanbanTask,
+  PaginatedTasksResult,
   TaskPriority,
   TaskStatus,
   UpdateTaskPayload,
@@ -92,17 +97,58 @@ export function toIsoDeadline(dateStr?: string): string | undefined {
 }
 
 export const taskService = {
-  async getTasks(): Promise<KanbanTask[]> {
-    const response = await apiClient.get<GetTasksResponse | ApiTask[]>("tasks");
+  async getTasks(params?: {
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedTasksResult> {
+    const page = params?.page ?? 1;
+    const limit = params?.limit ?? DEFAULT_PAGE_LIMIT;
+    const response = await apiClient.get<GetTasksResponse | ApiTask[]>("tasks", {
+      params: { page, limit },
+    });
     const payload = response.data;
     const rawList = Array.isArray(payload)
       ? payload
       : Array.isArray(payload?.data)
         ? payload.data
         : [];
-    return rawList
+    const items = rawList
       .filter((t) => (t.status || "").toUpperCase() !== "DELETED" && !t.deletedAt)
       .map(mapApiTaskToKanban);
+    const rawPagination =
+      !Array.isArray(payload) && payload?.pagination ? payload.pagination : undefined;
+
+    return {
+      items,
+      pagination: normalizePagination(rawPagination, items.length, page, limit),
+    };
+  },
+
+  async getDeletedTasks(params?: {
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedTasksResult> {
+    const page = params?.page ?? 1;
+    const limit = params?.limit ?? DEFAULT_PAGE_LIMIT;
+    const response = await apiClient.get<GetTasksResponse | ApiTask[]>("tasks", {
+      params: { status: "DELETED", page, limit },
+    });
+    const payload = response.data;
+    const rawList = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+    const items = rawList
+      .filter((t) => (t.status || "").toUpperCase() === "DELETED" || Boolean(t.deletedAt))
+      .map(mapApiTaskToKanban);
+    const rawPagination =
+      !Array.isArray(payload) && payload?.pagination ? payload.pagination : undefined;
+
+    return {
+      items,
+      pagination: normalizePagination(rawPagination, items.length, page, limit),
+    };
   },
 
   async createTask(payload: CreateTaskPayload): Promise<KanbanTask | null> {

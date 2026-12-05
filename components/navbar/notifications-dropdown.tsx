@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -37,6 +37,7 @@ export default function NotificationsDropdown({
   onOpenChange,
 }: NotificationsDropdownProps) {
   const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [filter, setFilter] = useState<"all" | "unread">("all");
 
@@ -45,11 +46,26 @@ export default function NotificationsDropdown({
 
   useEffect(() => {
     if (!open) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onOpenChange(false);
     };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        onOpenChange(false);
+      }
+    };
+
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [open, onOpenChange]);
 
   const notifications = useMemo<NotificationItem[]>(() => {
@@ -138,22 +154,22 @@ export default function NotificationsDropdown({
   };
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <Tooltip content="Notifications">
         <button
           type="button"
           onClick={() => onOpenChange(!open)}
           aria-label="Notifications"
           aria-expanded={open}
-          className={`relative h-9 w-9 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+          className={`relative h-10 w-10 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
             open
               ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
               : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80"
           }`}
         >
-          <Bell className="h-[18px] w-[18px]" />
+          <Bell className="h-[19px] w-[19px]" />
           {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
+            <span className="absolute top-2 right-2 flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-500 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-600 dark:bg-indigo-400 ring-2 ring-white dark:ring-zinc-950" />
             </span>
@@ -163,18 +179,13 @@ export default function NotificationsDropdown({
 
       <AnimatePresence>
         {open && (
-          <>
-            <div
-              className="fixed inset-0 z-30"
-              onClick={() => onOpenChange(false)}
-            />
-            <motion.div
-              initial={{ opacity: 0, y: 8, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.96 }}
-              transition={{ duration: 0.16, ease: "easeOut" }}
-              className="absolute right-0 mt-2.5 w-80 sm:w-96 rounded-2xl bg-white/95 dark:bg-zinc-950/95 border border-zinc-200/90 dark:border-zinc-800/90 shadow-2xl shadow-zinc-900/10 dark:shadow-black/70 z-50 backdrop-blur-xl overflow-hidden"
-            >
+          <motion.div
+            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="absolute right-0 mt-2.5 w-80 sm:w-96 rounded-2xl bg-white/95 dark:bg-zinc-950/95 border border-zinc-200/90 dark:border-zinc-800/90 shadow-2xl shadow-zinc-900/10 dark:shadow-black/70 z-50 backdrop-blur-xl overflow-hidden"
+          >
               {/* Header */}
               <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-100 dark:border-zinc-800/80">
                 <div className="flex items-center gap-2">
@@ -270,8 +281,7 @@ export default function NotificationsDropdown({
                   </ul>
                 )}
               </div>
-            </motion.div>
-          </>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

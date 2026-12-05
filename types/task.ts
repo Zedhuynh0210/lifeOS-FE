@@ -1,3 +1,5 @@
+import type { PaginationMeta } from "@/components/ui/pagination";
+
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
@@ -31,7 +33,13 @@ export interface ApiTask {
 export interface GetTasksResponse {
   success: boolean;
   data: ApiTask[];
+  pagination?: PaginationMeta;
   message?: string;
+}
+
+export interface PaginatedTasksResult {
+  items: KanbanTask[];
+  pagination: PaginationMeta;
 }
 
 export interface CreateTaskPayload {

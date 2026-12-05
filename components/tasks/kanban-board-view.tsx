@@ -7,6 +7,7 @@ import KanbanListView from "@/components/tasks/kanban-list-view";
 import { KanbanErrorBanner, KanbanSkeleton } from "@/components/tasks/kanban-states";
 import KanbanToolbar from "@/components/tasks/kanban-toolbar";
 import TaskModal from "@/components/tasks/task-modal";
+import Pagination from "@/components/ui/pagination";
 import { KANBAN_COLUMNS } from "@/components/tasks/kanban-data";
 import type { UseKanbanBoardReturn } from "@/hooks/tasks/use-kanban-board";
 
@@ -28,6 +29,8 @@ export default function KanbanBoardView({
   setViewMode,
   availableTags,
   filteredTasks,
+  pagination,
+  handlePageChange,
   totalCount,
   doneCount,
   completionRate,
@@ -126,6 +129,15 @@ export default function KanbanBoardView({
           hasActiveFilters={hasActiveFilters}
           onEdit={openEditModal}
           onMoveStatus={handleMoveStatus}
+        />
+      )}
+
+      {!isInitialLoading && (
+        <Pagination
+          pagination={pagination}
+          onPageChange={handlePageChange}
+          isLoading={isFetching}
+          itemLabel="tasks"
         />
       )}
 

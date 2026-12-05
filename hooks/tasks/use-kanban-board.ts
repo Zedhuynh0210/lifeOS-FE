@@ -3,6 +3,10 @@
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { KANBAN_COLUMNS } from "@/components/tasks/kanban-data";
+import {
+  DEFAULT_PAGE_LIMIT,
+  buildClientPagination,
+} from "@/components/ui/pagination";
 import { getApiErrorMessage } from "@/lib/axios";
 import { toApiTaskPriority, toIsoDeadline } from "@/services/task";
 import {
@@ -18,19 +22,29 @@ export type PriorityFilterValue = TaskPriority | "all";
 export type TasksViewMode = "board" | "list";
 
 export function useKanbanBoard() {
+  const [page, setPage] = useState(1);
+
   const {
-    data: tasks = [],
+    data: paginatedData,
     isLoading,
     isFetching,
     fetchStatus,
     isError,
     error,
     refetch,
-  } = useKanbanTasksQuery();
+  } = useKanbanTasksQuery(page, DEFAULT_PAGE_LIMIT);
   const createTaskMutation = useCreateTaskMutation();
   const updateTaskMutation = useUpdateTaskMutation();
   const updateTaskStatusMutation = useUpdateTaskStatusMutation();
   const deleteTaskMutation = useDeleteTaskMutation();
+
+  const tasks = useMemo(() => paginatedData?.items ?? [], [paginatedData]);
+  const pagination = useMemo(
+    () =>
+      paginatedData?.pagination ??
+      buildClientPagination(tasks.length, page, DEFAULT_PAGE_LIMIT),
+    [paginatedData, tasks.length, page]
+  );
 
   // Filters & view state
   const [searchQuery, setSearchQuery] = useState("");
@@ -103,6 +117,14 @@ export function useKanbanBoard() {
     refetch();
   };
 
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.min(Math.max(1, nextPage), pagination.pages);
+    setPage(clamped);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   // Modal triggers
   const openCreateModal = (status: TaskStatus = "TODO") => {
     setEditingTask(null);
@@ -167,9 +189,13 @@ export function useKanbanBoard() {
 
   const confirmDeleteTask = async () => {
     if (!deletingTask) return;
+    const shouldStepBack = tasks.length <= 1 && page > 1;
     try {
       await deleteTaskMutation.mutateAsync(deletingTask.id);
       setDeletingTask(null);
+      if (shouldStepBack) {
+        setPage((prev) => Math.max(1, prev - 1));
+      }
       toast.success("Task deleted successfully");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to delete task"));
@@ -292,6 +318,8 @@ export function useKanbanBoard() {
     setViewMode,
     availableTags,
     filteredTasks,
+    pagination,
+    handlePageChange,
     totalCount,
     doneCount,
     completionRate,
