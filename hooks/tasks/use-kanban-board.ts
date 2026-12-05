@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { KANBAN_COLUMNS } from "@/components/tasks/kanban-data";
 import { getApiErrorMessage } from "@/lib/axios";
 import { toApiTaskPriority, toIsoDeadline } from "@/services/task";
 import {
-  KANBAN_TASKS_QUERY_KEY,
   useCreateTaskMutation,
+  useDeleteTaskMutation,
   useKanbanTasksQuery,
   useUpdateTaskMutation,
   useUpdateTaskStatusMutation,
@@ -19,7 +18,6 @@ export type PriorityFilterValue = TaskPriority | "all";
 export type TasksViewMode = "board" | "list";
 
 export function useKanbanBoard() {
-  const queryClient = useQueryClient();
   const {
     data: tasks = [],
     isLoading,
@@ -32,6 +30,7 @@ export function useKanbanBoard() {
   const createTaskMutation = useCreateTaskMutation();
   const updateTaskMutation = useUpdateTaskMutation();
   const updateTaskStatusMutation = useUpdateTaskStatusMutation();
+  const deleteTaskMutation = useDeleteTaskMutation();
 
   // Filters & view state
   const [searchQuery, setSearchQuery] = useState("");
@@ -51,6 +50,9 @@ export function useKanbanBoard() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<KanbanTask | null>(null);
   const [modalDefaultStatus, setModalDefaultStatus] = useState<TaskStatus>("TODO");
+
+  // Delete Confirmation Modal
+  const [deletingTask, setDeletingTask] = useState<KanbanTask | null>(null);
 
   // Dynamically extract unique tags from fetched tasks
   const availableTags = useMemo(() => {
@@ -82,19 +84,13 @@ export function useKanbanBoard() {
     createTaskMutation.isPending ||
     updateTaskMutation.isPending ||
     updateTaskStatusMutation.isPending;
+  const isDeleting = deleteTaskMutation.isPending;
   const hasActiveFilters =
     searchQuery.trim() !== "" || priorityFilter !== "all" || tagFilter !== "all";
   const errorMessage =
     error instanceof Error
       ? error.message
       : "Please check your connection and try again.";
-
-  // Helper to update cached list optimistically (will be backed by PUT/DELETE mutations next)
-  const updateCachedTasks = (updater: (prev: KanbanTask[]) => KanbanTask[]) => {
-    queryClient.setQueryData<KanbanTask[]>(KANBAN_TASKS_QUERY_KEY, (prev = []) =>
-      updater(prev)
-    );
-  };
 
   // Filters
   const clearFilters = () => {
@@ -158,9 +154,26 @@ export function useKanbanBoard() {
     }
   };
 
-  const handleDeleteTask = (taskId: string) => {
-    updateCachedTasks((prev) => prev.filter((t) => t.id !== taskId));
-    toast.success("Task removed locally");
+  const requestDeleteTask = (taskId: string) => {
+    const found = tasks.find((t) => t.id === taskId) ?? null;
+    setDeletingTask(found);
+  };
+
+  const cancelDeleteTask = () => {
+    if (!deleteTaskMutation.isPending) {
+      setDeletingTask(null);
+    }
+  };
+
+  const confirmDeleteTask = async () => {
+    if (!deletingTask) return;
+    try {
+      await deleteTaskMutation.mutateAsync(deletingTask.id);
+      setDeletingTask(null);
+      toast.success("Task deleted successfully");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to delete task"));
+    }
   };
 
   const handleMoveStatus = (taskId: string, targetStatus: TaskStatus) => {
@@ -305,7 +318,11 @@ export function useKanbanBoard() {
     openEditModal,
     closeModal,
     handleSaveTask,
-    handleDeleteTask,
+    deletingTask,
+    isDeleting,
+    requestDeleteTask,
+    cancelDeleteTask,
+    confirmDeleteTask,
     handleMoveStatus,
   };
 }

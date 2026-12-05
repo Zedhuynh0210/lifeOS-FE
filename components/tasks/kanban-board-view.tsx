@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteTaskModal from "@/components/tasks/delete-task-modal";
 import KanbanColumn from "@/components/tasks/kanban-column";
 import KanbanHeader from "@/components/tasks/kanban-header";
 import KanbanListView from "@/components/tasks/kanban-list-view";
@@ -53,7 +54,11 @@ export default function KanbanBoardView({
   openEditModal,
   closeModal,
   handleSaveTask,
-  handleDeleteTask,
+  deletingTask,
+  isDeleting,
+  requestDeleteTask,
+  cancelDeleteTask,
+  confirmDeleteTask,
   handleMoveStatus,
 }: KanbanBoardViewProps) {
   return (
@@ -111,7 +116,7 @@ export default function KanbanBoardView({
               onDragEnd={handleDragEnd}
               onEditTask={openEditModal}
               onMoveStatus={handleMoveStatus}
-              onDeleteTask={handleDeleteTask}
+              onDeleteTask={requestDeleteTask}
             />
           ))}
         </div>
@@ -131,7 +136,13 @@ export default function KanbanBoardView({
         isSubmitting={isSubmitting}
         onClose={closeModal}
         onSave={handleSaveTask}
-        onDelete={handleDeleteTask}
+      />
+
+      <DeleteTaskModal
+        task={deletingTask}
+        isDeleting={isDeleting}
+        onCancel={cancelDeleteTask}
+        onConfirm={confirmDeleteTask}
       />
     </div>
   );

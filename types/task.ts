@@ -72,6 +72,12 @@ export interface UpdateTaskStatusResponse {
   message?: string;
 }
 
+export interface DeleteTaskResponse {
+  success?: boolean;
+  data?: ApiTask;
+  message?: string;
+}
+
 export interface TaskSubtask {
   id: string;
   title: string;

@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
   Plus,
-  Trash2,
   Calendar,
   Tag,
   Flag,
@@ -38,7 +37,6 @@ interface TaskModalProps {
     payload: Omit<KanbanTask, "id" | "createdAt">,
     existingId?: string
   ) => Promise<void> | void;
-  onDelete?: (id: string) => void;
 }
 
 function toDateInputValue(isoOrDate?: string): string {
@@ -58,7 +56,6 @@ function TaskModalInner({
   isSubmitting = false,
   onClose,
   onSave,
-  onDelete,
 }: Omit<TaskModalProps, "open">) {
   const [title, setTitle] = useState(() => task?.title ?? "");
   const [description, setDescription] = useState(() => task?.description ?? "");
@@ -432,51 +429,32 @@ function TaskModalInner({
           )}
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-between gap-3 pt-4 mt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-            {task && onDelete ? (
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => {
-                  onDelete(task.id);
-                  onClose();
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete
-              </button>
-            ) : (
-              <div />
-            )}
-
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isSubmitting}
-                onClick={onClose}
-                className="h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 cursor-pointer inline-flex items-center gap-1.5"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>{task ? "Saving..." : "Creating..."}</span>
-                  </>
-                ) : task ? (
-                  "Save Changes"
-                ) : (
-                  "Create Task"
-                )}
-              </Button>
-            </div>
+          <div className="flex items-center justify-end gap-2 pt-4 mt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={onClose}
+              className="h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 cursor-pointer inline-flex items-center gap-1.5"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{task ? "Saving..." : "Creating..."}</span>
+                </>
+              ) : task ? (
+                "Save Changes"
+              ) : (
+                "Create Task"
+              )}
+            </Button>
           </div>
         </form>
       </motion.div>
@@ -491,7 +469,6 @@ export default function TaskModal({
   isSubmitting = false,
   onClose,
   onSave,
-  onDelete,
 }: TaskModalProps) {
   return (
     <AnimatePresence>
@@ -503,7 +480,6 @@ export default function TaskModal({
           isSubmitting={isSubmitting}
           onClose={onClose}
           onSave={onSave}
-          onDelete={onDelete}
         />
       )}
     </AnimatePresence>

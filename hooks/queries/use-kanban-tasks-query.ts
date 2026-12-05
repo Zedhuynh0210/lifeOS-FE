@@ -104,3 +104,33 @@ export function useUpdateTaskStatusMutation() {
     },
   });
 }
+
+export function useDeleteTaskMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => taskService.deleteTask(id),
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      const previousTasks =
+        queryClient.getQueryData<KanbanTask[]>(KANBAN_TASKS_QUERY_KEY) ?? [];
+
+      queryClient.setQueryData<KanbanTask[]>(KANBAN_TASKS_QUERY_KEY, (prev = []) =>
+        prev.filter((t) => t.id !== id)
+      );
+
+      return { previousTasks };
+    },
+    onError: (_err, _id, context) => {
+      if (context?.previousTasks) {
+        queryClient.setQueryData<KanbanTask[]>(
+          KANBAN_TASKS_QUERY_KEY,
+          context.previousTasks
+        );
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+    },
+  });
+}

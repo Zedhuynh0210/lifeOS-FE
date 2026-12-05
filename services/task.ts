@@ -5,6 +5,7 @@ import {
   ApiTaskStatus,
   CreateTaskPayload,
   CreateTaskResponse,
+  DeleteTaskResponse,
   GetTasksResponse,
   KanbanTask,
   TaskPriority,
@@ -99,7 +100,9 @@ export const taskService = {
       : Array.isArray(payload?.data)
         ? payload.data
         : [];
-    return rawList.map(mapApiTaskToKanban);
+    return rawList
+      .filter((t) => (t.status || "").toUpperCase() !== "DELETED" && !t.deletedAt)
+      .map(mapApiTaskToKanban);
   },
 
   async createTask(payload: CreateTaskPayload): Promise<KanbanTask | null> {
@@ -181,5 +184,16 @@ export const taskService = {
     }
 
     return null;
+  },
+
+  async deleteTask(id: string): Promise<void> {
+    const response = await apiClient.delete<DeleteTaskResponse>(
+      `tasks/${encodeURIComponent(id)}`
+    );
+    const resData = response.data;
+
+    if (resData && typeof resData === "object" && resData.success === false) {
+      throw new Error(resData.message || "Failed to delete task");
+    }
   },
 };
