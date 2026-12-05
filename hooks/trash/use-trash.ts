@@ -12,7 +12,7 @@ import { getCookie } from "@/lib/cookies";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 import {
   useDeletedTasksQuery,
-  useUpdateTaskStatusMutation,
+  useRestoreTaskMutation,
 } from "@/hooks/queries/use-kanban-tasks-query";
 import type { TrashCategory, TrashItem } from "@/types/trash";
 
@@ -25,6 +25,7 @@ export function useTrash() {
   const [activeCategory, setActiveCategoryState] = useState<TrashCategory>("all");
   const [searchQuery, setSearchQueryState] = useState("");
   const [page, setPage] = useState(1);
+  const [restoringTarget, setRestoringTarget] = useState<TrashItem | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
 
   const {
@@ -36,7 +37,7 @@ export function useTrash() {
     error,
     refetch,
   } = useDeletedTasksQuery(page, DEFAULT_PAGE_LIMIT);
-  const updateTaskStatusMutation = useUpdateTaskStatusMutation();
+  const restoreTaskMutation = useRestoreTaskMutation();
 
   const deletedTasks = useMemo(
     () => paginatedDeletedTasks?.items ?? [],
@@ -129,19 +130,30 @@ export function useTrash() {
     }
   };
 
-  const handleRestoreItem = async (item: TrashItem) => {
+  const isRestoring = restoreTaskMutation.isPending;
+
+  const requestRestoreItem = (item: TrashItem) => {
     if (item.type !== "task") {
       toast.info(`Restore for ${item.type} items will be enabled once its API is ready.`);
       return;
     }
+    setRestoringTarget(item);
+  };
 
-    setRestoringId(item.id);
+  const cancelRestoreItem = () => {
+    if (!restoreTaskMutation.isPending) {
+      setRestoringTarget(null);
+    }
+  };
+
+  const confirmRestoreItem = async () => {
+    if (!restoringTarget) return;
+
+    setRestoringId(restoringTarget.id);
     const shouldStepBack = deletedTasks.length <= 1 && page > 1;
     try {
-      await updateTaskStatusMutation.mutateAsync({
-        id: item.id,
-        status: "TODO",
-      });
+      await restoreTaskMutation.mutateAsync(restoringTarget.id);
+      setRestoringTarget(null);
       if (shouldStepBack) {
         setPage((prev) => Math.max(1, prev - 1));
       }
@@ -167,9 +179,13 @@ export function useTrash() {
     filteredItems,
     pagination,
     restoringId,
+    restoringTarget,
+    isRestoring,
     handleRefetch,
     handlePageChange,
-    handleRestoreItem,
+    requestRestoreItem,
+    cancelRestoreItem,
+    confirmRestoreItem,
   };
 }
 

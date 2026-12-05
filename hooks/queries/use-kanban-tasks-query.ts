@@ -205,3 +205,47 @@ export function useDeleteTaskMutation() {
     },
   });
 }
+
+export function useRestoreTaskMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => taskService.restoreTask(id),
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+      const previousDeletedQueries =
+        queryClient.getQueriesData<PaginatedTasksResult>({
+          queryKey: DELETED_TASKS_QUERY_KEY,
+        });
+
+      queryClient.setQueriesData<PaginatedTasksResult>(
+        { queryKey: DELETED_TASKS_QUERY_KEY },
+        (prev) => {
+          if (!prev) return prev;
+          const hadItem = prev.items.some((t) => t.id === id);
+          if (!hadItem) return prev;
+          const total = Math.max(0, prev.pagination.total - 1);
+          return {
+            items: prev.items.filter((t) => t.id !== id),
+            pagination: {
+              ...prev.pagination,
+              total,
+              pages: Math.max(1, Math.ceil(total / prev.pagination.limit)),
+            },
+          };
+        }
+      );
+
+      return { previousDeletedQueries };
+    },
+    onError: (_err, _id, context) => {
+      context?.previousDeletedQueries?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+    },
+  });
+}

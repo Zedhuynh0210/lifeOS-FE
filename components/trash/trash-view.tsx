@@ -8,6 +8,7 @@ import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import { Tooltip } from "@/components/ui/tooltip";
 import Pagination from "@/components/ui/pagination";
+import RestoreItemModal from "@/components/trash/restore-item-modal";
 import TrashCategoryTabs from "@/components/trash/trash-category-tabs";
 import TrashItemList from "@/components/trash/trash-item-list";
 import type { UseTrashReturn } from "@/hooks/trash/use-trash";
@@ -28,9 +29,13 @@ export default function TrashView({
   filteredItems,
   pagination,
   restoringId,
+  restoringTarget,
+  isRestoring,
   handleRefetch,
   handlePageChange,
-  handleRestoreItem,
+  requestRestoreItem,
+  cancelRestoreItem,
+  confirmRestoreItem,
 }: TrashViewProps) {
   return (
     <UserOnlyGuard>
@@ -113,7 +118,7 @@ export default function TrashView({
                 errorMessage={errorMessage}
                 restoringId={restoringId}
                 onRetry={handleRefetch}
-                onRestore={handleRestoreItem}
+                onRestore={requestRestoreItem}
               />
 
               {!isInitialLoading && (
@@ -127,6 +132,13 @@ export default function TrashView({
             </motion.div>
           )}
         </main>
+
+        <RestoreItemModal
+          item={restoringTarget}
+          isRestoring={isRestoring}
+          onCancel={cancelRestoreItem}
+          onConfirm={confirmRestoreItem}
+        />
 
         <FooterSection />
       </div>

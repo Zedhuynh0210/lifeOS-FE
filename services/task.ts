@@ -13,6 +13,7 @@ import {
   GetTasksResponse,
   KanbanTask,
   PaginatedTasksResult,
+  RestoreTaskResponse,
   TaskPriority,
   TaskStatus,
   UpdateTaskPayload,
@@ -241,5 +242,25 @@ export const taskService = {
     if (resData && typeof resData === "object" && resData.success === false) {
       throw new Error(resData.message || "Failed to delete task");
     }
+  },
+
+  async restoreTask(id: string): Promise<KanbanTask | null> {
+    const response = await apiClient.patch<RestoreTaskResponse | ApiTask>(
+      `tasks/${encodeURIComponent(id)}/restore`
+    );
+    const resData = response.data;
+
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to restore task");
+      }
+      return resData.data?._id ? mapApiTaskToKanban(resData.data) : null;
+    }
+
+    if (resData && typeof resData === "object" && "_id" in resData) {
+      return mapApiTaskToKanban(resData as ApiTask);
+    }
+
+    return null;
   },
 };
