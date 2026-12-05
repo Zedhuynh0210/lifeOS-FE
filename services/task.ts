@@ -4,11 +4,16 @@ import {
   normalizePagination,
 } from "@/components/ui/pagination";
 import {
+  AddSubtaskResult,
+  ApiSubtask,
   ApiTask,
   ApiTaskPriority,
   ApiTaskStatus,
+  CreateSubtaskPayload,
+  CreateSubtaskResponse,
   CreateTaskPayload,
   CreateTaskResponse,
+  DeleteSubtaskResponse,
   DeleteTaskResponse,
   GetTasksResponse,
   KanbanTask,
@@ -16,6 +21,10 @@ import {
   RestoreTaskResponse,
   TaskPriority,
   TaskStatus,
+  TaskSubtask,
+  UpdateSubtaskPayload,
+  UpdateSubtaskResponse,
+  UpdateSubtaskResult,
   UpdateTaskPayload,
   UpdateTaskResponse,
   UpdateTaskStatusPayload,
@@ -255,6 +264,141 @@ export const taskService = {
         throw new Error(resData.message || "Failed to restore task");
       }
       return resData.data?._id ? mapApiTaskToKanban(resData.data) : null;
+    }
+
+    if (resData && typeof resData === "object" && "_id" in resData) {
+      return mapApiTaskToKanban(resData as ApiTask);
+    }
+
+    return null;
+  },
+
+  async addSubtask(
+    taskId: string,
+    payload: CreateSubtaskPayload
+  ): Promise<AddSubtaskResult | null> {
+    const body: CreateSubtaskPayload = {
+      title: payload.title.trim(),
+      isCompleted: payload.isCompleted ?? false,
+    };
+
+    const response = await apiClient.post<
+      CreateSubtaskResponse | ApiTask | ApiSubtask
+    >(`tasks/${encodeURIComponent(taskId)}/subtasks`, body);
+    const resData = response.data;
+
+    const mapSubtask = (sub: ApiSubtask): TaskSubtask => ({
+      id: sub._id,
+      title: sub.title,
+      done: Boolean(sub.isCompleted),
+    });
+
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to add subtask");
+      }
+
+      if (resData.subtask && "_id" in resData.subtask) {
+        return { createdSubtask: mapSubtask(resData.subtask) };
+      }
+
+      const data = resData.data;
+      if (data && typeof data === "object") {
+        if ("subtasks" in data && Array.isArray(data.subtasks)) {
+          return { updatedTask: mapApiTaskToKanban(data as ApiTask) };
+        }
+        if ("_id" in data && "title" in data) {
+          return { createdSubtask: mapSubtask(data as ApiSubtask) };
+        }
+      }
+      return null;
+    }
+
+    if (resData && typeof resData === "object") {
+      if ("subtasks" in resData && Array.isArray(resData.subtasks)) {
+        return { updatedTask: mapApiTaskToKanban(resData as ApiTask) };
+      }
+      if ("_id" in resData && "title" in resData) {
+        return { createdSubtask: mapSubtask(resData as ApiSubtask) };
+      }
+    }
+
+    return null;
+  },
+
+  async updateSubtask(
+    taskId: string,
+    subtaskId: string,
+    payload: UpdateSubtaskPayload
+  ): Promise<UpdateSubtaskResult | null> {
+    const body: UpdateSubtaskPayload = {
+      title: payload.title.trim(),
+      isCompleted: payload.isCompleted,
+    };
+
+    const response = await apiClient.put<
+      UpdateSubtaskResponse | ApiTask | ApiSubtask
+    >(
+      `tasks/${encodeURIComponent(taskId)}/subtasks/${encodeURIComponent(subtaskId)}`,
+      body
+    );
+    const resData = response.data;
+
+    const mapSubtask = (sub: ApiSubtask): TaskSubtask => ({
+      id: sub._id,
+      title: sub.title,
+      done: Boolean(sub.isCompleted),
+    });
+
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to update subtask");
+      }
+
+      if (resData.subtask && "_id" in resData.subtask) {
+        return { updatedSubtask: mapSubtask(resData.subtask) };
+      }
+
+      const data = resData.data;
+      if (data && typeof data === "object") {
+        if ("subtasks" in data && Array.isArray(data.subtasks)) {
+          return { updatedTask: mapApiTaskToKanban(data as ApiTask) };
+        }
+        if ("_id" in data && "title" in data) {
+          return { updatedSubtask: mapSubtask(data as ApiSubtask) };
+        }
+      }
+      return null;
+    }
+
+    if (resData && typeof resData === "object") {
+      if ("subtasks" in resData && Array.isArray(resData.subtasks)) {
+        return { updatedTask: mapApiTaskToKanban(resData as ApiTask) };
+      }
+      if ("_id" in resData && "title" in resData) {
+        return { updatedSubtask: mapSubtask(resData as ApiSubtask) };
+      }
+    }
+
+    return null;
+  },
+
+  async deleteSubtask(
+    taskId: string,
+    subtaskId: string
+  ): Promise<KanbanTask | null> {
+    const response = await apiClient.delete<DeleteSubtaskResponse | ApiTask>(
+      `tasks/${encodeURIComponent(taskId)}/subtasks/${encodeURIComponent(subtaskId)}`
+    );
+    const resData = response.data;
+
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to delete subtask");
+      }
+      return resData.data && "_id" in resData.data
+        ? mapApiTaskToKanban(resData.data)
+        : null;
     }
 
     if (resData && typeof resData === "object" && "_id" in resData) {

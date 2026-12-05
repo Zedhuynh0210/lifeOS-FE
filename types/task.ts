@@ -92,6 +92,46 @@ export interface RestoreTaskResponse {
   message?: string;
 }
 
+export interface CreateSubtaskPayload {
+  title: string;
+  isCompleted?: boolean;
+}
+
+export interface CreateSubtaskResponse {
+  success?: boolean;
+  data?: ApiTask | ApiSubtask;
+  subtask?: ApiSubtask;
+  message?: string;
+}
+
+export interface AddSubtaskResult {
+  updatedTask?: KanbanTask;
+  createdSubtask?: TaskSubtask;
+}
+
+export interface UpdateSubtaskPayload {
+  title: string;
+  isCompleted: boolean;
+}
+
+export interface UpdateSubtaskResponse {
+  success?: boolean;
+  data?: ApiTask | ApiSubtask;
+  subtask?: ApiSubtask;
+  message?: string;
+}
+
+export interface UpdateSubtaskResult {
+  updatedTask?: KanbanTask;
+  updatedSubtask?: TaskSubtask;
+}
+
+export interface DeleteSubtaskResponse {
+  success?: boolean;
+  data?: ApiTask;
+  message?: string;
+}
+
 export interface TaskSubtask {
   id: string;
   title: string;

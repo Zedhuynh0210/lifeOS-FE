@@ -57,6 +57,13 @@ export default function KanbanBoardView({
   openEditModal,
   closeModal,
   handleSaveTask,
+  isAddingSubtask,
+  isUpdatingSubtask,
+  isDeletingSubtask,
+  handleAddSubtask,
+  handleUpdateSubtask,
+  handleDeleteSubtask,
+  handleToggleCardSubtask,
   deletingTask,
   isDeleting,
   requestDeleteTask,
@@ -120,6 +127,7 @@ export default function KanbanBoardView({
               onEditTask={openEditModal}
               onMoveStatus={handleMoveStatus}
               onDeleteTask={requestDeleteTask}
+              onToggleSubtask={handleToggleCardSubtask}
             />
           ))}
         </div>
@@ -146,8 +154,14 @@ export default function KanbanBoardView({
         initialStatus={modalDefaultStatus}
         task={editingTask}
         isSubmitting={isSubmitting}
+        isAddingSubtask={isAddingSubtask}
+        isUpdatingSubtask={isUpdatingSubtask}
+        isDeletingSubtask={isDeletingSubtask}
         onClose={closeModal}
         onSave={handleSaveTask}
+        onAddSubtask={handleAddSubtask}
+        onUpdateSubtask={handleUpdateSubtask}
+        onDeleteSubtask={handleDeleteSubtask}
       />
 
       <DeleteTaskModal

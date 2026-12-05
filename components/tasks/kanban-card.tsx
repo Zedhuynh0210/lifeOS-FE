@@ -4,14 +4,16 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   Calendar,
+  CheckCircle2,
   CheckSquare,
+  Circle,
   GripVertical,
   MoreHorizontal,
   ArrowRight,
   Trash2,
   Pencil,
 } from "lucide-react";
-import { KanbanTask, TaskStatus } from "@/types/task";
+import { KanbanTask, TaskStatus, TaskSubtask } from "@/types/task";
 import { KANBAN_COLUMNS, PRIORITY_CONFIG } from "@/components/tasks/kanban-data";
 
 interface KanbanCardProps {
@@ -22,6 +24,7 @@ interface KanbanCardProps {
   onEdit: (task: KanbanTask) => void;
   onMoveStatus: (taskId: string, newStatus: TaskStatus) => void;
   onDelete: (taskId: string) => void;
+  onToggleSubtask?: (taskId: string, subtask: TaskSubtask) => void;
 }
 
 export function formatDeadlineBadge(dateStr?: string) {
@@ -53,6 +56,7 @@ export default function KanbanCard({
   onEdit,
   onMoveStatus,
   onDelete,
+  onToggleSubtask,
 }: KanbanCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -199,26 +203,58 @@ export default function KanbanCard({
         </p>
       )}
 
-      {/* Subtask Mini Progress */}
+      {/* Subtasks Progress & Titles */}
       {subtasks.length > 0 && (
-        <div className="mt-3 space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            <span className="inline-flex items-center gap-1">
-              <CheckSquare className="h-3.5 w-3.5 text-zinc-400" />
-              Subtasks
-            </span>
-            <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-              {completedSubtasks}/{subtasks.length}
-            </span>
+        <div className="mt-3 space-y-2">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              <span className="inline-flex items-center gap-1">
+                <CheckSquare className="h-3.5 w-3.5 text-zinc-400" />
+                Subtasks
+              </span>
+              <span className="font-semibold text-zinc-700 dark:text-zinc-300">
+                {completedSubtasks}/{subtasks.length}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  subtaskPercent === 100 ? "bg-emerald-500" : "bg-indigo-500"
+                }`}
+                style={{ width: `${subtaskPercent}%` }}
+              />
+            </div>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                subtaskPercent === 100 ? "bg-emerald-500" : "bg-indigo-500"
-              }`}
-              style={{ width: `${subtaskPercent}%` }}
-            />
-          </div>
+
+          <ul
+            className="space-y-1 rounded-lg bg-zinc-50/90 dark:bg-zinc-950/50 border border-zinc-200/60 dark:border-zinc-800/70 p-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {subtasks.map((sub) => (
+              <li key={sub.id} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => onToggleSubtask?.(task.id, sub)}
+                  className="w-full flex items-start gap-1.5 text-left rounded-md px-1 py-0.5 -mx-1 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
+                >
+                  {sub.done ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5 text-zinc-400 dark:text-zinc-500 shrink-0 mt-0.5" />
+                  )}
+                  <span
+                    className={`text-[11px] leading-snug break-words ${
+                      sub.done
+                        ? "line-through text-zinc-400 dark:text-zinc-500"
+                        : "text-zinc-700 dark:text-zinc-200 font-medium"
+                    }`}
+                  >
+                    {sub.title}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

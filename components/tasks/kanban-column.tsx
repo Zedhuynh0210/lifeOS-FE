@@ -4,7 +4,7 @@ import { AnimatePresence } from "framer-motion";
 import { Plus, Loader2 } from "lucide-react";
 import { Tooltip } from "@/components/ui/tooltip";
 import KanbanCard from "@/components/tasks/kanban-card";
-import type { KanbanColumnConfig, KanbanTask, TaskStatus } from "@/types/task";
+import type { KanbanColumnConfig, KanbanTask, TaskStatus, TaskSubtask } from "@/types/task";
 
 interface KanbanColumnProps {
   column: KanbanColumnConfig;
@@ -27,6 +27,7 @@ interface KanbanColumnProps {
   onEditTask: (task: KanbanTask) => void;
   onMoveStatus: (taskId: string, status: TaskStatus) => void;
   onDeleteTask: (taskId: string) => void;
+  onToggleSubtask: (taskId: string, subtask: TaskSubtask) => void;
 }
 
 export default function KanbanColumn({
@@ -50,6 +51,7 @@ export default function KanbanColumn({
   onEditTask,
   onMoveStatus,
   onDeleteTask,
+  onToggleSubtask,
 }: KanbanColumnProps) {
   return (
     <div
@@ -101,6 +103,7 @@ export default function KanbanColumn({
               onEdit={onEditTask}
               onMoveStatus={onMoveStatus}
               onDelete={onDeleteTask}
+              onToggleSubtask={onToggleSubtask}
             />
           ))}
         </AnimatePresence>

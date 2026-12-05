@@ -8,12 +8,11 @@ import {
   Calendar,
   Tag,
   Flag,
-  CheckCircle2,
-  Circle,
   Columns3,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import TaskSubtasksSection from "@/components/tasks/task-subtasks-section";
 import { getApiErrorMessage } from "@/lib/axios";
 import {
   KanbanTask,
@@ -32,11 +31,27 @@ interface TaskModalProps {
   initialStatus?: TaskStatus;
   task: KanbanTask | null;
   isSubmitting?: boolean;
+  isAddingSubtask?: boolean;
+  isUpdatingSubtask?: boolean;
+  isDeletingSubtask?: boolean;
   onClose: () => void;
   onSave: (
     payload: Omit<KanbanTask, "id" | "createdAt">,
     existingId?: string
   ) => Promise<void> | void;
+  onAddSubtask?: (
+    taskId: string,
+    title: string
+  ) => Promise<TaskSubtask[] | TaskSubtask | null>;
+  onUpdateSubtask?: (
+    taskId: string,
+    subtaskId: string,
+    payload: { title: string; done: boolean }
+  ) => Promise<TaskSubtask[] | TaskSubtask | null>;
+  onDeleteSubtask?: (
+    taskId: string,
+    subtaskId: string
+  ) => Promise<TaskSubtask[] | null>;
 }
 
 function toDateInputValue(isoOrDate?: string): string {
@@ -54,8 +69,14 @@ function TaskModalInner({
   initialStatus = "TODO",
   task,
   isSubmitting = false,
+  isAddingSubtask = false,
+  isUpdatingSubtask = false,
+  isDeletingSubtask = false,
   onClose,
   onSave,
+  onAddSubtask,
+  onUpdateSubtask,
+  onDeleteSubtask,
 }: Omit<TaskModalProps, "open">) {
   const [title, setTitle] = useState(() => task?.title ?? "");
   const [description, setDescription] = useState(() => task?.description ?? "");
@@ -93,9 +114,36 @@ function TaskModalInner({
     setTags((prev) => prev.filter((t) => t !== tagToRemove));
   };
 
-  const handleAddSubtask = () => {
+  const handleAddSubtask = async () => {
     const trimmed = newSubtask.trim();
-    if (!trimmed) return;
+    if (!trimmed || isAddingSubtask) return;
+
+    if (task && onAddSubtask) {
+      try {
+        const result = await onAddSubtask(task.id, trimmed);
+        if (Array.isArray(result)) {
+          setSubtasks(result);
+        } else if (result) {
+          setSubtasks((prev) =>
+            prev.some((s) => s.id === result.id) ? prev : [...prev, result]
+          );
+        } else {
+          setSubtasks((prev) => [
+            ...prev,
+            {
+              id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              title: trimmed,
+              done: false,
+            },
+          ]);
+        }
+        setNewSubtask("");
+      } catch {
+        // Error toast already shown by handler; keep user input intact
+      }
+      return;
+    }
+
     setSubtasks((prev) => [
       ...prev,
       {
@@ -107,14 +155,64 @@ function TaskModalInner({
     setNewSubtask("");
   };
 
-  const toggleSubtask = (id: string) => {
+  const applySubtaskUpdate = async (
+    subtask: TaskSubtask,
+    next: { title: string; done: boolean }
+  ) => {
+    const previous = subtasks;
     setSubtasks((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, done: !s.done } : s))
+      prev.map((s) =>
+        s.id === subtask.id ? { ...s, title: next.title, done: next.done } : s
+      )
     );
+
+    if (task && onUpdateSubtask) {
+      try {
+        const result = await onUpdateSubtask(task.id, subtask.id, next);
+        if (Array.isArray(result)) {
+          setSubtasks(result);
+        } else if (result) {
+          setSubtasks((prev) =>
+            prev.map((s) => (s.id === result.id ? result : s))
+          );
+        }
+      } catch (err) {
+        setSubtasks(previous);
+        throw err;
+      }
+    }
   };
 
-  const removeSubtask = (id: string) => {
+  const toggleSubtask = (subtask: TaskSubtask) => {
+    applySubtaskUpdate(subtask, {
+      title: subtask.title,
+      done: !subtask.done,
+    }).catch(() => {
+      // Error toast already shown by handler
+    });
+  };
+
+  const renameSubtask = async (subtask: TaskSubtask, nextTitle: string) => {
+    await applySubtaskUpdate(subtask, {
+      title: nextTitle,
+      done: subtask.done,
+    });
+  };
+
+  const removeSubtask = async (id: string) => {
+    const previous = subtasks;
     setSubtasks((prev) => prev.filter((s) => s.id !== id));
+
+    if (task && onDeleteSubtask) {
+      try {
+        const updatedList = await onDeleteSubtask(task.id, id);
+        if (Array.isArray(updatedList)) {
+          setSubtasks(updatedList);
+        }
+      } catch {
+        setSubtasks(previous);
+      }
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -357,75 +455,19 @@ function TaskModalInner({
 
           {/* Subtasks Checklist (shown in edit mode) */}
           {task && (
-            <div className="space-y-2 pt-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                Subtasks ({subtasks.filter((s) => s.done).length}/{subtasks.length})
-              </label>
-
-              {subtasks.length > 0 && (
-                <ul className="flex flex-col gap-1.5">
-                  {subtasks.map((sub) => (
-                    <li
-                      key={sub.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950/50 border border-zinc-200/70 dark:border-zinc-800/70"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleSubtask(sub.id)}
-                        className="flex items-center gap-2.5 text-left flex-1 min-w-0 cursor-pointer"
-                      >
-                        {sub.done ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                        ) : (
-                          <Circle className="h-4 w-4 text-zinc-400 shrink-0" />
-                        )}
-                        <span
-                          className={`text-xs font-medium truncate ${
-                            sub.done
-                              ? "line-through text-zinc-400"
-                              : "text-zinc-700 dark:text-zinc-200"
-                          }`}
-                        >
-                          {sub.title}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeSubtask(sub.id)}
-                        aria-label="Remove subtask"
-                        className="p-1 text-zinc-400 hover:text-red-500 transition-colors cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newSubtask}
-                  onChange={(e) => setNewSubtask(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddSubtask();
-                    }
-                  }}
-                  placeholder="Add a subtask and press Enter..."
-                  className="flex-1 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-500"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddSubtask}
-                  className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-semibold text-zinc-700 dark:text-zinc-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add
-                </button>
-              </div>
-            </div>
+            <TaskSubtasksSection
+              subtasks={subtasks}
+              newSubtask={newSubtask}
+              isSubmitting={isSubmitting}
+              isAddingSubtask={isAddingSubtask}
+              isUpdatingSubtask={isUpdatingSubtask}
+              isDeletingSubtask={isDeletingSubtask}
+              onNewSubtaskChange={setNewSubtask}
+              onAddSubtask={handleAddSubtask}
+              onToggleSubtask={toggleSubtask}
+              onRenameSubtask={renameSubtask}
+              onRemoveSubtask={removeSubtask}
+            />
           )}
 
           {/* Footer Actions */}
@@ -467,8 +509,14 @@ export default function TaskModal({
   initialStatus = "TODO",
   task,
   isSubmitting = false,
+  isAddingSubtask = false,
+  isUpdatingSubtask = false,
+  isDeletingSubtask = false,
   onClose,
   onSave,
+  onAddSubtask,
+  onUpdateSubtask,
+  onDeleteSubtask,
 }: TaskModalProps) {
   return (
     <AnimatePresence>
@@ -478,8 +526,14 @@ export default function TaskModal({
           initialStatus={initialStatus}
           task={task}
           isSubmitting={isSubmitting}
+          isAddingSubtask={isAddingSubtask}
+          isUpdatingSubtask={isUpdatingSubtask}
+          isDeletingSubtask={isDeletingSubtask}
           onClose={onClose}
           onSave={onSave}
+          onAddSubtask={onAddSubtask}
+          onUpdateSubtask={onUpdateSubtask}
+          onDeleteSubtask={onDeleteSubtask}
         />
       )}
     </AnimatePresence>

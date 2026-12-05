@@ -10,13 +10,16 @@ import {
 import { getApiErrorMessage } from "@/lib/axios";
 import { toApiTaskPriority, toIsoDeadline } from "@/services/task";
 import {
+  useAddSubtaskMutation,
   useCreateTaskMutation,
+  useDeleteSubtaskMutation,
   useDeleteTaskMutation,
   useKanbanTasksQuery,
+  useUpdateSubtaskMutation,
   useUpdateTaskMutation,
   useUpdateTaskStatusMutation,
 } from "@/hooks/queries/use-kanban-tasks-query";
-import { KanbanTask, TaskPriority, TaskStatus } from "@/types/task";
+import { KanbanTask, TaskPriority, TaskStatus, TaskSubtask } from "@/types/task";
 
 export type PriorityFilterValue = TaskPriority | "all";
 export type TasksViewMode = "board" | "list";
@@ -37,6 +40,9 @@ export function useKanbanBoard() {
   const updateTaskMutation = useUpdateTaskMutation();
   const updateTaskStatusMutation = useUpdateTaskStatusMutation();
   const deleteTaskMutation = useDeleteTaskMutation();
+  const addSubtaskMutation = useAddSubtaskMutation();
+  const updateSubtaskMutation = useUpdateSubtaskMutation();
+  const deleteSubtaskMutation = useDeleteSubtaskMutation();
 
   const tasks = useMemo(() => paginatedData?.items ?? [], [paginatedData]);
   const pagination = useMemo(
@@ -99,6 +105,13 @@ export function useKanbanBoard() {
     updateTaskMutation.isPending ||
     updateTaskStatusMutation.isPending;
   const isDeleting = deleteTaskMutation.isPending;
+  const isAddingSubtask = addSubtaskMutation.isPending;
+  const isUpdatingSubtask = updateSubtaskMutation.isPending;
+  const isDeletingSubtask = deleteSubtaskMutation.isPending;
+  const activeEditingTask = useMemo(() => {
+    if (!editingTask) return null;
+    return tasks.find((t) => t.id === editingTask.id) ?? editingTask;
+  }, [editingTask, tasks]);
   const hasActiveFilters =
     searchQuery.trim() !== "" || priorityFilter !== "all" || tagFilter !== "all";
   const errorMessage =
@@ -200,6 +213,94 @@ export function useKanbanBoard() {
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to delete task"));
     }
+  };
+
+  const handleAddSubtask = async (
+    taskId: string,
+    title: string
+  ): Promise<TaskSubtask[] | TaskSubtask | null> => {
+    try {
+      const result = await addSubtaskMutation.mutateAsync({
+        taskId,
+        payload: {
+          title,
+          isCompleted: false,
+        },
+      });
+      toast.success("Subtask added");
+      if (result?.updatedTask) {
+        return result.updatedTask.subtasks;
+      }
+      if (result?.createdSubtask) {
+        return result.createdSubtask;
+      }
+      return null;
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to add subtask"));
+      throw err;
+    }
+  };
+
+  const handleUpdateSubtask = async (
+    taskId: string,
+    subtaskId: string,
+    payload: { title: string; done: boolean }
+  ): Promise<TaskSubtask[] | TaskSubtask | null> => {
+    try {
+      const result = await updateSubtaskMutation.mutateAsync({
+        taskId,
+        subtaskId,
+        payload: {
+          title: payload.title,
+          isCompleted: payload.done,
+        },
+      });
+      if (result?.updatedTask) {
+        return result.updatedTask.subtasks;
+      }
+      if (result?.updatedSubtask) {
+        return result.updatedSubtask;
+      }
+      return null;
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to update subtask"));
+      throw err;
+    }
+  };
+
+  const handleDeleteSubtask = async (
+    taskId: string,
+    subtaskId: string
+  ): Promise<TaskSubtask[] | null> => {
+    try {
+      const updatedTask = await deleteSubtaskMutation.mutateAsync({
+        taskId,
+        subtaskId,
+      });
+      toast.success("Subtask deleted");
+      return updatedTask ? updatedTask.subtasks : null;
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to delete subtask"));
+      throw err;
+    }
+  };
+
+  const handleToggleCardSubtask = (taskId: string, subtask: TaskSubtask) => {
+    updateSubtaskMutation.mutate(
+      {
+        taskId,
+        subtaskId: subtask.id,
+        payload: {
+          title: subtask.title,
+          isCompleted: !subtask.done,
+        },
+      },
+      {
+        onError: (err: unknown) => {
+          toast.error(getApiErrorMessage(err, "Failed to update subtask"));
+        },
+      }
+    );
   };
 
   const handleMoveStatus = (taskId: string, targetStatus: TaskStatus) => {
@@ -340,12 +441,19 @@ export function useKanbanBoard() {
     cancelQuickAdd,
     handleQuickAddSubmit,
     modalOpen,
-    editingTask,
+    editingTask: activeEditingTask,
     modalDefaultStatus,
     openCreateModal,
     openEditModal,
     closeModal,
     handleSaveTask,
+    isAddingSubtask,
+    isUpdatingSubtask,
+    isDeletingSubtask,
+    handleAddSubtask,
+    handleUpdateSubtask,
+    handleDeleteSubtask,
+    handleToggleCardSubtask,
     deletingTask,
     isDeleting,
     requestDeleteTask,

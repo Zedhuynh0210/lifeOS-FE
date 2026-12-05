@@ -10,9 +10,11 @@ import { DEFAULT_PAGE_LIMIT } from "@/components/ui/pagination";
 import { taskService, toApiTaskStatus } from "@/services/task";
 import { getCookie } from "@/lib/cookies";
 import {
+  CreateSubtaskPayload,
   CreateTaskPayload,
   PaginatedTasksResult,
   TaskStatus,
+  UpdateSubtaskPayload,
   UpdateTaskPayload,
 } from "@/types/task";
 
@@ -245,6 +247,218 @@ export function useRestoreTaskMutation() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+    },
+  });
+}
+
+export interface AddSubtaskVariables {
+  taskId: string;
+  payload: CreateSubtaskPayload;
+}
+
+export function useAddSubtaskMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ taskId, payload }: AddSubtaskVariables) =>
+      taskService.addSubtask(taskId, payload),
+    onSuccess: (result, { taskId }) => {
+      if (result?.updatedTask) {
+        const updatedTask = result.updatedTask;
+        queryClient.setQueriesData<PaginatedTasksResult>(
+          { queryKey: KANBAN_TASKS_QUERY_KEY },
+          (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              items: prev.items.map((t) =>
+                t.id === updatedTask.id ? updatedTask : t
+              ),
+            };
+          }
+        );
+      } else if (result?.createdSubtask) {
+        const createdSubtask = result.createdSubtask;
+        queryClient.setQueriesData<PaginatedTasksResult>(
+          { queryKey: KANBAN_TASKS_QUERY_KEY },
+          (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              items: prev.items.map((t) =>
+                t.id === taskId
+                  ? {
+                      ...t,
+                      subtasks: t.subtasks.some((s) => s.id === createdSubtask.id)
+                        ? t.subtasks
+                        : [...t.subtasks, createdSubtask],
+                    }
+                  : t
+              ),
+            };
+          }
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+    },
+  });
+}
+
+export interface UpdateSubtaskVariables {
+  taskId: string;
+  subtaskId: string;
+  payload: UpdateSubtaskPayload;
+}
+
+export function useUpdateSubtaskMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ taskId, subtaskId, payload }: UpdateSubtaskVariables) =>
+      taskService.updateSubtask(taskId, subtaskId, payload),
+    onMutate: async ({ taskId, subtaskId, payload }) => {
+      await queryClient.cancelQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      const previousQueries = queryClient.getQueriesData<PaginatedTasksResult>({
+        queryKey: KANBAN_TASKS_QUERY_KEY,
+      });
+
+      queryClient.setQueriesData<PaginatedTasksResult>(
+        { queryKey: KANBAN_TASKS_QUERY_KEY },
+        (prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            items: prev.items.map((t) =>
+              t.id === taskId
+                ? {
+                    ...t,
+                    subtasks: t.subtasks.map((s) =>
+                      s.id === subtaskId
+                        ? {
+                            ...s,
+                            title: payload.title.trim(),
+                            done: payload.isCompleted,
+                          }
+                        : s
+                    ),
+                  }
+                : t
+            ),
+          };
+        }
+      );
+
+      return { previousQueries };
+    },
+    onError: (_err, _vars, context) => {
+      context?.previousQueries?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+    },
+    onSuccess: (result, { taskId }) => {
+      if (result?.updatedTask) {
+        const updatedTask = result.updatedTask;
+        queryClient.setQueriesData<PaginatedTasksResult>(
+          { queryKey: KANBAN_TASKS_QUERY_KEY },
+          (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              items: prev.items.map((t) =>
+                t.id === updatedTask.id ? updatedTask : t
+              ),
+            };
+          }
+        );
+      } else if (result?.updatedSubtask) {
+        const updatedSubtask = result.updatedSubtask;
+        queryClient.setQueriesData<PaginatedTasksResult>(
+          { queryKey: KANBAN_TASKS_QUERY_KEY },
+          (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              items: prev.items.map((t) =>
+                t.id === taskId
+                  ? {
+                      ...t,
+                      subtasks: t.subtasks.map((s) =>
+                        s.id === updatedSubtask.id ? updatedSubtask : s
+                      ),
+                    }
+                  : t
+              ),
+            };
+          }
+        );
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+    },
+  });
+}
+
+export interface DeleteSubtaskVariables {
+  taskId: string;
+  subtaskId: string;
+}
+
+export function useDeleteSubtaskMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ taskId, subtaskId }: DeleteSubtaskVariables) =>
+      taskService.deleteSubtask(taskId, subtaskId),
+    onMutate: async ({ taskId, subtaskId }) => {
+      await queryClient.cancelQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      const previousQueries = queryClient.getQueriesData<PaginatedTasksResult>({
+        queryKey: KANBAN_TASKS_QUERY_KEY,
+      });
+
+      queryClient.setQueriesData<PaginatedTasksResult>(
+        { queryKey: KANBAN_TASKS_QUERY_KEY },
+        (prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            items: prev.items.map((t) =>
+              t.id === taskId
+                ? {
+                    ...t,
+                    subtasks: t.subtasks.filter((s) => s.id !== subtaskId),
+                  }
+                : t
+            ),
+          };
+        }
+      );
+
+      return { previousQueries };
+    },
+    onError: (_err, _vars, context) => {
+      context?.previousQueries?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+    },
+    onSuccess: (updatedTask) => {
+      if (updatedTask) {
+        queryClient.setQueriesData<PaginatedTasksResult>(
+          { queryKey: KANBAN_TASKS_QUERY_KEY },
+          (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              items: prev.items.map((t) =>
+                t.id === updatedTask.id ? updatedTask : t
+              ),
+            };
+          }
+        );
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
     },
   });
