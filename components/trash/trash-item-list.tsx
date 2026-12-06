@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PRIORITY_CONFIG } from "@/components/tasks/kanban-data";
+import { formatVnDateTime } from "@/lib/date";
 import type { TrashCategory, TrashItem, TrashItemType } from "@/types/trash";
 
 const ITEM_TYPE_META: Record<
@@ -44,16 +45,7 @@ const ITEM_TYPE_META: Record<
 };
 
 function formatDeletedAt(dateStr?: string | null): string | null {
-  if (!dateStr) return null;
-  const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatVnDateTime(dateStr);
 }
 
 interface TrashItemListProps {

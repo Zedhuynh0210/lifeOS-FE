@@ -1,0 +1,85 @@
+import apiClient from "@/lib/axios";
+import {
+  DEFAULT_PAGE_LIMIT,
+  normalizePagination,
+} from "@/components/ui/pagination";
+import type {
+  ApiNotification,
+  CheckDeadlinesData,
+  CheckDeadlinesResponse,
+  GetNotificationsParams,
+  GetNotificationsResponse,
+  NotificationItem,
+  PaginatedNotificationsResult,
+} from "@/types/notification";
+
+export function mapApiNotification(item: ApiNotification): NotificationItem {
+  return {
+    id: item._id,
+    userId: item.userId,
+    taskId: item.taskId,
+    title: item.title,
+    message: item.message,
+    type: (item.type || "SYSTEM").toUpperCase(),
+    isRead: Boolean(item.isRead),
+    status: item.status || "ACTIVE",
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    href: item.taskId ? "/tasks" : "/dashboard",
+  };
+}
+
+export const notificationService = {
+  async getNotifications(
+    params?: GetNotificationsParams
+  ): Promise<PaginatedNotificationsResult> {
+    const page = params?.page ?? 1;
+    const limit = params?.limit ?? DEFAULT_PAGE_LIMIT;
+    const queryParams: Record<string, string | number> = { page, limit };
+
+    if (typeof params?.isRead === "boolean") {
+      queryParams.isRead = String(params.isRead);
+    }
+
+    const response = await apiClient.get<
+      GetNotificationsResponse | ApiNotification[]
+    >("notifications", { params: queryParams });
+
+    const payload = response.data;
+    const rawList = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+    const items = rawList
+      .filter((n) => (n.status || "").toUpperCase() !== "DELETED")
+      .map(mapApiNotification);
+
+    const rawPagination =
+      !Array.isArray(payload) && payload?.pagination
+        ? payload.pagination
+        : undefined;
+
+    return {
+      items,
+      pagination: normalizePagination(rawPagination, items.length, page, limit),
+    };
+  },
+
+  async checkTaskDeadlines(): Promise<CheckDeadlinesData> {
+    const response = await apiClient.post<CheckDeadlinesResponse>(
+      "tasks/check-deadlines"
+    );
+    const resData = response.data;
+    if (resData && resData.success === false) {
+      throw new Error(resData.message || "Failed to check task deadlines");
+    }
+    return {
+      overdue: Array.isArray(resData?.data?.overdue) ? resData.data.overdue : [],
+      approaching: Array.isArray(resData?.data?.approaching)
+        ? resData.data.approaching
+        : [],
+    };
+  },
+};

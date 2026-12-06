@@ -13,6 +13,7 @@ import {
   Trash2,
   Pencil,
 } from "lucide-react";
+import { formatVnDeadlineBadge } from "@/lib/date";
 import { KanbanTask, TaskStatus, TaskSubtask } from "@/types/task";
 import { KANBAN_COLUMNS, PRIORITY_CONFIG } from "@/components/tasks/kanban-data";
 
@@ -28,24 +29,7 @@ interface KanbanCardProps {
 }
 
 export function formatDeadlineBadge(dateStr?: string) {
-  if (!dateStr) return null;
-  const parsed = new Date(dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return null;
-
-  const targetDay = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const diffDays = Math.round(
-    (targetDay.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
-  );
-
-  const label = targetDay.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-  if (diffDays < 0) return { label, tone: "overdue" as const };
-  if (diffDays === 0) return { label: "Today", tone: "today" as const };
-  return { label, tone: "upcoming" as const };
+  return formatVnDeadlineBadge(dateStr);
 }
 
 export default function KanbanCard({

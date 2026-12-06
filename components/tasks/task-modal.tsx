@@ -12,8 +12,10 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import VnDateInput from "@/components/ui/vn-date-input";
 import TaskSubtasksSection from "@/components/tasks/task-subtasks-section";
 import { getApiErrorMessage } from "@/lib/axios";
+import { toVnDateInputValue } from "@/lib/date";
 import {
   KanbanTask,
   TaskPriority,
@@ -55,14 +57,7 @@ interface TaskModalProps {
 }
 
 function toDateInputValue(isoOrDate?: string): string {
-  if (!isoOrDate) return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrDate)) return isoOrDate;
-  const d = new Date(isoOrDate);
-  if (Number.isNaN(d.getTime())) return "";
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return toVnDateInputValue(isoOrDate);
 }
 
 function TaskModalInner({
@@ -374,12 +369,10 @@ function TaskModalInner({
                 <Calendar className="h-3.5 w-3.5" />
                 Deadline
               </label>
-              <input
-                type="date"
+              <VnDateInput
                 value={deadline}
                 disabled={isSubmitting}
-                onChange={(e) => setDeadline(e.target.value)}
-                className="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                onChange={setDeadline}
               />
             </div>
           </div>

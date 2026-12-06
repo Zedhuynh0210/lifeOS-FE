@@ -1,0 +1,66 @@
+import type { PaginationMeta } from "@/components/ui/pagination";
+import type { ApiTask } from "@/types/task";
+
+export type ApiNotificationType =
+  | "APPROACHING"
+  | "OVERDUE"
+  | "REMINDER"
+  | "SYSTEM"
+  | string;
+
+export interface ApiNotification {
+  _id: string;
+  userId: string;
+  taskId?: string;
+  title: string;
+  message: string;
+  type: ApiNotificationType;
+  isRead: boolean;
+  status: string;
+  deletedAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface GetNotificationsParams {
+  isRead?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface GetNotificationsResponse {
+  success: boolean;
+  data: ApiNotification[];
+  pagination?: PaginationMeta;
+  message?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  userId: string;
+  taskId?: string;
+  title: string;
+  message: string;
+  type: ApiNotificationType;
+  isRead: boolean;
+  status: string;
+  createdAt: string;
+  updatedAt?: string;
+  href: string;
+}
+
+export interface PaginatedNotificationsResult {
+  items: NotificationItem[];
+  pagination: PaginationMeta;
+}
+
+export interface CheckDeadlinesData {
+  overdue: ApiTask[];
+  approaching: ApiTask[];
+}
+
+export interface CheckDeadlinesResponse {
+  success: boolean;
+  data?: CheckDeadlinesData;
+  message?: string;
+}

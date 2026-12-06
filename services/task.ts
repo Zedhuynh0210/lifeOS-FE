@@ -1,4 +1,5 @@
 import apiClient from "@/lib/axios";
+import { toVnIsoDeadline } from "@/lib/date";
 import {
   DEFAULT_PAGE_LIMIT,
   normalizePagination,
@@ -98,12 +99,7 @@ export function toApiTaskStatus(status: TaskStatus): ApiTaskStatus {
 }
 
 export function toIsoDeadline(dateStr?: string): string | undefined {
-  if (!dateStr || !dateStr.trim()) return undefined;
-  const parsed = new Date(
-    dateStr.includes("T") ? dateStr : `${dateStr.trim()}T17:00:00.000Z`
-  );
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toISOString();
+  return toVnIsoDeadline(dateStr);
 }
 
 export const taskService = {
