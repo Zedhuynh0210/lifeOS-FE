@@ -1,9 +1,15 @@
 "use client";
 
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, Calendar } from "lucide-react";
+import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import { formatDeadlineBadge } from "@/components/tasks/kanban-card";
 import { KANBAN_COLUMNS, PRIORITY_CONFIG } from "@/components/tasks/kanban-data";
+import {
+  TaskDeadlineBadge,
+  resolveTaskDeadlineAlert,
+} from "@/components/tasks/task-deadline-alert";
 import type { KanbanTask, TaskStatus } from "@/types/task";
 
 interface KanbanListViewProps {
@@ -19,6 +25,13 @@ export default function KanbanListView({
   onEdit,
   onMoveStatus,
 }: KanbanListViewProps) {
+  const { overdue, approaching } = useDeadlinesStore();
+  const overdueIds = useMemo(() => new Set(overdue.map((t) => t.id)), [overdue]);
+  const approachingIds = useMemo(
+    () => new Set(approaching.map((t) => t.id)),
+    [approaching]
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -41,6 +54,12 @@ export default function KanbanListView({
           {tasks.map((task) => {
             const priorityMeta = PRIORITY_CONFIG[task.priority];
             const due = formatDeadlineBadge(task.deadline);
+            const deadlineAlert = resolveTaskDeadlineAlert(
+              task,
+              due,
+              overdueIds,
+              approachingIds
+            );
             return (
               <div
                 key={task.id}
@@ -104,8 +123,17 @@ export default function KanbanListView({
                       {tag}
                     </span>
                   ))}
+                  <TaskDeadlineBadge alert={deadlineAlert} due={due} />
                   {due && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 px-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 ${
+                        deadlineAlert === "overdue"
+                          ? "text-red-600 dark:text-red-400 font-semibold"
+                          : deadlineAlert === "approaching"
+                            ? "text-amber-700 dark:text-amber-400 font-semibold"
+                            : "text-zinc-500 dark:text-zinc-400"
+                      }`}
+                    >
                       <Calendar className="h-3 w-3" />
                       {due.label}
                     </span>

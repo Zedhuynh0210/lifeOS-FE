@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Plus, Loader2 } from "lucide-react";
+import { Plus, Loader2, ChevronDown } from "lucide-react";
 import { Tooltip } from "@/components/ui/tooltip";
 import KanbanCard from "@/components/tasks/kanban-card";
 import type { KanbanColumnConfig, KanbanTask, TaskStatus, TaskSubtask } from "@/types/task";
+
+const COLUMN_PAGE_SIZE = 5;
 
 interface KanbanColumnProps {
   column: KanbanColumnConfig;
@@ -53,6 +56,29 @@ export default function KanbanColumn({
   onDeleteTask,
   onToggleSubtask,
 }: KanbanColumnProps) {
+  const [visibleCount, setVisibleCount] = useState(COLUMN_PAGE_SIZE);
+
+  const isScrollable = tasks.length > COLUMN_PAGE_SIZE;
+  const displayedCount = isScrollable
+    ? Math.min(Math.max(COLUMN_PAGE_SIZE, visibleCount), tasks.length)
+    : tasks.length;
+  const visibleTasks = tasks.slice(0, displayedCount);
+  const remainingCount = tasks.length - visibleTasks.length;
+
+  const handleLoadMore = () => {
+    setVisibleCount((prev) =>
+      Math.min(Math.max(COLUMN_PAGE_SIZE, prev) + COLUMN_PAGE_SIZE, tasks.length)
+    );
+  };
+
+  const handleCardsScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (remainingCount <= 0) return;
+    const el = e.currentTarget;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 48) {
+      handleLoadMore();
+    }
+  };
+
   return (
     <div
       onDragOver={onDragOver}
@@ -90,10 +116,17 @@ export default function KanbanColumn({
         </Tooltip>
       </div>
 
-      {/* Cards Stack */}
-      <div className="flex flex-col gap-2.5 flex-1">
+      {/* Cards Stack (scroll pagination when > 5 tasks) */}
+      <div
+        onScroll={handleCardsScroll}
+        className={`flex flex-col gap-2.5 flex-1 ${
+          isScrollable
+            ? "max-h-[620px] overflow-y-auto pr-1 scroll-smooth"
+            : ""
+        }`}
+      >
         <AnimatePresence mode="popLayout">
-          {tasks.map((task) => (
+          {visibleTasks.map((task) => (
             <KanbanCard
               key={task.id}
               task={task}
@@ -107,6 +140,25 @@ export default function KanbanColumn({
             />
           ))}
         </AnimatePresence>
+
+        {isScrollable && remainingCount > 0 && (
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            className="w-full py-2 px-3 rounded-xl border border-dashed border-zinc-300/90 dark:border-zinc-700/80 bg-white/70 dark:bg-zinc-900/60 hover:border-indigo-500/50 hover:text-indigo-600 dark:hover:text-indigo-400 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          >
+            <ChevronDown className="h-3.5 w-3.5" />
+            <span>
+              Scroll or click to load more ({visibleTasks.length}/{tasks.length})
+            </span>
+          </button>
+        )}
+
+        {isScrollable && remainingCount === 0 && (
+          <p className="text-center text-[10px] font-medium text-zinc-400 dark:text-zinc-500 py-1 shrink-0">
+            Showing all {tasks.length} tasks
+          </p>
+        )}
 
         {tasks.length === 0 && (
           <div

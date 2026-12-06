@@ -90,9 +90,10 @@ export function formatVnDeadlineBadge(dateStr?: string) {
   const diffDays = Math.round((targetUtc - todayUtc) / (1000 * 60 * 60 * 24));
 
   const label = formatVnDateObj(parsed);
-  if (diffDays < 0) return { label, tone: "overdue" as const };
-  if (diffDays === 0) return { label, tone: "today" as const };
-  return { label, tone: "upcoming" as const };
+  if (diffDays < 0) return { label, tone: "overdue" as const, diffDays };
+  if (diffDays === 0) return { label, tone: "today" as const, diffDays };
+  if (diffDays === 1) return { label, tone: "approaching" as const, diffDays };
+  return { label, tone: "upcoming" as const, diffDays };
 }
 
 /**

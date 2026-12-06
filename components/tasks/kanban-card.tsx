@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Calendar,
@@ -14,8 +14,13 @@ import {
   Pencil,
 } from "lucide-react";
 import { formatVnDeadlineBadge } from "@/lib/date";
+import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import { KanbanTask, TaskStatus, TaskSubtask } from "@/types/task";
 import { KANBAN_COLUMNS, PRIORITY_CONFIG } from "@/components/tasks/kanban-data";
+import {
+  TaskDeadlineBanner,
+  resolveTaskDeadlineAlert,
+} from "@/components/tasks/task-deadline-alert";
 
 interface KanbanCardProps {
   task: KanbanTask;
@@ -43,6 +48,13 @@ export default function KanbanCard({
   onToggleSubtask,
 }: KanbanCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { overdue, approaching } = useDeadlinesStore();
+
+  const overdueIds = useMemo(() => new Set(overdue.map((t) => t.id)), [overdue]);
+  const approachingIds = useMemo(
+    () => new Set(approaching.map((t) => t.id)),
+    [approaching]
+  );
 
   const priorityMeta = PRIORITY_CONFIG[task.priority];
   const subtasks = task.subtasks || [];
@@ -51,8 +63,22 @@ export default function KanbanCard({
     ? Math.round((completedSubtasks / subtasks.length) * 100)
     : 0;
   const due = formatDeadlineBadge(task.deadline);
+  const deadlineAlert = resolveTaskDeadlineAlert(
+    task,
+    due,
+    overdueIds,
+    approachingIds
+  );
   const visibleTags = task.tags.slice(0, 2);
   const extraTagCount = Math.max(0, task.tags.length - visibleTags.length);
+
+  const cardToneClass = isDragging
+    ? "border-indigo-500 ring-2 ring-indigo-500/25 shadow-lg bg-white dark:bg-zinc-900"
+    : deadlineAlert === "overdue"
+      ? "bg-red-50/40 dark:bg-red-950/15 border-red-300/90 dark:border-red-500/40 hover:border-red-400 dark:hover:border-red-500/60 hover:shadow-md hover:shadow-red-500/10"
+      : deadlineAlert === "approaching"
+        ? "bg-amber-50/40 dark:bg-amber-950/15 border-amber-300/90 dark:border-amber-500/40 hover:border-amber-400 dark:hover:border-amber-500/60 hover:shadow-md hover:shadow-amber-500/10"
+        : "bg-white dark:bg-zinc-900 border-zinc-200/85 dark:border-zinc-800/90 hover:border-indigo-500/40 dark:hover:border-indigo-500/40 hover:shadow-md hover:shadow-zinc-900/[0.04] dark:hover:shadow-black/40";
 
   return (
     <motion.div
@@ -67,12 +93,9 @@ export default function KanbanCard({
         onDragStart={(e) => onDragStart(e, task.id)}
         onDragEnd={onDragEnd}
         onClick={() => onEdit(task)}
-        className={`group relative rounded-xl bg-white dark:bg-zinc-900 border transition-all duration-200 p-3.5 cursor-grab active:cursor-grabbing select-none ${
-          isDragging
-            ? "border-indigo-500 ring-2 ring-indigo-500/25 shadow-lg"
-            : "border-zinc-200/85 dark:border-zinc-800/90 hover:border-indigo-500/40 dark:hover:border-indigo-500/40 hover:shadow-md hover:shadow-zinc-900/[0.04] dark:hover:shadow-black/40"
-        }`}
+        className={`group relative rounded-xl border transition-all duration-200 p-3.5 cursor-grab active:cursor-grabbing select-none ${cardToneClass}`}
       >
+      <TaskDeadlineBanner alert={deadlineAlert} due={due} />
       {/* Top Row: Priority + Tags + Actions */}
       <div className="flex items-start justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -249,10 +272,10 @@ export default function KanbanCard({
             className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
               task.status === "DONE"
                 ? "text-zinc-400 dark:text-zinc-500 bg-zinc-100/70 dark:bg-zinc-800/60"
-                : due.tone === "overdue"
-                  ? "text-rose-600 dark:text-rose-400 bg-rose-500/10"
-                  : due.tone === "today"
-                    ? "text-amber-600 dark:text-amber-400 bg-amber-500/10"
+                : deadlineAlert === "overdue"
+                  ? "text-red-600 dark:text-red-400 bg-red-500/12"
+                  : deadlineAlert === "approaching"
+                    ? "text-amber-700 dark:text-amber-400 bg-amber-500/12"
                     : "text-zinc-500 dark:text-zinc-400 bg-zinc-100/80 dark:bg-zinc-800/70"
             }`}
           >

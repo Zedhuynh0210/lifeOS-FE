@@ -66,13 +66,10 @@ export default function NotificationsDropdownView({
         >
           <Bell className="h-[19px] w-[19px]" />
           {unreadCount > 0 && (
-            <span className="absolute top-2 right-2 flex h-2 w-2">
-              <span
-                className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${bellDot.ping}`}
-              />
-              <span
-                className={`relative inline-flex rounded-full h-2 w-2 ring-2 ring-white dark:ring-zinc-950 ${bellDot.dot}`}
-              />
+            <span
+              className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none text-white flex items-center justify-center ring-2 ring-white dark:ring-zinc-950 shadow-xs ${bellDot.dot}`}
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
         </button>
