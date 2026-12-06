@@ -1,6 +1,11 @@
 import type { TaskPriority } from "@/types/task";
 
-export type TrashItemType = "task" | "note" | "habit" | "expense";
+export type TrashItemType =
+  | "task"
+  | "notification"
+  | "note"
+  | "habit"
+  | "expense";
 
 export type TrashCategory = "all" | TrashItemType;
 
@@ -12,6 +17,7 @@ export interface TrashItem {
   status: "DELETED";
   deletedAt?: string | null;
   priority?: TaskPriority;
+  notificationType?: string;
   tags?: string[];
   meta?: string;
 }

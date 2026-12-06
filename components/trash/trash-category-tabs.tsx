@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Bell,
   Layers,
   ListTodo,
   FileText,
@@ -22,6 +23,7 @@ interface CategoryTabConfig {
 const TRASH_CATEGORY_TABS: CategoryTabConfig[] = [
   { id: "all", label: "All", icon: Layers, accent: "text-zinc-500 dark:text-zinc-400" },
   { id: "task", label: "Tasks", icon: ListTodo, accent: "text-indigo-500" },
+  { id: "notification", label: "Notifications", icon: Bell, accent: "text-violet-500" },
   { id: "note", label: "Notes", icon: FileText, accent: "text-sky-500" },
   { id: "habit", label: "Habits", icon: Flame, accent: "text-amber-500" },
   { id: "expense", label: "Expenses", icon: Wallet, accent: "text-emerald-500" },

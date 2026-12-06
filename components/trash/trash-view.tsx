@@ -82,7 +82,7 @@ export default function TrashView({
                         </span>
                       </div>
                       <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                        Lưu trữ các mục Task, Note, Habit và Expense đã xóa mềm (status DELETED).
+                        Lưu trữ các mục Task, Notification, Note, Habit và Expense đã xóa mềm (status DELETED).
                       </p>
                     </div>
                   </div>

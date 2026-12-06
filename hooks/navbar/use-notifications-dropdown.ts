@@ -11,8 +11,10 @@ import { getApiErrorMessage } from "@/lib/axios";
 import { formatVnDate } from "@/lib/date";
 import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import {
+  useDeleteNotificationMutation,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
+  useMarkNotificationUnreadMutation,
   useNotificationsQuery,
   useUnreadNotificationsCountQuery,
 } from "@/hooks/queries/use-notifications-query";
@@ -52,6 +54,8 @@ export function useNotificationsDropdown({
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilterState] = useState<NotificationFilter>("all");
   const [page, setPage] = useState(1);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [markingUnreadIds, setMarkingUnreadIds] = useState<string[]>([]);
   const [selectedNotification, setSelectedNotification] =
     useState<NotificationItem | null>(null);
 
@@ -75,6 +79,8 @@ export function useNotificationsDropdown({
     useUnreadNotificationsCountQuery();
   const markAllReadMutation = useMarkAllNotificationsReadMutation();
   const markAsReadMutation = useMarkNotificationReadMutation();
+  const markAsUnreadMutation = useMarkNotificationUnreadMutation();
+  const deleteNotificationMutation = useDeleteNotificationMutation();
 
   const { overdue, approaching, hasReceived } = useDeadlinesStore();
 
@@ -202,6 +208,50 @@ export function useNotificationsDropdown({
     router.push(targetHref);
   };
 
+  const handleMarkNotificationUnread = (item: NotificationItem) => {
+    if (!item.isRead || markingUnreadIds.includes(item.id)) return;
+    setMarkingUnreadIds((prev) =>
+      prev.includes(item.id) ? prev : [...prev, item.id]
+    );
+    setSelectedNotification((prev) =>
+      prev && prev.id === item.id ? { ...prev, isRead: false } : prev
+    );
+
+    void markAsUnreadMutation
+      .mutateAsync(item.id)
+      .catch((err: unknown) => {
+        setSelectedNotification((prev) =>
+          prev && prev.id === item.id ? { ...prev, isRead: true } : prev
+        );
+        toast.error(
+          getApiErrorMessage(err, "Failed to mark notification as unread")
+        );
+      })
+      .finally(() => {
+        setMarkingUnreadIds((prev) => prev.filter((id) => id !== item.id));
+      });
+  };
+
+  const handleDeleteNotification = async (item: NotificationItem) => {
+    if (deleteNotificationMutation.isPending) return;
+    setDeletingId(item.id);
+    const shouldStepBack = notifications.length <= 1 && page > 1;
+    try {
+      await deleteNotificationMutation.mutateAsync(item.id);
+      if (selectedNotification?.id === item.id) {
+        setSelectedNotification(null);
+      }
+      if (shouldStepBack) {
+        setPage((prev) => Math.max(1, prev - 1));
+      }
+      toast.success("Notification deleted");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to delete notification"));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const isItemRead = (item: NotificationItem) => item.isRead;
 
   const highestSeverity = useMemo<"overdue" | "approaching" | "normal">(() => {
@@ -238,6 +288,10 @@ export function useNotificationsDropdown({
     handlePageChange,
     handleMarkAllRead,
     handleItemClick,
+    markingUnreadIds,
+    handleMarkNotificationUnread,
+    deletingId,
+    handleDeleteNotification,
     selectedNotification,
     handleCloseDetail,
     handleGoToRelatedItem,

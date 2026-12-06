@@ -11,7 +11,10 @@ import {
 } from "@/lib/socket";
 import { mapApiNotification } from "@/services/notification";
 import { mapApiTaskToKanban } from "@/services/task";
-import { NOTIFICATIONS_QUERY_KEY } from "@/hooks/queries/use-notifications-query";
+import {
+  MARK_NOTIFICATION_UNREAD_MUTATION_KEY,
+  NOTIFICATIONS_QUERY_KEY,
+} from "@/hooks/queries/use-notifications-query";
 import { useAuthStore } from "@/hooks/auth/use-auth-store";
 import { deadlinesStore } from "@/store/deadlines-store";
 import type {
@@ -23,6 +26,18 @@ import type {
 } from "@/types/notification";
 
 let hasEmittedInitialCheck = false;
+
+function isPaginatedNotifications(
+  value: unknown
+): value is PaginatedNotificationsResult {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<PaginatedNotificationsResult>;
+  return (
+    Array.isArray(candidate.items) &&
+    Boolean(candidate.pagination) &&
+    typeof candidate.pagination === "object"
+  );
+}
 
 export function useNotificationSocket() {
   const queryClient = useQueryClient();
@@ -48,8 +63,14 @@ export function useNotificationSocket() {
       }
     };
 
+    const isMarkingUnreadInFlight = () =>
+      queryClient.isMutating({
+        mutationKey: MARK_NOTIFICATION_UNREAD_MUTATION_KEY,
+      }) > 0;
+
     const handleUnreadCount = (payload?: SocketUnreadCountPayload) => {
       if (typeof payload?.unreadCount !== "number") return;
+      if (isMarkingUnreadInFlight()) return;
       queryClient.setQueryData<number>(
         [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
         Math.max(0, payload.unreadCount)
@@ -72,7 +93,9 @@ export function useNotificationSocket() {
       queryClient.setQueriesData<PaginatedNotificationsResult>(
         { queryKey: NOTIFICATIONS_QUERY_KEY },
         (prev) => {
-          if (!prev || prev.pagination.page !== 1) return prev;
+          if (!isPaginatedNotifications(prev) || prev.pagination.page !== 1) {
+            return prev;
+          }
           const exists = prev.items.some((n) => n.id === item.id);
           if (exists) return prev;
           const total = prev.pagination.total + 1;
@@ -123,7 +146,7 @@ export function useNotificationSocket() {
         queryClient.setQueriesData<PaginatedNotificationsResult>(
           { queryKey: NOTIFICATIONS_QUERY_KEY },
           (prev) => {
-            if (!prev) return prev;
+            if (!isPaginatedNotifications(prev)) return prev;
             return {
               ...prev,
               items: prev.items.map((n) => ({ ...n, isRead: true })),
@@ -159,8 +182,10 @@ export function useNotificationSocket() {
         queryClient.setQueriesData<PaginatedNotificationsResult>(
           { queryKey: NOTIFICATIONS_QUERY_KEY },
           (prev) => {
-            if (!prev) return prev;
+            if (!isPaginatedNotifications(prev)) return prev;
             if (nextStatus === "DELETED" || payload.action === "deleted") {
+              const hasTarget = prev.items.some((n) => n.id === targetId);
+              if (!hasTarget) return prev;
               const total = Math.max(0, prev.pagination.total - 1);
               return {
                 items: prev.items.filter((n) => n.id !== targetId),
@@ -184,14 +209,16 @@ export function useNotificationSocket() {
         );
       }
 
-      if (typeof payload.unreadCount === "number") {
+      if (typeof payload.unreadCount === "number" && !isMarkingUnreadInFlight()) {
         queryClient.setQueryData<number>(
           [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
           Math.max(0, payload.unreadCount)
         );
       }
 
-      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+      if (!isMarkingUnreadInFlight()) {
+        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+      }
     };
 
     socket.on("connect", handleConnect);

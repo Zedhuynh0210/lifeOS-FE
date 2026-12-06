@@ -21,12 +21,6 @@ import type {
 
 const FILTER_TABS: readonly NotificationFilter[] = ["all", "unread"];
 
-const BELL_DOT_STYLES = {
-  overdue: { ping: "bg-red-500", dot: "bg-red-600 dark:bg-red-500" },
-  approaching: { ping: "bg-amber-500", dot: "bg-amber-500 dark:bg-amber-400" },
-  normal: { ping: "bg-indigo-500", dot: "bg-indigo-600 dark:bg-indigo-400" },
-} as const;
-
 export type NotificationsDropdownViewProps = UseNotificationsDropdownReturn;
 
 export default function NotificationsDropdownView({
@@ -38,7 +32,6 @@ export default function NotificationsDropdownView({
   pagination,
   unreadCount,
   deadlineSummary,
-  highestSeverity,
   isInitialLoading,
   isFetching,
   isMarkingAllRead,
@@ -49,13 +42,15 @@ export default function NotificationsDropdownView({
   handlePageChange,
   handleMarkAllRead,
   handleItemClick,
+  markingUnreadIds,
+  handleMarkNotificationUnread,
+  deletingId,
+  handleDeleteNotification,
   selectedNotification,
   handleCloseDetail,
   handleGoToRelatedItem,
   isItemRead,
 }: NotificationsDropdownViewProps) {
-  const bellDot = BELL_DOT_STYLES[highestSeverity];
-
   return (
     <div ref={containerRef} className="relative">
       <Tooltip content="Notifications">
@@ -72,9 +67,7 @@ export default function NotificationsDropdownView({
         >
           <Bell className="h-[19px] w-[19px]" />
           {unreadCount > 0 && (
-            <span
-              className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none text-white flex items-center justify-center ring-2 ring-white dark:ring-zinc-950 shadow-xs ${bellDot.dot}`}
-            >
+            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none text-white bg-indigo-600 flex items-center justify-center ring-2 ring-white dark:ring-zinc-950 shadow-sm shadow-indigo-600/25">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -97,15 +90,7 @@ export default function NotificationsDropdownView({
                   Notifications
                 </span>
                 {unreadCount > 0 && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white ${
-                      highestSeverity === "overdue"
-                        ? "bg-red-600"
-                        : highestSeverity === "approaching"
-                          ? "bg-amber-500"
-                          : "bg-indigo-600"
-                    }`}
-                  >
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white bg-indigo-600 shadow-xs shadow-indigo-600/25">
                     {unreadCount}
                   </span>
                 )}
@@ -226,7 +211,11 @@ export default function NotificationsDropdownView({
                       key={item.id}
                       item={item}
                       isRead={isItemRead(item)}
+                      isMarkingUnread={markingUnreadIds.includes(item.id)}
+                      isDeleting={deletingId === item.id}
                       onClick={handleItemClick}
+                      onMarkUnread={handleMarkNotificationUnread}
+                      onDelete={handleDeleteNotification}
                     />
                   ))}
                 </ul>
@@ -272,7 +261,16 @@ export default function NotificationsDropdownView({
       <NotificationDetailModal
         item={selectedNotification}
         isRead={selectedNotification ? isItemRead(selectedNotification) : true}
+        isMarkingUnread={Boolean(
+          selectedNotification &&
+            markingUnreadIds.includes(selectedNotification.id)
+        )}
+        isDeleting={Boolean(
+          selectedNotification && deletingId === selectedNotification.id
+        )}
         onClose={handleCloseDetail}
+        onMarkUnread={handleMarkNotificationUnread}
+        onDelete={handleDeleteNotification}
         onNavigate={handleGoToRelatedItem}
       />
     </div>

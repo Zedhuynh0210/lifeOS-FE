@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import {
+  Bell,
   Trash2,
   RotateCcw,
   ListTodo,
@@ -26,6 +27,11 @@ const ITEM_TYPE_META: Record<
     label: "Task",
     icon: ListTodo,
     badge: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
+  },
+  notification: {
+    label: "Notification",
+    icon: Bell,
+    badge: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20",
   },
   note: {
     label: "Note",
@@ -182,6 +188,19 @@ export default function TrashItemList({
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${priorityMeta.dot}`} />
                     {priorityMeta.label}
+                  </span>
+                )}
+                {item.notificationType && (
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider ${
+                      item.notificationType === "OVERDUE"
+                        ? "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/25"
+                        : item.notificationType === "APPROACHING"
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25"
+                          : "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
+                    }`}
+                  >
+                    {item.notificationType}
                   </span>
                 )}
                 {item.tags?.slice(0, 3).map((tag) => (

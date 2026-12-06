@@ -79,12 +79,19 @@ export default function RestoreItemModal({
                       id="restore-item-modal-title"
                       className="text-base font-bold text-zinc-900 dark:text-white"
                     >
-                      Restore {item.type === "task" ? "Task" : "Item"}
+                      Restore{" "}
+                      {item.type === "task"
+                        ? "Task"
+                        : item.type === "notification"
+                          ? "Notification"
+                          : "Item"}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
                       {item.type === "task"
                         ? "Are you sure you want to restore this task? It will be moved back to To Do on your board."
-                        : "Are you sure you want to restore this item from Trash?"}
+                        : item.type === "notification"
+                          ? "Are you sure you want to restore this notification? It will be moved back to your active notifications."
+                          : "Are you sure you want to restore this item from Trash?"}
                     </p>
                   </div>
                 </div>

@@ -44,6 +44,7 @@ export interface NotificationItem {
   type: ApiNotificationType;
   isRead: boolean;
   status: string;
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt?: string;
   href: string;
@@ -74,6 +75,24 @@ export interface MarkAllNotificationsReadResponse {
 }
 
 export interface MarkNotificationReadResponse {
+  success?: boolean;
+  data?: ApiNotification;
+  message?: string;
+}
+
+export interface MarkNotificationUnreadResponse {
+  success?: boolean;
+  data?: ApiNotification;
+  message?: string;
+}
+
+export interface DeleteNotificationResponse {
+  success?: boolean;
+  data?: ApiNotification;
+  message?: string;
+}
+
+export interface RestoreNotificationResponse {
   success?: boolean;
   data?: ApiNotification;
   message?: string;

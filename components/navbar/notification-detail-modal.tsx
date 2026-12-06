@@ -9,6 +9,9 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
+  Loader2,
+  Mail,
+  Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -72,28 +75,38 @@ function DetailIcon({ type }: { type: ApiNotificationType }) {
 interface NotificationDetailModalProps {
   item: NotificationItem | null;
   isRead: boolean;
+  isMarkingUnread: boolean;
+  isDeleting: boolean;
   onClose: () => void;
+  onMarkUnread: (item: NotificationItem) => void;
+  onDelete: (item: NotificationItem) => void;
   onNavigate: () => void;
 }
 
 export default function NotificationDetailModal({
   item,
   isRead,
+  isMarkingUnread,
+  isDeleting,
   onClose,
+  onMarkUnread,
+  onDelete,
   onNavigate,
 }: NotificationDetailModalProps) {
+  const isBusy = isDeleting || isMarkingUnread;
+
   useEffect(() => {
     if (!item) return;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isBusy) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [item, onClose]);
+  }, [item, isBusy, onClose]);
 
   if (typeof document === "undefined") return null;
 
@@ -115,7 +128,7 @@ export default function NotificationDetailModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={onClose}
+            onClick={!isBusy ? onClose : undefined}
             className="fixed inset-0 bg-zinc-950/50 dark:bg-black/75 backdrop-blur-xs"
           />
 
@@ -147,8 +160,18 @@ export default function NotificationDetailModal({
                       >
                         {theme.label}
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[10px] font-semibold">
-                        <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                          isRead
+                            ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+                            : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
+                        }`}
+                      >
+                        {isRead ? (
+                          <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                        ) : (
+                          <Mail className="h-3 w-3" />
+                        )}
                         {isRead ? "Read" : "Unread"}
                       </span>
                     </div>
@@ -189,23 +212,59 @@ export default function NotificationDetailModal({
               )}
 
               {/* Footer Actions */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onClose}
-                  className="h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  Close
-                </Button>
-                <Button
-                  type="button"
-                  onClick={onNavigate}
-                  className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>{item.taskId ? "Go to Tasks" : "Go to Dashboard"}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Button>
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex-wrap">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => onDelete(item)}
+                    className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isDeleting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>{isDeleting ? "Deleting..." : "Delete"}</span>
+                  </button>
+
+                  {isRead && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => onMarkUnread(item)}
+                      className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {isMarkingUnread ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Mail className="h-3.5 w-3.5" />
+                      )}
+                      <span>{isMarkingUnread ? "Marking..." : "Mark unread"}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isBusy}
+                    onClick={onClose}
+                    className="h-9 px-3.5 rounded-xl text-xs font-semibold cursor-pointer"
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={onNavigate}
+                    className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>{item.taskId ? "Go to Tasks" : "Go to Dashboard"}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
             </div>
           </motion.div>
