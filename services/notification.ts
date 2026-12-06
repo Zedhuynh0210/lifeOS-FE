@@ -9,6 +9,7 @@ import type {
   CheckDeadlinesResponse,
   GetNotificationsParams,
   GetNotificationsResponse,
+  MarkAllNotificationsReadResponse,
   NotificationItem,
   PaginatedNotificationsResult,
 } from "@/types/notification";
@@ -81,5 +82,16 @@ export const notificationService = {
         ? resData.data.approaching
         : [],
     };
+  },
+
+  async markAllAsRead(): Promise<MarkAllNotificationsReadResponse> {
+    const response = await apiClient.put<MarkAllNotificationsReadResponse>(
+      "notifications/read-all"
+    );
+    const resData = response.data;
+    if (resData && resData.success === false) {
+      throw new Error(resData.message || "Failed to mark all notifications as read");
+    }
+    return resData;
   },
 };

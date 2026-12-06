@@ -60,3 +60,55 @@ export function useCheckTaskDeadlinesMutation() {
     },
   });
 }
+
+export function useMarkAllNotificationsReadMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => notificationService.markAllAsRead(),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+
+      const previousLists =
+        queryClient.getQueriesData<PaginatedNotificationsResult>({
+          queryKey: NOTIFICATIONS_QUERY_KEY,
+        });
+      const previousUnreadCount = queryClient.getQueryData<number>([
+        ...NOTIFICATIONS_QUERY_KEY,
+        "unread-count",
+      ]);
+
+      queryClient.setQueriesData<PaginatedNotificationsResult>(
+        { queryKey: NOTIFICATIONS_QUERY_KEY },
+        (prev) => {
+          if (!prev || !Array.isArray(prev.items)) return prev;
+          return {
+            ...prev,
+            items: prev.items.map((n) => ({ ...n, isRead: true })),
+          };
+        }
+      );
+
+      queryClient.setQueryData<number>(
+        [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
+        0
+      );
+
+      return { previousLists, previousUnreadCount };
+    },
+    onError: (_err, _vars, context) => {
+      context?.previousLists?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      if (typeof context?.previousUnreadCount === "number") {
+        queryClient.setQueryData(
+          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
+          context.previousUnreadCount
+        );
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+    },
+  });
+}

@@ -65,6 +65,14 @@ export interface CheckDeadlinesResponse {
   message?: string;
 }
 
+export interface MarkAllNotificationsReadResponse {
+  success: boolean;
+  message?: string;
+  data?: {
+    modifiedCount?: number;
+  };
+}
+
 export interface SocketUnreadCountPayload {
   unreadCount: number;
 }

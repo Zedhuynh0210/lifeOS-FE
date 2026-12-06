@@ -7,6 +7,7 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   RefreshCw,
   Sparkles,
 } from "lucide-react";
@@ -39,6 +40,7 @@ export default function NotificationsDropdownView({
   highestSeverity,
   isInitialLoading,
   isFetching,
+  isMarkingAllRead,
   isError,
   errorMessage,
   handleToggleOpen,
@@ -109,11 +111,16 @@ export default function NotificationsDropdownView({
                 {unreadCount > 0 && (
                   <button
                     type="button"
+                    disabled={isMarkingAllRead}
                     onClick={handleMarkAllRead}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-indigo-500/25 bg-indigo-500/10 hover:bg-indigo-600 hover:border-indigo-600 text-indigo-600 dark:text-indigo-400 hover:text-white active:scale-[0.97] text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <CheckCheck className="h-3.5 w-3.5" />
-                    Mark all read
+                    {isMarkingAllRead ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CheckCheck className="h-3.5 w-3.5" />
+                    )}
+                    <span>{isMarkingAllRead ? "Marking..." : "Mark all read"}</span>
                   </button>
                 )}
                 <button

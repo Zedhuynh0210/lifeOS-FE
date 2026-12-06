@@ -36,10 +36,12 @@ export default function UserProfileDropdown({
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
+      const container = containerRef.current;
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+
+      if (!container.contains(e.target as Node)) {
         onOpenChange(false);
       }
     };

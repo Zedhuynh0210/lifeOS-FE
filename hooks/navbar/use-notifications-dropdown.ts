@@ -2,13 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   DEFAULT_PAGE_LIMIT,
   buildClientPagination,
 } from "@/components/ui/pagination";
+import { getApiErrorMessage } from "@/lib/axios";
 import { formatVnDate } from "@/lib/date";
 import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import {
+  useMarkAllNotificationsReadMutation,
   useNotificationsQuery,
   useUnreadNotificationsCountQuery,
 } from "@/hooks/queries/use-notifications-query";
@@ -68,6 +71,7 @@ export function useNotificationsDropdown({
 
   const { data: serverUnreadTotal = 0, refetch: refetchUnreadCount } =
     useUnreadNotificationsCountQuery();
+  const markAllReadMutation = useMarkAllNotificationsReadMutation();
 
   const { overdue, approaching, hasReceived } = useDeadlinesStore();
 
@@ -79,10 +83,13 @@ export function useNotificationsDropdown({
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
+      const container = containerRef.current;
+      if (!container) return;
+      // Ignore hidden responsive instance (desktop vs mobile) so it doesn't close the visible trigger before click toggles it
+      const rect = container.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+
+      if (!container.contains(e.target as Node)) {
         onOpenChange(false);
       }
     };
@@ -153,14 +160,20 @@ export function useNotificationsDropdown({
     setPage(clamped);
   };
 
-  const handleMarkAllRead = () => {
-    setLocalReadIds((prev) => {
-      const next = new Set(prev);
-      rawItems.forEach((n) => {
-        if (!n.isRead) next.add(n.id);
-      });
-      return Array.from(next);
-    });
+  const handleMarkAllRead = async () => {
+    if (markAllReadMutation.isPending) return;
+    try {
+      await markAllReadMutation.mutateAsync();
+      setLocalReadIds([]);
+      if (filter === "unread") {
+        setPage(1);
+      }
+      toast.success("All notifications marked as read");
+    } catch (err: unknown) {
+      toast.error(
+        getApiErrorMessage(err, "Failed to mark all notifications as read")
+      );
+    }
   };
 
   const handleItemClick = (item: NotificationItem) => {
@@ -205,6 +218,7 @@ export function useNotificationsDropdown({
     highestSeverity,
     isInitialLoading,
     isFetching,
+    isMarkingAllRead: markAllReadMutation.isPending,
     isError,
     errorMessage,
     handleToggleOpen,
