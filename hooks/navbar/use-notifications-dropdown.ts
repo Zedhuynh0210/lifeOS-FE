@@ -6,20 +6,15 @@ import {
   DEFAULT_PAGE_LIMIT,
   buildClientPagination,
 } from "@/components/ui/pagination";
-import { getCookie } from "@/lib/cookies";
 import { formatVnDate } from "@/lib/date";
+import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import {
-  useCheckTaskDeadlinesMutation,
   useNotificationsQuery,
   useUnreadNotificationsCountQuery,
 } from "@/hooks/queries/use-notifications-query";
 import type { NotificationItem } from "@/types/notification";
 
 export type NotificationFilter = "all" | "unread";
-
-// Call POST /tasks/check-deadlines only once when the user enters the app
-// (deduplicated across desktop/mobile Navbar instances and client route transitions).
-let hasCheckedDeadlinesOnAppEntry = false;
 
 export function formatNotificationTime(dateStr?: string): string {
   if (!dateStr) return "";
@@ -54,10 +49,6 @@ export function useNotificationsDropdown({
   const [filter, setFilterState] = useState<NotificationFilter>("all");
   const [page, setPage] = useState(1);
   const [localReadIds, setLocalReadIds] = useState<string[]>([]);
-  const [deadlineSummary, setDeadlineSummary] = useState<{
-    overdueCount: number;
-    approachingCount: number;
-  } | null>(null);
 
   const isReadParam = filter === "unread" ? false : undefined;
 
@@ -77,27 +68,8 @@ export function useNotificationsDropdown({
 
   const { data: serverUnreadTotal = 0, refetch: refetchUnreadCount } =
     useUnreadNotificationsCountQuery();
-  const checkDeadlinesMutation = useCheckTaskDeadlinesMutation();
-  const checkDeadlinesMutateRef = useRef(checkDeadlinesMutation.mutate);
 
-  useEffect(() => {
-    checkDeadlinesMutateRef.current = checkDeadlinesMutation.mutate;
-  }, [checkDeadlinesMutation.mutate]);
-
-  // Trigger POST /tasks/check-deadlines once when the authenticated user enters the app
-  useEffect(() => {
-    if (typeof window === "undefined" || !getCookie("token")) return;
-    if (hasCheckedDeadlinesOnAppEntry) return;
-    hasCheckedDeadlinesOnAppEntry = true;
-    checkDeadlinesMutateRef.current(undefined, {
-      onSuccess: (result) => {
-        setDeadlineSummary({
-          overdueCount: result.overdue.length,
-          approachingCount: result.approaching.length,
-        });
-      },
-    });
-  }, []);
+  const { overdue, approaching, hasReceived } = useDeadlinesStore();
 
   useEffect(() => {
     if (!open) return;
@@ -137,6 +109,17 @@ export function useNotificationsDropdown({
       paginatedData?.pagination ??
       buildClientPagination(rawItems.length, page, DEFAULT_PAGE_LIMIT),
     [paginatedData, rawItems.length, page]
+  );
+
+  const deadlineSummary = useMemo(
+    () =>
+      hasReceived
+        ? {
+            overdueCount: overdue.length,
+            approachingCount: approaching.length,
+          }
+        : null,
+    [hasReceived, overdue.length, approaching.length]
   );
 
   const locallyReadUnreadCount = useMemo(
@@ -221,7 +204,7 @@ export function useNotificationsDropdown({
     deadlineSummary,
     highestSeverity,
     isInitialLoading,
-    isFetching: isFetching || checkDeadlinesMutation.isPending,
+    isFetching,
     isError,
     errorMessage,
     handleToggleOpen,

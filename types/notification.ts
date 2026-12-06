@@ -64,3 +64,20 @@ export interface CheckDeadlinesResponse {
   data?: CheckDeadlinesData;
   message?: string;
 }
+
+export interface SocketUnreadCountPayload {
+  unreadCount: number;
+}
+
+export interface SocketNotificationUpdatedPayload {
+  _id?: string;
+  id?: string;
+  notificationId?: string;
+  notification?: ApiNotification;
+  isRead?: boolean;
+  status?: string;
+  allRead?: boolean;
+  action?: string;
+  type?: string;
+  unreadCount?: number;
+}

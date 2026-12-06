@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getCookie, deleteCookie } from "@/lib/cookies";
+import { disconnectNotificationSocket } from "@/lib/socket";
+import { deadlinesStore } from "@/store/deadlines-store";
 import { isAdminRole } from "@/lib/auth-role";
 import { authService } from "@/services/auth";
 import { useAuthStore } from "@/hooks/auth/use-auth-store";
@@ -94,6 +96,8 @@ export function useAdminLayout() {
     } finally {
       queryClient.clear();
       deleteCookie("token");
+      disconnectNotificationSocket();
+      deadlinesStore.clear();
       setUser(null);
       toast.success("Logged out successfully.");
       router.push("/login");

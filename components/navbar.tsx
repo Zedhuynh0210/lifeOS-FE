@@ -26,6 +26,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { getCookie, deleteCookie } from "@/lib/cookies";
+import { disconnectNotificationSocket } from "@/lib/socket";
+import { deadlinesStore } from "@/store/deadlines-store";
 import { isAdminRole } from "@/lib/auth-role";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
@@ -157,6 +159,8 @@ export default function Navbar() {
     } finally {
       queryClient.clear();
       deleteCookie("token");
+      disconnectNotificationSocket();
+      deadlinesStore.clear();
       lastActiveMenuRect = null;
       setUser(null);
       setLoggedOutLocally(true);

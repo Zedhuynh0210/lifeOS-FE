@@ -13,6 +13,7 @@ import Navbar from "@/components/navbar";
 import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import DashboardStatsGrid from "@/components/dashboard/dashboard-stats-grid";
+import DeadlineAlertBanner from "@/components/dashboard/deadline-alert-banner";
 import {
   DailyHabitsWidget,
   TodayTasksWidget,
@@ -67,6 +68,8 @@ export default function DashboardOverviewView({
   stats,
   tasks,
   habits,
+  overdueTasks,
+  approachingTasks,
   handleToggleTask,
   handleToggleHabit,
 }: DashboardOverviewViewProps) {
@@ -89,6 +92,10 @@ export default function DashboardOverviewView({
               className="flex flex-col gap-6"
             >
               <DashboardHeader userName={userName} />
+              <DeadlineAlertBanner
+                overdueTasks={overdueTasks}
+                approachingTasks={approachingTasks}
+              />
               <DashboardStatsGrid stats={stats} />
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <TodayTasksWidget tasks={tasks} onToggleTask={handleToggleTask} />

@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { getCookie } from "@/lib/cookies";
 import { useIsMounted } from "@/hooks/use-is-mounted";
+import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
 import { useTasksQuery, useToggleTaskMutation } from "@/hooks/queries/use-tasks-queries";
 import { useHabitsQuery, useToggleHabitMutation } from "@/hooks/queries/use-habits-queries";
@@ -30,6 +31,8 @@ export function useDashboardOverview() {
   const toggleTaskMutation = useToggleTaskMutation();
   const { data: habits = [] } = useHabitsQuery();
   const toggleHabitMutation = useToggleHabitMutation();
+  const { overdue: overdueTasks, approaching: approachingTasks } =
+    useDeadlinesStore();
 
   useEffect(() => {
     if (isMounted && !hasToken) {
@@ -97,6 +100,8 @@ export function useDashboardOverview() {
     stats,
     tasks,
     habits,
+    overdueTasks,
+    approachingTasks,
     handleToggleTask,
     handleToggleHabit,
   };
