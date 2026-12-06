@@ -112,3 +112,65 @@ export function useMarkAllNotificationsReadMutation() {
     },
   });
 }
+
+export function useMarkNotificationReadMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => notificationService.markAsRead(id),
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+
+      const previousLists =
+        queryClient.getQueriesData<PaginatedNotificationsResult>({
+          queryKey: NOTIFICATIONS_QUERY_KEY,
+        });
+      const previousUnreadCount = queryClient.getQueryData<number>([
+        ...NOTIFICATIONS_QUERY_KEY,
+        "unread-count",
+      ]);
+
+      let wasUnread = false;
+
+      queryClient.setQueriesData<PaginatedNotificationsResult>(
+        { queryKey: NOTIFICATIONS_QUERY_KEY },
+        (prev) => {
+          if (!prev || !Array.isArray(prev.items)) return prev;
+          return {
+            ...prev,
+            items: prev.items.map((n) => {
+              if (n.id === id) {
+                if (!n.isRead) wasUnread = true;
+                return { ...n, isRead: true };
+              }
+              return n;
+            }),
+          };
+        }
+      );
+
+      if (wasUnread) {
+        queryClient.setQueryData<number>(
+          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
+          (prev) => (typeof prev === "number" ? Math.max(0, prev - 1) : 0)
+        );
+      }
+
+      return { previousLists, previousUnreadCount };
+    },
+    onError: (_err, _id, context) => {
+      context?.previousLists?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      if (typeof context?.previousUnreadCount === "number") {
+        queryClient.setQueryData(
+          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
+          context.previousUnreadCount
+        );
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+    },
+  });
+}

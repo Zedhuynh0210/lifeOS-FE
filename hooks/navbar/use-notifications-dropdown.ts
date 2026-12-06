@@ -12,6 +12,7 @@ import { formatVnDate } from "@/lib/date";
 import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import {
   useMarkAllNotificationsReadMutation,
+  useMarkNotificationReadMutation,
   useNotificationsQuery,
   useUnreadNotificationsCountQuery,
 } from "@/hooks/queries/use-notifications-query";
@@ -51,7 +52,8 @@ export function useNotificationsDropdown({
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilterState] = useState<NotificationFilter>("all");
   const [page, setPage] = useState(1);
-  const [localReadIds, setLocalReadIds] = useState<string[]>([]);
+  const [selectedNotification, setSelectedNotification] =
+    useState<NotificationItem | null>(null);
 
   const isReadParam = filter === "unread" ? false : undefined;
 
@@ -72,6 +74,7 @@ export function useNotificationsDropdown({
   const { data: serverUnreadTotal = 0, refetch: refetchUnreadCount } =
     useUnreadNotificationsCountQuery();
   const markAllReadMutation = useMarkAllNotificationsReadMutation();
+  const markAsReadMutation = useMarkNotificationReadMutation();
 
   const { overdue, approaching, hasReceived } = useDeadlinesStore();
 
@@ -106,10 +109,10 @@ export function useNotificationsDropdown({
 
   const notifications = useMemo(() => {
     if (filter === "unread") {
-      return rawItems.filter((n) => !n.isRead && !localReadIds.includes(n.id));
+      return rawItems.filter((n) => !n.isRead);
     }
     return rawItems;
-  }, [rawItems, filter, localReadIds]);
+  }, [rawItems, filter]);
 
   const pagination = useMemo(
     () =>
@@ -129,12 +132,7 @@ export function useNotificationsDropdown({
     [hasReceived, overdue.length, approaching.length]
   );
 
-  const locallyReadUnreadCount = useMemo(
-    () => rawItems.filter((n) => !n.isRead && localReadIds.includes(n.id)).length,
-    [rawItems, localReadIds]
-  );
-
-  const unreadCount = Math.max(0, serverUnreadTotal - locallyReadUnreadCount);
+  const unreadCount = Math.max(0, serverUnreadTotal);
   const isInitialLoading = isLoading && fetchStatus !== "idle";
   const errorMessage =
     error instanceof Error
@@ -164,7 +162,6 @@ export function useNotificationsDropdown({
     if (markAllReadMutation.isPending) return;
     try {
       await markAllReadMutation.mutateAsync();
-      setLocalReadIds([]);
       if (filter === "unread") {
         setPage(1);
       }
@@ -177,34 +174,49 @@ export function useNotificationsDropdown({
   };
 
   const handleItemClick = (item: NotificationItem) => {
-    if (!item.isRead && !localReadIds.includes(item.id)) {
-      setLocalReadIds((prev) => [...prev, item.id]);
-    }
     onOpenChange(false);
-    router.push(item.href);
+    setSelectedNotification({ ...item, isRead: true });
+
+    if (!item.isRead) {
+      markAsReadMutation.mutate(item.id, {
+        onError: (err: unknown) => {
+          setSelectedNotification((prev) =>
+            prev && prev.id === item.id ? { ...prev, isRead: false } : prev
+          );
+          toast.error(
+            getApiErrorMessage(err, "Failed to mark notification as read")
+          );
+        },
+      });
+    }
   };
 
-  const isItemRead = (item: NotificationItem) =>
-    item.isRead || localReadIds.includes(item.id);
+  const handleCloseDetail = () => {
+    setSelectedNotification(null);
+  };
+
+  const handleGoToRelatedItem = () => {
+    if (!selectedNotification) return;
+    const targetHref = selectedNotification.href;
+    setSelectedNotification(null);
+    router.push(targetHref);
+  };
+
+  const isItemRead = (item: NotificationItem) => item.isRead;
 
   const highestSeverity = useMemo<"overdue" | "approaching" | "normal">(() => {
     const hasUnreadOverdue =
       (deadlineSummary?.overdueCount ?? 0) > 0 ||
-      rawItems.some(
-        (n) => !n.isRead && !localReadIds.includes(n.id) && n.type === "OVERDUE"
-      );
+      rawItems.some((n) => !n.isRead && n.type === "OVERDUE");
     if (hasUnreadOverdue) return "overdue";
 
     const hasUnreadApproaching =
       (deadlineSummary?.approachingCount ?? 0) > 0 ||
-      rawItems.some(
-        (n) =>
-          !n.isRead && !localReadIds.includes(n.id) && n.type === "APPROACHING"
-      );
+      rawItems.some((n) => !n.isRead && n.type === "APPROACHING");
     if (hasUnreadApproaching) return "approaching";
 
     return "normal";
-  }, [deadlineSummary, rawItems, localReadIds]);
+  }, [deadlineSummary, rawItems]);
 
   return {
     containerRef,
@@ -226,6 +238,9 @@ export function useNotificationsDropdown({
     handlePageChange,
     handleMarkAllRead,
     handleItemClick,
+    selectedNotification,
+    handleCloseDetail,
+    handleGoToRelatedItem,
     isItemRead,
   };
 }

@@ -73,6 +73,12 @@ export interface MarkAllNotificationsReadResponse {
   };
 }
 
+export interface MarkNotificationReadResponse {
+  success?: boolean;
+  data?: ApiNotification;
+  message?: string;
+}
+
 export interface SocketUnreadCountPayload {
   unreadCount: number;
 }

@@ -10,6 +10,7 @@ import type {
   GetNotificationsParams,
   GetNotificationsResponse,
   MarkAllNotificationsReadResponse,
+  MarkNotificationReadResponse,
   NotificationItem,
   PaginatedNotificationsResult,
 } from "@/types/notification";
@@ -93,5 +94,25 @@ export const notificationService = {
       throw new Error(resData.message || "Failed to mark all notifications as read");
     }
     return resData;
+  },
+
+  async markAsRead(id: string): Promise<NotificationItem | null> {
+    const response = await apiClient.put<
+      MarkNotificationReadResponse | ApiNotification
+    >(`notifications/${encodeURIComponent(id)}/read`);
+    const resData = response.data;
+
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to mark notification as read");
+      }
+      return resData.data?._id ? mapApiNotification(resData.data) : null;
+    }
+
+    if (resData && typeof resData === "object" && "_id" in resData) {
+      return mapApiNotification(resData as ApiNotification);
+    }
+
+    return null;
   },
 };

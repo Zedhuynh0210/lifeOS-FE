@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Tooltip } from "@/components/ui/tooltip";
+import NotificationDetailModal from "@/components/navbar/notification-detail-modal";
 import NotificationItemRow from "@/components/navbar/notification-item-row";
 import type {
   NotificationFilter,
@@ -48,6 +49,9 @@ export default function NotificationsDropdownView({
   handlePageChange,
   handleMarkAllRead,
   handleItemClick,
+  selectedNotification,
+  handleCloseDetail,
+  handleGoToRelatedItem,
   isItemRead,
 }: NotificationsDropdownViewProps) {
   const bellDot = BELL_DOT_STYLES[highestSeverity];
@@ -264,6 +268,13 @@ export default function NotificationsDropdownView({
           </motion.div>
         )}
       </AnimatePresence>
+
+      <NotificationDetailModal
+        item={selectedNotification}
+        isRead={selectedNotification ? isItemRead(selectedNotification) : true}
+        onClose={handleCloseDetail}
+        onNavigate={handleGoToRelatedItem}
+      />
     </div>
   );
 }
