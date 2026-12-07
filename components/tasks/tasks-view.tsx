@@ -15,7 +15,7 @@ export default function TasksView({ isCheckingAuth }: TasksViewProps) {
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex flex-col justify-between transition-colors duration-300">
         <Navbar />
 
-        <main className="flex-1 pt-24 pb-20 px-4 sm:px-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 pt-24 pb-20 px-4 sm:px-6 max-w-[1400px] w-full mx-auto">
           {isCheckingAuth ? (
             <div className="min-h-[55vh] flex flex-col items-center justify-center gap-3 text-zinc-500 dark:text-zinc-400">
               <Loader2 className="h-7 w-7 text-indigo-600 animate-spin" />

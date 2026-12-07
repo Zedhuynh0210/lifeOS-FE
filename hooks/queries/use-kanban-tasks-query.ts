@@ -9,11 +9,15 @@ import {
 import { DEFAULT_PAGE_LIMIT } from "@/components/ui/pagination";
 import { taskService, toApiTaskStatus } from "@/services/task";
 import { getCookie } from "@/lib/cookies";
+import { toVnDateInputValue } from "@/lib/date";
 import {
   CreateSubtaskPayload,
   CreateTaskPayload,
+  GetTasksParams,
+  KanbanTask,
   PaginatedTasksResult,
   TaskAnalytics,
+  TaskCalendarData,
   TaskDashboardData,
   TaskStatus,
   UpdateSubtaskPayload,
@@ -22,8 +26,44 @@ import {
 
 export const KANBAN_TASKS_QUERY_KEY = ["kanban-tasks"] as const;
 export const DELETED_TASKS_QUERY_KEY = ["deleted-tasks"] as const;
+export const TASKS_CALENDAR_QUERY_KEY = ["tasks-calendar"] as const;
 export const TASK_ANALYTICS_QUERY_KEY = ["task-analytics"] as const;
 export const TASK_DASHBOARD_QUERY_KEY = ["task-dashboard"] as const;
+
+function doesTaskMatchQueryFilter(
+  task: KanbanTask,
+  filter?: GetTasksParams
+): boolean {
+  if (!filter) return true;
+  const taskDateKey = toVnDateInputValue(task.deadline);
+
+  if (filter.date) {
+    return taskDateKey === filter.date;
+  }
+  if (filter.noDeadline) {
+    return !taskDateKey;
+  }
+  if (filter.startDate && filter.endDate) {
+    return (
+      Boolean(taskDateKey) &&
+      taskDateKey >= filter.startDate &&
+      taskDateKey <= filter.endDate
+    );
+  }
+  return true;
+}
+
+export function useTasksCalendarQuery(month: number, year: number) {
+  const token = typeof window !== "undefined" ? getCookie("token") : null;
+
+  return useQuery<TaskCalendarData>({
+    queryKey: [...TASKS_CALENDAR_QUERY_KEY, { month, year }],
+    queryFn: () => taskService.getTasksCalendar(month, year),
+    enabled: !!token,
+    staleTime: 1000 * 60,
+    placeholderData: keepPreviousData,
+  });
+}
 
 export function useTaskAnalyticsQuery() {
   const token = typeof window !== "undefined" ? getCookie("token") : null;
@@ -47,12 +87,23 @@ export function useTaskDashboardQuery() {
   });
 }
 
-export function useKanbanTasksQuery(page = 1, limit = DEFAULT_PAGE_LIMIT) {
+export function useKanbanTasksQuery(params?: GetTasksParams) {
   const token = typeof window !== "undefined" ? getCookie("token") : null;
+  const page = params?.page ?? 1;
+  const limit = params?.limit ?? DEFAULT_PAGE_LIMIT;
+  const normalizedParams: GetTasksParams = {
+    page,
+    limit,
+    ...(params?.date ? { date: params.date } : {}),
+    ...(params?.noDeadline ? { noDeadline: true } : {}),
+    ...(params?.startDate && params?.endDate
+      ? { startDate: params.startDate, endDate: params.endDate }
+      : {}),
+  };
 
   return useQuery<PaginatedTasksResult>({
-    queryKey: [...KANBAN_TASKS_QUERY_KEY, { page, limit }],
-    queryFn: () => taskService.getTasks({ page, limit }),
+    queryKey: [...KANBAN_TASKS_QUERY_KEY, normalizedParams],
+    queryFn: () => taskService.getTasks(normalizedParams),
     enabled: !!token,
     staleTime: 1000 * 60 * 2,
     placeholderData: keepPreviousData,
@@ -78,26 +129,29 @@ export function useCreateTaskMutation() {
     mutationFn: (payload: CreateTaskPayload) => taskService.createTask(payload),
     onSuccess: (createdTask) => {
       if (createdTask) {
-        queryClient.setQueriesData<PaginatedTasksResult>(
-          { queryKey: KANBAN_TASKS_QUERY_KEY },
-          (prev) => {
-            if (!prev || prev.pagination.page !== 1) return prev;
-            const exists = prev.items.some((t) => t.id === createdTask.id);
-            if (exists) return prev;
-            const total = prev.pagination.total + 1;
-            const limit = prev.pagination.limit;
-            return {
-              items: [createdTask, ...prev.items].slice(0, limit),
-              pagination: {
-                ...prev.pagination,
-                total,
-                pages: Math.max(1, Math.ceil(total / limit)),
-              },
-            };
-          }
-        );
+        const queries = queryClient.getQueriesData<PaginatedTasksResult>({
+          queryKey: KANBAN_TASKS_QUERY_KEY,
+        });
+        queries.forEach(([queryKey, prev]) => {
+          if (!prev || prev.pagination.page !== 1) return;
+          const filter = queryKey[1] as GetTasksParams | undefined;
+          if (!doesTaskMatchQueryFilter(createdTask, filter)) return;
+          const exists = prev.items.some((t) => t.id === createdTask.id);
+          if (exists) return;
+          const total = prev.pagination.total + 1;
+          const limit = prev.pagination.limit;
+          queryClient.setQueryData<PaginatedTasksResult>(queryKey, {
+            items: [createdTask, ...prev.items].slice(0, limit),
+            pagination: {
+              ...prev.pagination,
+              total,
+              pages: Math.max(1, Math.ceil(total / limit)),
+            },
+          });
+        });
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -131,6 +185,7 @@ export function useUpdateTaskMutation() {
         );
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -191,6 +246,7 @@ export function useUpdateTaskStatusMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -236,6 +292,7 @@ export function useDeleteTaskMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -282,6 +339,7 @@ export function useRestoreTaskMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },

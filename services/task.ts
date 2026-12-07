@@ -17,12 +17,16 @@ import {
   CreateTaskResponse,
   DeleteSubtaskResponse,
   DeleteTaskResponse,
+  GetTasksParams,
   GetTasksResponse,
   KanbanTask,
   PaginatedTasksResult,
   RestoreTaskResponse,
   TaskAnalytics,
   TaskAnalyticsResponse,
+  TaskCalendarData,
+  TaskCalendarDaySummary,
+  TaskCalendarResponse,
   TaskDashboardData,
   TaskDashboardResponse,
   TaskPriority,
@@ -215,14 +219,94 @@ export const taskService = {
     };
   },
 
-  async getTasks(params?: {
-    page?: number;
-    limit?: number;
-  }): Promise<PaginatedTasksResult> {
+  async getTasksCalendar(
+    month: number,
+    year: number
+  ): Promise<TaskCalendarData> {
+    const response = await apiClient.get<
+      TaskCalendarResponse | Partial<TaskCalendarData>
+    >("tasks/calendar", {
+      params: { month, year },
+    });
+    const resData = response.data;
+
+    let raw: Partial<TaskCalendarData> = {};
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to load task calendar");
+      }
+      raw = resData.data ?? {};
+    } else if (resData && typeof resData === "object") {
+      raw = resData as Partial<TaskCalendarData>;
+    }
+
+    const normalizeCalendarDateKey = (rawKey: string): string => {
+      const match = rawKey.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (!match) return rawKey.trim();
+      const [, y, m, d] = match;
+      return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    };
+
+    const normalizeDaySummary = (
+      summary: Record<string, unknown>
+    ): TaskCalendarDaySummary => {
+      const todo = Number(summary.todo) || 0;
+      const inProgress = Number(summary.inProgress) || 0;
+      const inReview = Number(summary.inReview) || 0;
+      const done = Number(summary.done ?? summary.completed) || 0;
+      const overdue = Number(summary.overdue) || 0;
+      const explicitTotal = Number(summary.total ?? summary.totalTasks) || 0;
+      const total =
+        explicitTotal > 0 ? explicitTotal : todo + inProgress + inReview + done;
+
+      return { total, todo, inProgress, inReview, done, overdue };
+    };
+
+    const normalizedDays: Record<string, TaskCalendarDaySummary> = {};
+    if (Array.isArray(raw.days)) {
+      for (const entry of raw.days as Array<Record<string, unknown>>) {
+        if (!entry || typeof entry !== "object") continue;
+        const rawDate = String(entry.date ?? entry.dateKey ?? "");
+        if (!rawDate) continue;
+        normalizedDays[normalizeCalendarDateKey(rawDate)] =
+          normalizeDaySummary(entry);
+      }
+    } else if (raw.days && typeof raw.days === "object") {
+      for (const [dateKey, summary] of Object.entries(raw.days)) {
+        if (!summary || typeof summary !== "object") continue;
+        normalizedDays[normalizeCalendarDateKey(dateKey)] = normalizeDaySummary(
+          summary as unknown as Record<string, unknown>
+        );
+      }
+    }
+
+    return {
+      month: Number(raw.month) || month,
+      year: Number(raw.year) || year,
+      noDeadlineCount: Number(raw.noDeadlineCount) || 0,
+      days: normalizedDays,
+    };
+  },
+
+  async getTasks(params?: GetTasksParams): Promise<PaginatedTasksResult> {
     const page = params?.page ?? 1;
     const limit = params?.limit ?? DEFAULT_PAGE_LIMIT;
+    const queryParams: Record<string, string | number | boolean> = {
+      page,
+      limit,
+    };
+
+    if (params?.date) {
+      queryParams.date = params.date;
+    } else if (params?.noDeadline) {
+      queryParams.noDeadline = true;
+    } else if (params?.startDate && params?.endDate) {
+      queryParams.startDate = params.startDate;
+      queryParams.endDate = params.endDate;
+    }
+
     const response = await apiClient.get<GetTasksResponse | ApiTask[]>("tasks", {
-      params: { page, limit },
+      params: queryParams,
     });
     const payload = response.data;
     const rawList = Array.isArray(payload)

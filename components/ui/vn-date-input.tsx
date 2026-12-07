@@ -7,6 +7,7 @@ import { formatVnDateKeyToDisplay, parseVnDateDisplay } from "@/lib/date";
 interface VnDateInputProps {
   value: string; // YYYY-MM-DD or ""
   onChange: (value: string) => void;
+  min?: string; // YYYY-MM-DD
   disabled?: boolean;
   placeholder?: string;
 }
@@ -37,6 +38,7 @@ function autoFormatDateInput(raw: string, prev: string): string {
 export default function VnDateInput({
   value,
   onChange,
+  min,
   disabled = false,
   placeholder = "dd/mm/yyyy",
 }: VnDateInputProps) {
@@ -112,6 +114,7 @@ export default function VnDateInput({
         tabIndex={-1}
         aria-hidden="true"
         value={value}
+        min={min}
         disabled={disabled}
         onChange={(e) => {
           setDraft(null);

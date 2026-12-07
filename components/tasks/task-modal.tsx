@@ -31,6 +31,8 @@ import {
 interface TaskModalProps {
   open: boolean;
   initialStatus?: TaskStatus;
+  initialDeadline?: string;
+  minDeadline?: string;
   task: KanbanTask | null;
   isSubmitting?: boolean;
   isAddingSubtask?: boolean;
@@ -62,6 +64,8 @@ function toDateInputValue(isoOrDate?: string): string {
 
 function TaskModalInner({
   initialStatus = "TODO",
+  initialDeadline = "",
+  minDeadline,
   task,
   isSubmitting = false,
   isAddingSubtask = false,
@@ -79,7 +83,9 @@ function TaskModalInner({
   const [priority, setPriority] = useState<TaskPriority>(() => task?.priority ?? "medium");
   const [tags, setTags] = useState<string[]>(() => task?.tags ?? []);
   const [newTag, setNewTag] = useState("");
-  const [deadline, setDeadline] = useState(() => toDateInputValue(task?.deadline));
+  const [deadline, setDeadline] = useState(
+    () => toDateInputValue(task?.deadline) || initialDeadline
+  );
   const [subtasks, setSubtasks] = useState<TaskSubtask[]>(() => task?.subtasks ?? []);
   const [newSubtask, setNewSubtask] = useState("");
   const [error, setError] = useState("");
@@ -214,6 +220,10 @@ function TaskModalInner({
     e.preventDefault();
     if (!title.trim()) {
       setError("Please enter a task title.");
+      return;
+    }
+    if (!task && minDeadline && deadline && deadline < minDeadline) {
+      setError("Không thể chọn deadline trong quá khứ.");
       return;
     }
 
@@ -371,8 +381,12 @@ function TaskModalInner({
               </label>
               <VnDateInput
                 value={deadline}
+                min={!task ? minDeadline : undefined}
                 disabled={isSubmitting}
-                onChange={setDeadline}
+                onChange={(val) => {
+                  setDeadline(val);
+                  if (error) setError("");
+                }}
               />
             </div>
           </div>
@@ -500,6 +514,8 @@ function TaskModalInner({
 export default function TaskModal({
   open,
   initialStatus = "TODO",
+  initialDeadline = "",
+  minDeadline,
   task,
   isSubmitting = false,
   isAddingSubtask = false,
@@ -515,8 +531,14 @@ export default function TaskModal({
     <AnimatePresence>
       {open && (
         <TaskModalInner
-          key={task ? `edit-${task.id}` : `new-${initialStatus}`}
+          key={
+            task
+              ? `edit-${task.id}`
+              : `new-${initialStatus}-${initialDeadline || "none"}`
+          }
           initialStatus={initialStatus}
+          initialDeadline={initialDeadline}
+          minDeadline={minDeadline}
           task={task}
           isSubmitting={isSubmitting}
           isAddingSubtask={isAddingSubtask}

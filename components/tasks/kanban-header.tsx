@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 
 interface KanbanHeaderProps {
+  activeScopeLabel: string;
   isFetching: boolean;
   doneCount: number;
   totalCount: number;
@@ -14,6 +15,7 @@ interface KanbanHeaderProps {
 }
 
 export default function KanbanHeader({
+  activeScopeLabel,
   isFetching,
   doneCount,
   totalCount,
@@ -31,9 +33,12 @@ export default function KanbanHeader({
           <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
             Tasks Board
           </h1>
+          <span className="px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+            {activeScopeLabel}
+          </span>
         </div>
         <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          Quản lý tiến độ công việc trực quan theo bảng Kanban — kéo thả để cập nhật trạng thái nhanh.
+          Chọn ngày trên lịch để quản lý công việc theo bảng Kanban — kéo thả để cập nhật trạng thái nhanh.
         </p>
       </div>
 

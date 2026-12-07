@@ -116,14 +116,10 @@ export default function KanbanColumn({
         </Tooltip>
       </div>
 
-      {/* Cards Stack (scroll pagination when > 5 tasks) */}
+      {/* Cards Stack (fixed max height with independent scroll) */}
       <div
         onScroll={handleCardsScroll}
-        className={`flex flex-col gap-2.5 flex-1 ${
-          isScrollable
-            ? "max-h-[620px] overflow-y-auto pr-1 scroll-smooth"
-            : ""
-        }`}
+        className="flex flex-col gap-2.5 flex-1 max-h-[540px] overflow-y-auto pr-1 scroll-smooth"
       >
         <AnimatePresence mode="popLayout">
           {visibleTasks.map((task) => (
