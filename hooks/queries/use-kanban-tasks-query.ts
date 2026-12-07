@@ -13,6 +13,8 @@ import {
   CreateSubtaskPayload,
   CreateTaskPayload,
   PaginatedTasksResult,
+  TaskAnalytics,
+  TaskDashboardData,
   TaskStatus,
   UpdateSubtaskPayload,
   UpdateTaskPayload,
@@ -20,6 +22,30 @@ import {
 
 export const KANBAN_TASKS_QUERY_KEY = ["kanban-tasks"] as const;
 export const DELETED_TASKS_QUERY_KEY = ["deleted-tasks"] as const;
+export const TASK_ANALYTICS_QUERY_KEY = ["task-analytics"] as const;
+export const TASK_DASHBOARD_QUERY_KEY = ["task-dashboard"] as const;
+
+export function useTaskAnalyticsQuery() {
+  const token = typeof window !== "undefined" ? getCookie("token") : null;
+
+  return useQuery<TaskAnalytics>({
+    queryKey: TASK_ANALYTICS_QUERY_KEY,
+    queryFn: () => taskService.getTaskAnalytics(),
+    enabled: !!token,
+    staleTime: 1000 * 60,
+  });
+}
+
+export function useTaskDashboardQuery() {
+  const token = typeof window !== "undefined" ? getCookie("token") : null;
+
+  return useQuery<TaskDashboardData>({
+    queryKey: TASK_DASHBOARD_QUERY_KEY,
+    queryFn: () => taskService.getTaskDashboard(),
+    enabled: !!token,
+    staleTime: 1000 * 60,
+  });
+}
 
 export function useKanbanTasksQuery(page = 1, limit = DEFAULT_PAGE_LIMIT) {
   const token = typeof window !== "undefined" ? getCookie("token") : null;
@@ -72,6 +98,8 @@ export function useCreateTaskMutation() {
         );
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
   });
 }
@@ -103,6 +131,8 @@ export function useUpdateTaskMutation() {
         );
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
   });
 }
@@ -161,6 +191,8 @@ export function useUpdateTaskStatusMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
   });
 }
@@ -204,6 +236,8 @@ export function useDeleteTaskMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
   });
 }
@@ -248,6 +282,8 @@ export function useRestoreTaskMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
   });
 }

@@ -14,10 +14,9 @@ import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import DashboardStatsGrid from "@/components/dashboard/dashboard-stats-grid";
 import DeadlineAlertBanner from "@/components/dashboard/deadline-alert-banner";
-import {
-  DailyHabitsWidget,
-  TodayTasksWidget,
-} from "@/components/dashboard/dashboard-focus-widgets";
+import TaskAnalyticsSection from "@/components/dashboard/task-analytics-section";
+import TaskActivityWidgets from "@/components/dashboard/task-activity-widgets";
+import { DailyHabitsWidget } from "@/components/dashboard/dashboard-focus-widgets";
 import type { UseDashboardOverviewReturn } from "@/hooks/dashboard/use-dashboard-overview";
 
 function DashboardHeader({ userName }: { userName?: string }) {
@@ -66,12 +65,23 @@ export default function DashboardOverviewView({
   isCheckingAuth,
   userName,
   stats,
-  tasks,
+  taskOverview,
+  statusBreakdown,
+  priorityBreakdown,
+  weeklyCompletions,
+  weeklyCompletedTotal,
+  upcomingTasks,
+  recentTasks,
+  togglingTaskId,
+  isTaskOverviewLoading,
+  isTaskOverviewFetching,
+  isTaskOverviewError,
   habits,
   overdueTasks,
   approachingTasks,
-  handleToggleTask,
+  handleQuickToggleTaskStatus,
   handleToggleHabit,
+  handleRefreshTaskOverview,
 }: DashboardOverviewViewProps) {
   return (
     <UserOnlyGuard>
@@ -97,10 +107,25 @@ export default function DashboardOverviewView({
                 approachingTasks={approachingTasks}
               />
               <DashboardStatsGrid stats={stats} />
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <TodayTasksWidget tasks={tasks} onToggleTask={handleToggleTask} />
-                <DailyHabitsWidget habits={habits} onToggleHabit={handleToggleHabit} />
-              </div>
+              <TaskAnalyticsSection
+                taskOverview={taskOverview}
+                statusBreakdown={statusBreakdown}
+                priorityBreakdown={priorityBreakdown}
+                weeklyCompletions={weeklyCompletions}
+                weeklyCompletedTotal={weeklyCompletedTotal}
+                isLoading={isTaskOverviewLoading}
+                isFetching={isTaskOverviewFetching}
+                isError={isTaskOverviewError}
+                onRefresh={handleRefreshTaskOverview}
+              />
+              <TaskActivityWidgets
+                upcomingTasks={upcomingTasks}
+                recentTasks={recentTasks}
+                togglingTaskId={togglingTaskId}
+                isLoading={isTaskOverviewLoading}
+                onQuickToggleTask={handleQuickToggleTaskStatus}
+              />
+              <DailyHabitsWidget habits={habits} onToggleHabit={handleToggleHabit} />
             </motion.div>
           )}
         </main>

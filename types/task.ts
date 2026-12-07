@@ -161,3 +161,100 @@ export interface KanbanColumnConfig {
   badgeColor: string;
   accentBorder: string;
 }
+
+export interface TaskAnalytics {
+  totalTasks: number;
+  todoCount: number;
+  inProgressCount: number;
+  inReviewCount: number;
+  completedCount: number;
+  completionRate: number;
+  completionRateDisplay: string;
+}
+
+export interface TaskAnalyticsResponse {
+  success?: boolean;
+  data?: Partial<TaskAnalytics>;
+  message?: string;
+}
+
+export interface DashboardTaskStatusCounts {
+  todo: number;
+  inProgress: number;
+  inReview: number;
+  completed: number;
+  overdue: number;
+}
+
+export interface DashboardTaskPriorityCounts {
+  urgent?: number;
+  high: number;
+  medium: number;
+  low: number;
+}
+
+export interface ApiDashboardUpcomingTask {
+  id?: string;
+  _id?: string;
+  title: string;
+  priority?: ApiTaskPriority;
+  status?: ApiTaskStatus | string;
+  deadline?: string | null;
+}
+
+export interface DashboardUpcomingTask {
+  id: string;
+  title: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+  deadline?: string | null;
+}
+
+export interface ApiDashboardRecentTask {
+  id?: string;
+  _id?: string;
+  title: string;
+  priority?: ApiTaskPriority;
+  status?: ApiTaskStatus | string;
+  updatedAt?: string;
+}
+
+export interface DashboardRecentTask {
+  id: string;
+  title: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+  updatedAt?: string;
+}
+
+export interface WeeklyCompletionPoint {
+  date: string;
+  dayName: string;
+  completedCount: number;
+}
+
+export interface ApiTaskDashboardData {
+  totalTasksCount?: number;
+  completionRate?: number;
+  statusCounts?: Partial<DashboardTaskStatusCounts>;
+  priorityCounts?: Partial<DashboardTaskPriorityCounts>;
+  upcomingTasks?: ApiDashboardUpcomingTask[];
+  recentTasks?: ApiDashboardRecentTask[];
+  weeklyCompletions?: WeeklyCompletionPoint[];
+}
+
+export interface TaskDashboardData {
+  totalTasksCount: number;
+  completionRate: number;
+  statusCounts: DashboardTaskStatusCounts;
+  priorityCounts: DashboardTaskPriorityCounts;
+  upcomingTasks: DashboardUpcomingTask[];
+  recentTasks: DashboardRecentTask[];
+  weeklyCompletions: WeeklyCompletionPoint[];
+}
+
+export interface TaskDashboardResponse {
+  success?: boolean;
+  data?: ApiTaskDashboardData;
+  message?: string;
+}

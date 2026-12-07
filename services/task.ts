@@ -8,6 +8,7 @@ import {
   AddSubtaskResult,
   ApiSubtask,
   ApiTask,
+  ApiTaskDashboardData,
   ApiTaskPriority,
   ApiTaskStatus,
   CreateSubtaskPayload,
@@ -20,6 +21,10 @@ import {
   KanbanTask,
   PaginatedTasksResult,
   RestoreTaskResponse,
+  TaskAnalytics,
+  TaskAnalyticsResponse,
+  TaskDashboardData,
+  TaskDashboardResponse,
   TaskPriority,
   TaskStatus,
   TaskSubtask,
@@ -103,6 +108,113 @@ export function toIsoDeadline(dateStr?: string): string | undefined {
 }
 
 export const taskService = {
+  async getTaskAnalytics(): Promise<TaskAnalytics> {
+    const response = await apiClient.get<
+      TaskAnalyticsResponse | Partial<TaskAnalytics>
+    >("tasks/analytics");
+    const resData = response.data;
+
+    let raw: Partial<TaskAnalytics> = {};
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to load task analytics");
+      }
+      raw = resData.data ?? {};
+    } else if (resData && typeof resData === "object") {
+      raw = resData as Partial<TaskAnalytics>;
+    }
+
+    const totalTasks = Number(raw.totalTasks) || 0;
+    const todoCount = Number(raw.todoCount) || 0;
+    const inProgressCount = Number(raw.inProgressCount) || 0;
+    const inReviewCount = Number(raw.inReviewCount) || 0;
+    const completedCount = Number(raw.completedCount) || 0;
+    const completionRate = Math.min(
+      100,
+      Math.max(0, Number(raw.completionRate) || 0)
+    );
+    const completionRateDisplay =
+      typeof raw.completionRateDisplay === "string" &&
+      raw.completionRateDisplay.trim()
+        ? raw.completionRateDisplay.trim()
+        : `${Math.round(completionRate)}%`;
+
+    return {
+      totalTasks,
+      todoCount,
+      inProgressCount,
+      inReviewCount,
+      completedCount,
+      completionRate,
+      completionRateDisplay,
+    };
+  },
+
+  async getTaskDashboard(): Promise<TaskDashboardData> {
+    const response = await apiClient.get<
+      TaskDashboardResponse | ApiTaskDashboardData
+    >("tasks/dashboard");
+    const resData = response.data;
+
+    let raw: ApiTaskDashboardData = {};
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to load task dashboard");
+      }
+      raw = resData.data ?? {};
+    } else if (resData && typeof resData === "object") {
+      raw = resData as ApiTaskDashboardData;
+    }
+
+    return {
+      totalTasksCount: Number(raw.totalTasksCount) || 0,
+      completionRate: Math.min(
+        100,
+        Math.max(0, Number(raw.completionRate) || 0)
+      ),
+      statusCounts: {
+        todo: Number(raw.statusCounts?.todo) || 0,
+        inProgress: Number(raw.statusCounts?.inProgress) || 0,
+        inReview: Number(raw.statusCounts?.inReview) || 0,
+        completed: Number(raw.statusCounts?.completed) || 0,
+        overdue: Number(raw.statusCounts?.overdue) || 0,
+      },
+      priorityCounts: {
+        ...(typeof raw.priorityCounts?.urgent === "number"
+          ? { urgent: Number(raw.priorityCounts.urgent) || 0 }
+          : {}),
+        high: Number(raw.priorityCounts?.high) || 0,
+        medium: Number(raw.priorityCounts?.medium) || 0,
+        low: Number(raw.priorityCounts?.low) || 0,
+      },
+      upcomingTasks: Array.isArray(raw.upcomingTasks)
+        ? raw.upcomingTasks.map((t, idx) => ({
+            id: t.id || t._id || `upcoming-${idx}`,
+            title: t.title,
+            priority: normalizeTaskPriority(t.priority),
+            status: normalizeTaskStatus(t.status),
+            deadline: t.deadline ?? null,
+          }))
+        : [],
+      recentTasks: Array.isArray(raw.recentTasks)
+        ? raw.recentTasks.map((t, idx) => ({
+            id: t.id || t._id || `recent-${idx}`,
+            title: t.title,
+            priority: normalizeTaskPriority(t.priority),
+            status: normalizeTaskStatus(t.status),
+            updatedAt: t.updatedAt,
+          }))
+        : [],
+      weeklyCompletions: Array.isArray(raw.weeklyCompletions)
+        ? raw.weeklyCompletions.map((point) => ({
+            date: point.date || "",
+            dayName: point.dayName || "",
+            completedCount: Math.max(0, Number(point.completedCount) || 0),
+          }))
+        : [],
+    };
+  },
+
   async getTasks(params?: {
     page?: number;
     limit?: number;
