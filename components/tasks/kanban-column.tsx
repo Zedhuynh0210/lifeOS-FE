@@ -119,7 +119,7 @@ export default function KanbanColumn({
       {/* Cards Stack (fixed max height with independent scroll) */}
       <div
         onScroll={handleCardsScroll}
-        className="flex flex-col gap-2.5 flex-1 max-h-[540px] overflow-y-auto pr-1 scroll-smooth"
+        className="flex flex-col gap-2.5 flex-1 max-h-[540px] overflow-y-auto custom-scrollbar pr-1 scroll-smooth"
       >
         <AnimatePresence mode="popLayout">
           {visibleTasks.map((task) => (

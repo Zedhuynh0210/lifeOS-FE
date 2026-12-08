@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2, Wrench } from "lucide-react";
 import Navbar from "@/components/navbar";
 import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
+import ActiveDateBadge from "@/components/calendar/active-date-badge";
 import { getCookie } from "@/lib/cookies";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 
@@ -65,13 +66,14 @@ export default function WorkspacePlaceholder({
 
               <div className="relative overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/60 p-6 sm:p-8 shadow-sm">
                 <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500" />
-                <div className="flex items-center gap-3 mb-2">
+                <div className="flex items-center gap-3 flex-wrap mb-2">
                   <div className={`p-2.5 rounded-xl border ${accentClass}`}>
                     {icon}
                   </div>
                   <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
                     {title}
                   </h1>
+                  <ActiveDateBadge />
                 </div>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   {description}

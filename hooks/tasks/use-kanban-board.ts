@@ -5,23 +5,27 @@ import { toast } from "sonner";
 import { KANBAN_COLUMNS } from "@/components/tasks/kanban-data";
 import { buildClientPagination } from "@/components/ui/pagination";
 import { getApiErrorMessage } from "@/lib/axios";
-import { formatVnDateKeyToDisplay, getVnDateKey } from "@/lib/date";
+import { formatVnDateKeyToDisplay } from "@/lib/date";
 import { toApiTaskPriority, toIsoDeadline } from "@/services/task";
+import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
+import { useCalendarMonthQuery } from "@/hooks/queries/use-calendar-query";
 import {
   useAddSubtaskMutation,
   useCreateTaskMutation,
   useDeleteSubtaskMutation,
   useDeleteTaskMutation,
   useKanbanTasksQuery,
-  useTasksCalendarQuery,
   useUpdateSubtaskMutation,
   useUpdateTaskMutation,
   useUpdateTaskStatusMutation,
 } from "@/hooks/queries/use-kanban-tasks-query";
 import {
+  calendarDateStore,
+  type GlobalTaskScopeMode,
+} from "@/store/calendar-date-store";
+import {
   GetTasksParams,
   KanbanTask,
-  TaskCalendarDaySummary,
   TaskPriority,
   TaskStatus,
   TaskSubtask,
@@ -29,16 +33,7 @@ import {
 
 export type PriorityFilterValue = TaskPriority | "all";
 export type TasksViewMode = "board" | "list";
-export type TaskScopeMode = "date" | "noDeadline" | "week" | "all";
-
-export interface CalendarCell {
-  dateKey: string;
-  day: number;
-  inCurrentMonth: boolean;
-  isToday: boolean;
-  isSelected: boolean;
-  summary: TaskCalendarDaySummary | null;
-}
+export type TaskScopeMode = GlobalTaskScopeMode;
 
 const DAILY_LIMIT = 100;
 const ALL_TASKS_LIMIT = 50;
@@ -56,7 +51,7 @@ function getWeekRangeFromKey(dateKey: string): {
 } {
   const [y, m, d] = dateKey.split("-").map(Number);
   const current = new Date(Date.UTC(y, m - 1, d));
-  const dayOfWeek = current.getUTCDay(); // 0 = Sun, 1 = Mon, ...
+  const dayOfWeek = current.getUTCDay();
   const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
 
   const monday = new Date(current);
@@ -71,56 +66,20 @@ function getWeekRangeFromKey(dateKey: string): {
   };
 }
 
-function buildMonthGrid(
-  year: number,
-  month: number,
-  todayKey: string,
-  selectedDate: string,
-  scopeMode: TaskScopeMode,
-  daysMap: Record<string, TaskCalendarDaySummary>
-): CalendarCell[] {
-  const firstOfMonth = new Date(Date.UTC(year, month - 1, 1));
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const firstDayOfWeek = firstOfMonth.getUTCDay();
-  const leadingOffset = firstDayOfWeek === 0 ? 6 : firstDayOfWeek - 1; // Monday-first
-
-  const totalCells = Math.ceil((leadingOffset + daysInMonth) / 7) * 7;
-  const cells: CalendarCell[] = [];
-
-  for (let i = 0; i < totalCells; i++) {
-    const cellDate = new Date(Date.UTC(year, month - 1, 1 - leadingOffset + i));
-    const dateKey = formatUtcDateKey(cellDate);
-    const inCurrentMonth =
-      cellDate.getUTCFullYear() === year &&
-      cellDate.getUTCMonth() + 1 === month;
-
-    cells.push({
-      dateKey,
-      day: cellDate.getUTCDate(),
-      inCurrentMonth,
-      isToday: dateKey === todayKey,
-      isSelected: scopeMode === "date" && dateKey === selectedDate,
-      summary: daysMap[dateKey] ?? null,
-    });
-  }
-
-  return cells;
-}
-
 export function useKanbanBoard() {
-  const [todayKey] = useState(() => getVnDateKey(new Date()));
-  const [calendarYear, setCalendarYear] = useState(() =>
-    Number(todayKey.slice(0, 4))
-  );
-  const [calendarMonth, setCalendarMonth] = useState(() =>
-    Number(todayKey.slice(5, 7))
-  );
-  const [scopeMode, setScopeMode] = useState<TaskScopeMode>("date");
-  const [selectedDate, setSelectedDate] = useState<string>(todayKey);
-  const [isCalendarOpen, setIsCalendarOpen] = useState(true);
+  const {
+    todayKey,
+    selectedDate,
+    calendarMonth,
+    calendarYear,
+    taskScopeMode: scopeMode,
+  } = useCalendarDateStore();
   const [page, setPage] = useState(1);
 
-  const weekRange = useMemo(() => getWeekRangeFromKey(todayKey), [todayKey]);
+  const weekRange = useMemo(
+    () => getWeekRangeFromKey(selectedDate),
+    [selectedDate]
+  );
 
   const queryParams = useMemo<GetTasksParams>(() => {
     if (scopeMode === "date") {
@@ -152,10 +111,9 @@ export function useKanbanBoard() {
 
   const {
     data: calendarData,
-    isLoading: isCalendarLoading,
     isFetching: isCalendarFetching,
     refetch: refetchCalendar,
-  } = useTasksCalendarQuery(calendarMonth, calendarYear);
+  } = useCalendarMonthQuery(calendarMonth, calendarYear);
 
   const createTaskMutation = useCreateTaskMutation();
   const updateTaskMutation = useUpdateTaskMutation();
@@ -201,26 +159,7 @@ export function useKanbanBoard() {
   // Delete Confirmation Modal
   const [deletingTask, setDeletingTask] = useState<KanbanTask | null>(null);
 
-  const calendarDays = useMemo(() => calendarData?.days ?? {}, [calendarData]);
-  const noDeadlineCount = calendarData?.noDeadlineCount ?? 0;
-
-  const calendarCells = useMemo(
-    () =>
-      buildMonthGrid(
-        calendarYear,
-        calendarMonth,
-        todayKey,
-        selectedDate,
-        scopeMode,
-        calendarDays
-      ),
-    [calendarYear, calendarMonth, todayKey, selectedDate, scopeMode, calendarDays]
-  );
-
-  const selectedDaySummary = useMemo<TaskCalendarDaySummary | null>(
-    () => (scopeMode === "date" ? (calendarDays[selectedDate] ?? null) : null),
-    [scopeMode, calendarDays, selectedDate]
-  );
+  const noDeadlineCount = calendarData?.noDeadlineTasksCount ?? 0;
 
   const activeScopeLabel = useMemo(() => {
     if (scopeMode === "date") {
@@ -233,7 +172,7 @@ export function useKanbanBoard() {
       return "Chưa xếp lịch (No Date)";
     }
     if (scopeMode === "week") {
-      return `Tuần này (${formatVnDateKeyToDisplay(weekRange.startDate)} – ${formatVnDateKeyToDisplay(weekRange.endDate)})`;
+      return `Tuần (${formatVnDateKeyToDisplay(weekRange.startDate)} – ${formatVnDateKeyToDisplay(weekRange.endDate)})`;
     }
     return "Tất cả công việc";
   }, [scopeMode, selectedDate, todayKey, weekRange]);
@@ -295,62 +234,30 @@ export function useKanbanBoard() {
       ? error.message
       : "Please check your connection and try again.";
 
-  // Calendar & Scope handlers
-  const handlePrevMonth = () => {
-    if (calendarMonth === 1) {
-      setCalendarMonth(12);
-      setCalendarYear((y) => y - 1);
-    } else {
-      setCalendarMonth((m) => m - 1);
-    }
-  };
-
-  const handleNextMonth = () => {
-    if (calendarMonth === 12) {
-      setCalendarMonth(1);
-      setCalendarYear((y) => y + 1);
-    } else {
-      setCalendarMonth((m) => m + 1);
-    }
-  };
-
-  const handleSelectDate = (dateKey: string) => {
-    const [y, m] = dateKey.split("-").map(Number);
-    if (y && m) {
-      setCalendarYear(y);
-      setCalendarMonth(m);
-    }
-    setSelectedDate(dateKey);
-    setScopeMode("date");
+  // Scope handlers (synced with global Calendar date store)
+  const handleJumpToToday = () => {
+    calendarDateStore.jumpToToday();
     setPage(1);
   };
 
-  const handleJumpToToday = () => {
-    const [y, m] = todayKey.split("-").map(Number);
-    setCalendarYear(y);
-    setCalendarMonth(m);
-    setSelectedDate(todayKey);
-    setScopeMode("date");
+  const handleSelectActiveDate = () => {
+    calendarDateStore.setTaskScopeMode("date");
     setPage(1);
   };
 
   const handleSelectNoDeadline = () => {
-    setScopeMode("noDeadline");
+    calendarDateStore.setTaskScopeMode("noDeadline");
     setPage(1);
   };
 
   const handleSelectThisWeek = () => {
-    setScopeMode("week");
+    calendarDateStore.setTaskScopeMode("week");
     setPage(1);
   };
 
   const handleSelectAllTasks = () => {
-    setScopeMode("all");
+    calendarDateStore.setTaskScopeMode("all");
     setPage(1);
-  };
-
-  const toggleCalendarOpen = () => {
-    setIsCalendarOpen((prev) => !prev);
   };
 
   // Filters
@@ -373,7 +280,7 @@ export function useKanbanBoard() {
     }
   };
 
-  // Modal triggers (auto-redirect to today if user tries creating on a past date)
+  // Modal triggers (auto-redirect to today if on a past date)
   const openCreateModal = (status: TaskStatus = "TODO") => {
     if (isPastSelectedDate) {
       handleJumpToToday();
@@ -394,7 +301,6 @@ export function useKanbanBoard() {
     setModalOpen(false);
   };
 
-  // Create via POST /tasks; Edit via PUT /tasks/{id} (+ PUT /tasks/{id}/status if status changed)
   const handleSaveTask = async (
     payload: Omit<KanbanTask, "id" | "createdAt">,
     existingId?: string
@@ -468,18 +374,11 @@ export function useKanbanBoard() {
     try {
       const result = await addSubtaskMutation.mutateAsync({
         taskId,
-        payload: {
-          title,
-          isCompleted: false,
-        },
+        payload: { title, isCompleted: false },
       });
       toast.success("Subtask added");
-      if (result?.updatedTask) {
-        return result.updatedTask.subtasks;
-      }
-      if (result?.createdSubtask) {
-        return result.createdSubtask;
-      }
+      if (result?.updatedTask) return result.updatedTask.subtasks;
+      if (result?.createdSubtask) return result.createdSubtask;
       return null;
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to add subtask"));
@@ -496,17 +395,10 @@ export function useKanbanBoard() {
       const result = await updateSubtaskMutation.mutateAsync({
         taskId,
         subtaskId,
-        payload: {
-          title: payload.title,
-          isCompleted: payload.done,
-        },
+        payload: { title: payload.title, isCompleted: payload.done },
       });
-      if (result?.updatedTask) {
-        return result.updatedTask.subtasks;
-      }
-      if (result?.updatedSubtask) {
-        return result.updatedSubtask;
-      }
+      if (result?.updatedTask) return result.updatedTask.subtasks;
+      if (result?.updatedSubtask) return result.updatedSubtask;
       return null;
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to update subtask"));
@@ -536,10 +428,7 @@ export function useKanbanBoard() {
       {
         taskId,
         subtaskId: subtask.id,
-        payload: {
-          title: subtask.title,
-          isCompleted: !subtask.done,
-        },
+        payload: { title: subtask.title, isCompleted: !subtask.done },
       },
       {
         onError: (err: unknown) => {
@@ -559,17 +448,13 @@ export function useKanbanBoard() {
     updateTaskStatusMutation.mutate(
       { id: taskId, status: targetStatus },
       {
-        onSuccess: () => {
-          toast.success(`Moved to ${targetColTitle}`);
-        },
-        onError: (err: unknown) => {
-          toast.error(getApiErrorMessage(err, "Failed to update task status"));
-        },
+        onSuccess: () => toast.success(`Moved to ${targetColTitle}`),
+        onError: (err: unknown) =>
+          toast.error(getApiErrorMessage(err, "Failed to update task status")),
       }
     );
   };
 
-  // Inline quick add (auto-redirects to today if on a past date)
   const openQuickAdd = (colId: TaskStatus) => {
     if (isPastSelectedDate) {
       handleJumpToToday();
@@ -619,7 +504,6 @@ export function useKanbanBoard() {
     }
   };
 
-  // Drag & Drop handlers
   const handleDragStart = (
     e: React.DragEvent<HTMLDivElement>,
     taskId: string
@@ -640,9 +524,7 @@ export function useKanbanBoard() {
   ) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
-    if (dragOverColumn !== colId) {
-      setDragOverColumn(colId);
-    }
+    if (dragOverColumn !== colId) setDragOverColumn(colId);
   };
 
   const handleColumnDragLeave = (
@@ -650,9 +532,7 @@ export function useKanbanBoard() {
     colId: TaskStatus
   ) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-      if (dragOverColumn === colId) {
-        setDragOverColumn(null);
-      }
+      if (dragOverColumn === colId) setDragOverColumn(null);
     }
   };
 
@@ -664,32 +544,19 @@ export function useKanbanBoard() {
     const droppedId = e.dataTransfer.getData("text/plain") || draggingTaskId;
     setDraggingTaskId(null);
     setDragOverColumn(null);
-
-    if (droppedId) {
-      handleMoveStatus(droppedId, targetStatus);
-    }
+    if (droppedId) handleMoveStatus(droppedId, targetStatus);
   };
 
   return {
     todayKey,
-    calendarMonth,
-    calendarYear,
-    calendarCells,
-    isCalendarLoading,
-    isCalendarFetching,
-    isCalendarOpen,
-    toggleCalendarOpen,
     scopeMode,
     selectedDate,
     isPastSelectedDate,
-    selectedDaySummary,
     noDeadlineCount,
     activeScopeLabel,
     modalDefaultDeadline,
-    handlePrevMonth,
-    handleNextMonth,
-    handleSelectDate,
     handleJumpToToday,
+    handleSelectActiveDate,
     handleSelectNoDeadline,
     handleSelectThisWeek,
     handleSelectAllTasks,

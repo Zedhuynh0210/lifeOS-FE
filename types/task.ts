@@ -51,28 +51,6 @@ export interface GetTasksParams {
   endDate?: string;
 }
 
-export interface TaskCalendarDaySummary {
-  total: number;
-  todo: number;
-  inProgress: number;
-  inReview: number;
-  done: number;
-  overdue: number;
-}
-
-export interface TaskCalendarData {
-  month: number;
-  year: number;
-  noDeadlineCount: number;
-  days: Record<string, TaskCalendarDaySummary>;
-}
-
-export interface TaskCalendarResponse {
-  success?: boolean;
-  data?: Partial<TaskCalendarData>;
-  message?: string;
-}
-
 export interface CreateTaskPayload {
   title: string;
   description?: string;

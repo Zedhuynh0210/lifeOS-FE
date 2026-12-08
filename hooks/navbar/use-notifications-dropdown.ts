@@ -3,10 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  DEFAULT_PAGE_LIMIT,
-  buildClientPagination,
-} from "@/components/ui/pagination";
+import { buildClientPagination } from "@/components/ui/pagination";
 import { getApiErrorMessage } from "@/lib/axios";
 import { formatVnDate } from "@/lib/date";
 import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
@@ -21,6 +18,21 @@ import {
 import type { NotificationItem } from "@/types/notification";
 
 export type NotificationFilter = "all" | "unread";
+const NOTIFICATIONS_PAGE_LIMIT = 10;
+
+function buildCompactPages(current: number, total: number): Array<number | "..."> {
+  if (total <= 5) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: Array<number | "..."> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push("...");
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < total - 1) pages.push("...");
+  pages.push(total);
+  return pages;
+}
 
 export function formatNotificationTime(dateStr?: string): string {
   if (!dateStr) return "";
@@ -52,6 +64,7 @@ export function useNotificationsDropdown({
 }: UseNotificationsDropdownOptions) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [filter, setFilterState] = useState<NotificationFilter>("all");
   const [page, setPage] = useState(1);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -72,7 +85,7 @@ export function useNotificationsDropdown({
   } = useNotificationsQuery({
     isRead: isReadParam,
     page,
-    limit: DEFAULT_PAGE_LIMIT,
+    limit: NOTIFICATIONS_PAGE_LIMIT,
   });
 
   const { data: serverUnreadTotal = 0, refetch: refetchUnreadCount } =
@@ -123,8 +136,13 @@ export function useNotificationsDropdown({
   const pagination = useMemo(
     () =>
       paginatedData?.pagination ??
-      buildClientPagination(rawItems.length, page, DEFAULT_PAGE_LIMIT),
+      buildClientPagination(rawItems.length, page, NOTIFICATIONS_PAGE_LIMIT),
     [paginatedData, rawItems.length, page]
+  );
+
+  const pageNumbers = useMemo(
+    () => buildCompactPages(pagination.page, pagination.pages),
+    [pagination.page, pagination.pages]
   );
 
   const deadlineSummary = useMemo(
@@ -148,6 +166,7 @@ export function useNotificationsDropdown({
   const setFilter = (next: NotificationFilter) => {
     setFilterState(next);
     setPage(1);
+    listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleToggleOpen = () => {
@@ -162,6 +181,7 @@ export function useNotificationsDropdown({
   const handlePageChange = (nextPage: number) => {
     const clamped = Math.min(Math.max(1, nextPage), pagination.pages);
     setPage(clamped);
+    listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleMarkAllRead = async () => {
@@ -270,11 +290,13 @@ export function useNotificationsDropdown({
 
   return {
     containerRef,
+    listRef,
     open,
     filter,
     setFilter,
     notifications,
     pagination,
+    pageNumbers,
     unreadCount,
     deadlineSummary,
     highestSeverity,

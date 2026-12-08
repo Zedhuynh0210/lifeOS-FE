@@ -5,6 +5,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip } from "@/components/ui/tooltip";
+import CalendarModal from "@/components/navbar/calendar-modal";
 import GlobalSearchModal from "@/components/navbar/global-search-modal";
 import NotificationsDropdown from "@/components/navbar/notifications-dropdown";
 import UserProfileDropdown from "@/components/navbar/user-profile-dropdown";
@@ -19,6 +20,7 @@ import {
   Trash2,
   LogOut,
   Search,
+  CalendarDays,
   LayoutDashboard,
   ListTodo,
   FileText,
@@ -37,6 +39,8 @@ import { toast } from "sonner";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useIsMounted } from "@/hooks/use-is-mounted";
+import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
+import { calendarDateStore } from "@/store/calendar-date-store";
 
 interface MenuPillRect {
   left: number;
@@ -70,8 +74,18 @@ export default function Navbar() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, setUser } = useAuthStore();
+  const { selectedDate, todayKey, isModalOpen: isCalendarModalOpen } =
+    useCalendarDateStore();
 
   const isMounted = useIsMounted();
+  const customCalendarBadge =
+    isMounted && selectedDate !== todayKey
+      ? `${selectedDate.slice(8, 10)}/${selectedDate.slice(5, 7)}`
+      : null;
+  const isCalendarActive = isCalendarModalOpen;
+  const calendarTooltip = customCalendarBadge
+    ? `Calendar (${customCalendarBadge})`
+    : "Calendar (Hôm nay)";
   const [isScrolled, setIsScrolled] = useState(false);
   const [themeOverride, setThemeOverride] = useState<"light" | "dark" | null>(null);
   const [loggedOutLocally, setLoggedOutLocally] = useState(false);
@@ -161,6 +175,7 @@ export default function Navbar() {
       deleteCookie("token");
       disconnectNotificationSocket();
       deadlinesStore.clear();
+      calendarDateStore.closeModal();
       lastActiveMenuRect = null;
       setUser(null);
       setLoggedOutLocally(true);
@@ -211,13 +226,27 @@ export default function Navbar() {
   };
 
   const handleNotifToggle = (next: boolean) => {
-    if (next) setIsProfileOpen(false);
+    if (next) {
+      setIsProfileOpen(false);
+      calendarDateStore.closeModal();
+    }
     setIsNotifOpen(next);
   };
 
   const handleProfileToggle = (next: boolean) => {
-    if (next) setIsNotifOpen(false);
+    if (next) {
+      setIsNotifOpen(false);
+      calendarDateStore.closeModal();
+    }
     setIsProfileOpen(next);
+  };
+
+  const handleCalendarToggle = () => {
+    if (!isCalendarModalOpen) {
+      setIsNotifOpen(false);
+      setIsProfileOpen(false);
+    }
+    calendarDateStore.toggleModal();
   };
 
   const isElevated = isScrolled || pathname !== "/";
@@ -377,6 +406,29 @@ export default function Navbar() {
                   open={isNotifOpen}
                   onOpenChange={handleNotifToggle}
                 />
+
+                {/* Global Calendar Modal Trigger */}
+                <Tooltip content={calendarTooltip}>
+                  <button
+                    type="button"
+                    data-calendar-modal-trigger="true"
+                    onClick={handleCalendarToggle}
+                    aria-label="Calendar"
+                    aria-expanded={isCalendarModalOpen}
+                    className={`relative h-10 w-10 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+                      isCalendarActive
+                        ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
+                        : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80"
+                    }`}
+                  >
+                    <CalendarDays className="h-[19px] w-[19px]" />
+                    {customCalendarBadge && (
+                      <span className="absolute -top-0.5 -right-0.5 px-1 h-[16px] rounded-full text-[9px] font-bold leading-none text-white bg-indigo-600 flex items-center justify-center ring-2 ring-white dark:ring-zinc-950 shadow-xs">
+                        {customCalendarBadge}
+                      </span>
+                    )}
+                  </button>
+                </Tooltip>
               </>
             )}
 
@@ -458,6 +510,26 @@ export default function Navbar() {
                   open={isNotifOpen}
                   onOpenChange={handleNotifToggle}
                 />
+
+                <Tooltip content={calendarTooltip}>
+                  <button
+                    type="button"
+                    data-calendar-modal-trigger="true"
+                    onClick={handleCalendarToggle}
+                    aria-label="Calendar"
+                    aria-expanded={isCalendarModalOpen}
+                    className={`relative h-9 w-9 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer ${
+                      isCalendarActive
+                        ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
+                        : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80"
+                    }`}
+                  >
+                    <CalendarDays className="h-[18px] w-[18px]" />
+                    {customCalendarBadge && (
+                      <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-indigo-600 ring-2 ring-white dark:ring-zinc-950" />
+                    )}
+                  </button>
+                </Tooltip>
               </>
             )}
 
@@ -674,12 +746,15 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Global Search Command Palette */}
+      {/* Global Search Command Palette & Calendar Modal */}
       {isRegularUser && (
-        <GlobalSearchModal
-          open={isSearchOpen}
-          onClose={() => setIsSearchOpen(false)}
-        />
+        <>
+          <GlobalSearchModal
+            open={isSearchOpen}
+            onClose={() => setIsSearchOpen(false)}
+          />
+          <CalendarModal />
+        </>
       )}
     </>
   );

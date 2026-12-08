@@ -7,9 +7,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { DEFAULT_PAGE_LIMIT } from "@/components/ui/pagination";
+import {
+  CALENDAR_DAY_QUERY_KEY,
+  CALENDAR_MONTH_QUERY_KEY,
+} from "@/hooks/queries/use-calendar-query";
 import { taskService, toApiTaskStatus } from "@/services/task";
 import { getCookie } from "@/lib/cookies";
 import { toVnDateInputValue } from "@/lib/date";
+import type { CalendarDayData } from "@/types/calendar";
 import {
   CreateSubtaskPayload,
   CreateTaskPayload,
@@ -17,7 +22,6 @@ import {
   KanbanTask,
   PaginatedTasksResult,
   TaskAnalytics,
-  TaskCalendarData,
   TaskDashboardData,
   TaskStatus,
   UpdateSubtaskPayload,
@@ -26,7 +30,6 @@ import {
 
 export const KANBAN_TASKS_QUERY_KEY = ["kanban-tasks"] as const;
 export const DELETED_TASKS_QUERY_KEY = ["deleted-tasks"] as const;
-export const TASKS_CALENDAR_QUERY_KEY = ["tasks-calendar"] as const;
 export const TASK_ANALYTICS_QUERY_KEY = ["task-analytics"] as const;
 export const TASK_DASHBOARD_QUERY_KEY = ["task-dashboard"] as const;
 
@@ -53,18 +56,6 @@ function doesTaskMatchQueryFilter(
   return true;
 }
 
-export function useTasksCalendarQuery(month: number, year: number) {
-  const token = typeof window !== "undefined" ? getCookie("token") : null;
-
-  return useQuery<TaskCalendarData>({
-    queryKey: [...TASKS_CALENDAR_QUERY_KEY, { month, year }],
-    queryFn: () => taskService.getTasksCalendar(month, year),
-    enabled: !!token,
-    staleTime: 1000 * 60,
-    placeholderData: keepPreviousData,
-  });
-}
-
 export function useTaskAnalyticsQuery() {
   const token = typeof window !== "undefined" ? getCookie("token") : null;
 
@@ -87,7 +78,10 @@ export function useTaskDashboardQuery() {
   });
 }
 
-export function useKanbanTasksQuery(params?: GetTasksParams) {
+export function useKanbanTasksQuery(
+  params?: GetTasksParams,
+  enabled = true
+) {
   const token = typeof window !== "undefined" ? getCookie("token") : null;
   const page = params?.page ?? 1;
   const limit = params?.limit ?? DEFAULT_PAGE_LIMIT;
@@ -104,19 +98,23 @@ export function useKanbanTasksQuery(params?: GetTasksParams) {
   return useQuery<PaginatedTasksResult>({
     queryKey: [...KANBAN_TASKS_QUERY_KEY, normalizedParams],
     queryFn: () => taskService.getTasks(normalizedParams),
-    enabled: !!token,
+    enabled: !!token && enabled,
     staleTime: 1000 * 60 * 2,
     placeholderData: keepPreviousData,
   });
 }
 
-export function useDeletedTasksQuery(page = 1, limit = DEFAULT_PAGE_LIMIT) {
+export function useDeletedTasksQuery(
+  page = 1,
+  limit = DEFAULT_PAGE_LIMIT,
+  enabled = true
+) {
   const token = typeof window !== "undefined" ? getCookie("token") : null;
 
   return useQuery<PaginatedTasksResult>({
     queryKey: [...DELETED_TASKS_QUERY_KEY, { page, limit }],
     queryFn: () => taskService.getDeletedTasks({ page, limit }),
-    enabled: !!token,
+    enabled: !!token && enabled,
     staleTime: 1000 * 60 * 2,
     placeholderData: keepPreviousData,
   });
@@ -151,7 +149,8 @@ export function useCreateTaskMutation() {
         });
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -183,9 +182,22 @@ export function useUpdateTaskMutation() {
             };
           }
         );
+        queryClient.setQueriesData<CalendarDayData>(
+          { queryKey: CALENDAR_DAY_QUERY_KEY },
+          (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              tasks: prev.tasks.map((t) =>
+                t.id === updatedTask.id ? updatedTask : t
+              ),
+            };
+          }
+        );
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -205,8 +217,12 @@ export function useUpdateTaskStatusMutation() {
       taskService.updateTaskStatus(id, { status: toApiTaskStatus(status) }),
     onMutate: async ({ id, status }) => {
       await queryClient.cancelQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      await queryClient.cancelQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       const previousQueries = queryClient.getQueriesData<PaginatedTasksResult>({
         queryKey: KANBAN_TASKS_QUERY_KEY,
+      });
+      const previousDayQueries = queryClient.getQueriesData<CalendarDayData>({
+        queryKey: CALENDAR_DAY_QUERY_KEY,
       });
 
       queryClient.setQueriesData<PaginatedTasksResult>(
@@ -220,10 +236,24 @@ export function useUpdateTaskStatusMutation() {
         }
       );
 
-      return { previousQueries };
+      queryClient.setQueriesData<CalendarDayData>(
+        { queryKey: CALENDAR_DAY_QUERY_KEY },
+        (prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            tasks: prev.tasks.map((t) => (t.id === id ? { ...t, status } : t)),
+          };
+        }
+      );
+
+      return { previousQueries, previousDayQueries };
     },
     onError: (_err, _vars, context) => {
       context?.previousQueries?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      context?.previousDayQueries?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
     },
@@ -241,12 +271,25 @@ export function useUpdateTaskStatusMutation() {
             };
           }
         );
+        queryClient.setQueriesData<CalendarDayData>(
+          { queryKey: CALENDAR_DAY_QUERY_KEY },
+          (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              tasks: prev.tasks.map((t) =>
+                t.id === updatedTask.id ? updatedTask : t
+              ),
+            };
+          }
+        );
       }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -260,8 +303,12 @@ export function useDeleteTaskMutation() {
     mutationFn: (id: string) => taskService.deleteTask(id),
     onMutate: async (id: string) => {
       await queryClient.cancelQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      await queryClient.cancelQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       const previousQueries = queryClient.getQueriesData<PaginatedTasksResult>({
         queryKey: KANBAN_TASKS_QUERY_KEY,
+      });
+      const previousDayQueries = queryClient.getQueriesData<CalendarDayData>({
+        queryKey: CALENDAR_DAY_QUERY_KEY,
       });
 
       queryClient.setQueriesData<PaginatedTasksResult>(
@@ -282,17 +329,39 @@ export function useDeleteTaskMutation() {
         }
       );
 
-      return { previousQueries };
+      queryClient.setQueriesData<CalendarDayData>(
+        { queryKey: CALENDAR_DAY_QUERY_KEY },
+        (prev) => {
+          if (!prev) return prev;
+          const hadItem = prev.tasks.some((t) => t.id === id);
+          if (!hadItem) return prev;
+          const nextTasks = prev.tasks.filter((t) => t.id !== id);
+          return {
+            ...prev,
+            tasks: nextTasks,
+            summary: {
+              ...prev.summary,
+              tasksCount: nextTasks.length,
+            },
+          };
+        }
+      );
+
+      return { previousQueries, previousDayQueries };
     },
     onError: (_err, _id, context) => {
       context?.previousQueries?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      context?.previousDayQueries?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -339,7 +408,8 @@ export function useRestoreTaskMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: TASKS_CALENDAR_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
     },
@@ -395,6 +465,7 @@ export function useAddSubtaskMutation() {
         );
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
     },
   });
 }
@@ -413,40 +484,49 @@ export function useUpdateSubtaskMutation() {
       taskService.updateSubtask(taskId, subtaskId, payload),
     onMutate: async ({ taskId, subtaskId, payload }) => {
       await queryClient.cancelQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      await queryClient.cancelQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       const previousQueries = queryClient.getQueriesData<PaginatedTasksResult>({
         queryKey: KANBAN_TASKS_QUERY_KEY,
       });
+      const previousDayQueries = queryClient.getQueriesData<CalendarDayData>({
+        queryKey: CALENDAR_DAY_QUERY_KEY,
+      });
+
+      const applySubtaskPatch = (tasks: KanbanTask[]) =>
+        tasks.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                subtasks: t.subtasks.map((s) =>
+                  s.id === subtaskId
+                    ? {
+                        ...s,
+                        title: payload.title.trim(),
+                        done: payload.isCompleted,
+                      }
+                    : s
+                ),
+              }
+            : t
+        );
 
       queryClient.setQueriesData<PaginatedTasksResult>(
         { queryKey: KANBAN_TASKS_QUERY_KEY },
-        (prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            items: prev.items.map((t) =>
-              t.id === taskId
-                ? {
-                    ...t,
-                    subtasks: t.subtasks.map((s) =>
-                      s.id === subtaskId
-                        ? {
-                            ...s,
-                            title: payload.title.trim(),
-                            done: payload.isCompleted,
-                          }
-                        : s
-                    ),
-                  }
-                : t
-            ),
-          };
-        }
+        (prev) => (prev ? { ...prev, items: applySubtaskPatch(prev.items) } : prev)
       );
 
-      return { previousQueries };
+      queryClient.setQueriesData<CalendarDayData>(
+        { queryKey: CALENDAR_DAY_QUERY_KEY },
+        (prev) => (prev ? { ...prev, tasks: applySubtaskPatch(prev.tasks) } : prev)
+      );
+
+      return { previousQueries, previousDayQueries };
     },
     onError: (_err, _vars, context) => {
       context?.previousQueries?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      context?.previousDayQueries?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
     },
@@ -455,41 +535,54 @@ export function useUpdateSubtaskMutation() {
         const updatedTask = result.updatedTask;
         queryClient.setQueriesData<PaginatedTasksResult>(
           { queryKey: KANBAN_TASKS_QUERY_KEY },
-          (prev) => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              items: prev.items.map((t) =>
-                t.id === updatedTask.id ? updatedTask : t
-              ),
-            };
-          }
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  items: prev.items.map((t) =>
+                    t.id === updatedTask.id ? updatedTask : t
+                  ),
+                }
+              : prev
+        );
+        queryClient.setQueriesData<CalendarDayData>(
+          { queryKey: CALENDAR_DAY_QUERY_KEY },
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  tasks: prev.tasks.map((t) =>
+                    t.id === updatedTask.id ? updatedTask : t
+                  ),
+                }
+              : prev
         );
       } else if (result?.updatedSubtask) {
         const updatedSubtask = result.updatedSubtask;
+        const patch = (tasks: KanbanTask[]) =>
+          tasks.map((t) =>
+            t.id === taskId
+              ? {
+                  ...t,
+                  subtasks: t.subtasks.map((s) =>
+                    s.id === updatedSubtask.id ? updatedSubtask : s
+                  ),
+                }
+              : t
+          );
         queryClient.setQueriesData<PaginatedTasksResult>(
           { queryKey: KANBAN_TASKS_QUERY_KEY },
-          (prev) => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              items: prev.items.map((t) =>
-                t.id === taskId
-                  ? {
-                      ...t,
-                      subtasks: t.subtasks.map((s) =>
-                        s.id === updatedSubtask.id ? updatedSubtask : s
-                      ),
-                    }
-                  : t
-              ),
-            };
-          }
+          (prev) => (prev ? { ...prev, items: patch(prev.items) } : prev)
+        );
+        queryClient.setQueriesData<CalendarDayData>(
+          { queryKey: CALENDAR_DAY_QUERY_KEY },
+          (prev) => (prev ? { ...prev, tasks: patch(prev.tasks) } : prev)
         );
       }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
     },
   });
 }
@@ -507,32 +600,40 @@ export function useDeleteSubtaskMutation() {
       taskService.deleteSubtask(taskId, subtaskId),
     onMutate: async ({ taskId, subtaskId }) => {
       await queryClient.cancelQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      await queryClient.cancelQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       const previousQueries = queryClient.getQueriesData<PaginatedTasksResult>({
         queryKey: KANBAN_TASKS_QUERY_KEY,
       });
+      const previousDayQueries = queryClient.getQueriesData<CalendarDayData>({
+        queryKey: CALENDAR_DAY_QUERY_KEY,
+      });
+
+      const removeSubtask = (tasks: KanbanTask[]) =>
+        tasks.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                subtasks: t.subtasks.filter((s) => s.id !== subtaskId),
+              }
+            : t
+        );
 
       queryClient.setQueriesData<PaginatedTasksResult>(
         { queryKey: KANBAN_TASKS_QUERY_KEY },
-        (prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            items: prev.items.map((t) =>
-              t.id === taskId
-                ? {
-                    ...t,
-                    subtasks: t.subtasks.filter((s) => s.id !== subtaskId),
-                  }
-                : t
-            ),
-          };
-        }
+        (prev) => (prev ? { ...prev, items: removeSubtask(prev.items) } : prev)
+      );
+      queryClient.setQueriesData<CalendarDayData>(
+        { queryKey: CALENDAR_DAY_QUERY_KEY },
+        (prev) => (prev ? { ...prev, tasks: removeSubtask(prev.tasks) } : prev)
       );
 
-      return { previousQueries };
+      return { previousQueries, previousDayQueries };
     },
     onError: (_err, _vars, context) => {
       context?.previousQueries?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      context?.previousDayQueries?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
     },
@@ -540,20 +641,33 @@ export function useDeleteSubtaskMutation() {
       if (updatedTask) {
         queryClient.setQueriesData<PaginatedTasksResult>(
           { queryKey: KANBAN_TASKS_QUERY_KEY },
-          (prev) => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              items: prev.items.map((t) =>
-                t.id === updatedTask.id ? updatedTask : t
-              ),
-            };
-          }
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  items: prev.items.map((t) =>
+                    t.id === updatedTask.id ? updatedTask : t
+                  ),
+                }
+              : prev
+        );
+        queryClient.setQueriesData<CalendarDayData>(
+          { queryKey: CALENDAR_DAY_QUERY_KEY },
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  tasks: prev.tasks.map((t) =>
+                    t.id === updatedTask.id ? updatedTask : t
+                  ),
+                }
+              : prev
         );
       }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
     },
   });
 }

@@ -5,8 +5,6 @@ import {
   AlertTriangle,
   Bell,
   CheckCheck,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
   RefreshCw,
   Sparkles,
@@ -14,6 +12,7 @@ import {
 import { Tooltip } from "@/components/ui/tooltip";
 import NotificationDetailModal from "@/components/navbar/notification-detail-modal";
 import NotificationItemRow from "@/components/navbar/notification-item-row";
+import NotificationPaginationFooter from "@/components/navbar/notification-pagination-footer";
 import type {
   NotificationFilter,
   UseNotificationsDropdownReturn,
@@ -25,11 +24,13 @@ export type NotificationsDropdownViewProps = UseNotificationsDropdownReturn;
 
 export default function NotificationsDropdownView({
   containerRef,
+  listRef,
   open,
   filter,
   setFilter,
   notifications,
   pagination,
+  pageNumbers,
   unreadCount,
   deadlineSummary,
   isInitialLoading,
@@ -163,7 +164,10 @@ export default function NotificationsDropdownView({
             </div>
 
             {/* List Body */}
-            <div className="max-h-80 overflow-y-auto p-1.5">
+            <div
+              ref={listRef}
+              className="max-h-80 overflow-y-auto custom-scrollbar p-1.5"
+            >
               {isError ? (
                 <div className="py-8 px-4 flex flex-col items-center justify-center text-center gap-2">
                   <AlertTriangle className="h-5 w-5 text-red-500" />
@@ -222,37 +226,14 @@ export default function NotificationsDropdownView({
               )}
             </div>
 
-            {/* Compact Pagination Footer */}
-            {pagination.pages > 1 && (
-              <div className="flex items-center justify-between px-3 py-2 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40 text-[11px] text-zinc-500 dark:text-zinc-400">
-                <span className="font-medium">
-                  Page{" "}
-                  <strong className="text-zinc-800 dark:text-zinc-200">
-                    {pagination.page}
-                  </strong>{" "}
-                  / {pagination.pages}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={pagination.page <= 1 || isFetching}
-                    onClick={() => handlePageChange(pagination.page - 1)}
-                    aria-label="Previous notifications page"
-                    className="h-7 w-7 rounded-lg border border-zinc-200 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pagination.page >= pagination.pages || isFetching}
-                    onClick={() => handlePageChange(pagination.page + 1)}
-                    aria-label="Next notifications page"
-                    className="h-7 w-7 rounded-lg border border-zinc-200 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
+            {/* Pagination Footer */}
+            {!isInitialLoading && (
+              <NotificationPaginationFooter
+                pagination={pagination}
+                pageNumbers={pageNumbers}
+                isFetching={isFetching}
+                onPageChange={handlePageChange}
+              />
             )}
           </motion.div>
         )}

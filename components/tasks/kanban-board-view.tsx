@@ -6,9 +6,7 @@ import KanbanHeader from "@/components/tasks/kanban-header";
 import KanbanListView from "@/components/tasks/kanban-list-view";
 import { KanbanErrorBanner, KanbanSkeleton } from "@/components/tasks/kanban-states";
 import KanbanToolbar from "@/components/tasks/kanban-toolbar";
-import TaskCalendarPanel from "@/components/tasks/task-calendar-panel";
 import TaskModal from "@/components/tasks/task-modal";
-import TaskScopeBar from "@/components/tasks/task-scope-bar";
 import Pagination from "@/components/ui/pagination";
 import { KANBAN_COLUMNS } from "@/components/tasks/kanban-data";
 import type { UseKanbanBoardReturn } from "@/hooks/tasks/use-kanban-board";
@@ -17,27 +15,9 @@ export type KanbanBoardViewProps = UseKanbanBoardReturn;
 
 export default function KanbanBoardView({
   todayKey,
-  calendarMonth,
-  calendarYear,
-  calendarCells,
-  isCalendarLoading,
-  isCalendarFetching,
-  isCalendarOpen,
-  toggleCalendarOpen,
   scopeMode,
-  selectedDate,
-  isPastSelectedDate,
-  selectedDaySummary,
-  noDeadlineCount,
   activeScopeLabel,
   modalDefaultDeadline,
-  handlePrevMonth,
-  handleNextMonth,
-  handleSelectDate,
-  handleJumpToToday,
-  handleSelectNoDeadline,
-  handleSelectThisWeek,
-  handleSelectAllTasks,
   isFetching,
   isError,
   errorMessage,
@@ -108,42 +88,6 @@ export default function KanbanBoardView({
         completionRate={completionRate}
         onRefetch={handleRefetch}
         onCreateTask={() => openCreateModal("TODO")}
-      />
-
-      <TaskScopeBar
-        todayKey={todayKey}
-        scopeMode={scopeMode}
-        selectedDate={selectedDate}
-        noDeadlineCount={noDeadlineCount}
-        isCalendarOpen={isCalendarOpen}
-        onJumpToToday={handleJumpToToday}
-        onSelectNoDeadline={handleSelectNoDeadline}
-        onSelectThisWeek={handleSelectThisWeek}
-        onSelectAllTasks={handleSelectAllTasks}
-        onToggleCalendar={toggleCalendarOpen}
-      />
-
-      <TaskCalendarPanel
-        isOpen={isCalendarOpen}
-        todayKey={todayKey}
-        month={calendarMonth}
-        year={calendarYear}
-        cells={calendarCells}
-        isLoading={isCalendarLoading}
-        isFetching={isCalendarFetching}
-        scopeMode={scopeMode}
-        selectedDate={selectedDate}
-        isPastSelectedDate={isPastSelectedDate}
-        activeScopeLabel={activeScopeLabel}
-        selectedDaySummary={selectedDaySummary}
-        noDeadlineCount={noDeadlineCount}
-        currentTasks={filteredTasks}
-        onPrevMonth={handlePrevMonth}
-        onNextMonth={handleNextMonth}
-        onJumpToToday={handleJumpToToday}
-        onSelectDate={handleSelectDate}
-        onSelectNoDeadline={handleSelectNoDeadline}
-        onCreateForActiveScope={() => openCreateModal("TODO")}
       />
 
       <KanbanToolbar
