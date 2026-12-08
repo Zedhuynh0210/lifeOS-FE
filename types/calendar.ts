@@ -1,54 +1,5 @@
 import type { ApiTask, KanbanTask } from "@/types/task";
 
-export interface CalendarDayTasksSummary {
-  total: number;
-  todo: number;
-  inProgress: number;
-  inReview: number;
-  done: number;
-  overdue: number;
-}
-
-export interface CalendarDayHabitsSummary {
-  completed: number;
-  totalDaily: number;
-}
-
-export interface CalendarDayNotesSummary {
-  total: number;
-}
-
-export interface CalendarDaySummary {
-  tasks: CalendarDayTasksSummary;
-  habits: CalendarDayHabitsSummary;
-  notes: CalendarDayNotesSummary;
-}
-
-export interface UnifiedCalendarCell {
-  dateKey: string;
-  day: number;
-  inCurrentMonth: boolean;
-  isToday: boolean;
-  isSelected: boolean;
-  summary: CalendarDaySummary | null;
-}
-
-export interface CalendarMonthData {
-  month: number;
-  year: number;
-  noDeadlineTasksCount: number;
-  activeHabitsCount: number;
-  activeDailyHabitsCount: number;
-  totalNoteFolders: number;
-  days: Record<string, CalendarDaySummary>;
-}
-
-export interface CalendarMonthResponse {
-  success?: boolean;
-  data?: Partial<CalendarMonthData>;
-  message?: string;
-}
-
 export interface ApiCalendarHabit {
   _id: string;
   userId?: string;
@@ -144,11 +95,65 @@ export interface CalendarNoteFolder {
   status: string;
 }
 
+export type CalendarExpenseType = "INCOME" | "EXPENSE" | string;
+
+export interface ApiCalendarExpense {
+  _id: string;
+  userId?: string;
+  amount?: number;
+  type?: CalendarExpenseType;
+  categoryId?: string | null;
+  note?: string;
+  paymentMethod?: string;
+  transactionDate?: string;
+  status?: string;
+  deletedAt?: string | null;
+  createdAt?: string;
+}
+
+export interface CalendarExpenseItem {
+  id: string;
+  userId?: string;
+  amount: number;
+  type: CalendarExpenseType;
+  categoryId?: string | null;
+  note: string;
+  paymentMethod?: string;
+  transactionDate?: string;
+  status: string;
+  createdAt?: string;
+}
+
+export interface ApiCalendarExpenseCategory {
+  _id: string;
+  userId?: string;
+  name: string;
+  icon?: string;
+  color?: string;
+  type?: CalendarExpenseType;
+  status?: string;
+  deletedAt?: string | null;
+  createdAt?: string;
+}
+
+export interface CalendarExpenseCategory {
+  id: string;
+  name: string;
+  icon?: string;
+  color?: string;
+  type: CalendarExpenseType;
+  status: string;
+}
+
 export interface CalendarDaySummaryCounts {
   tasksCount: number;
   habitsTotal: number;
   habitsCompleted: number;
   notesCount: number;
+  expensesCount: number;
+  totalIncome: number;
+  totalExpense: number;
+  balance: number;
 }
 
 export interface ApiCalendarDayData {
@@ -158,6 +163,8 @@ export interface ApiCalendarDayData {
   habits?: ApiCalendarHabit[];
   notes?: ApiCalendarNote[];
   noteFolders?: ApiCalendarNoteFolder[];
+  expenses?: ApiCalendarExpense[];
+  categories?: ApiCalendarExpenseCategory[];
 }
 
 export interface CalendarDayData {
@@ -167,6 +174,8 @@ export interface CalendarDayData {
   habits: CalendarHabitItem[];
   notes: CalendarNoteItem[];
   noteFolders: CalendarNoteFolder[];
+  expenses: CalendarExpenseItem[];
+  categories: CalendarExpenseCategory[];
 }
 
 export interface CalendarDayResponse {

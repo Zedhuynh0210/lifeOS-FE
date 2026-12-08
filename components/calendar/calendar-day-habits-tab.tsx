@@ -52,8 +52,7 @@ export default function CalendarDayHabitsTab({
           </div>
           <div>
             <p className="text-sm font-bold text-zinc-900 dark:text-white">
-              Tiến độ thói quen trong ngày: {habitsCompleted}/{habitsTotal} (
-              {progress}%)
+              Daily habit progress: {habitsCompleted}/{habitsTotal} ({progress}%)
             </p>
             <div className="w-48 h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden mt-1.5">
               <div
@@ -69,7 +68,7 @@ export default function CalendarDayHabitsTab({
             href="/habits"
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition-colors"
           >
-            <span>Mở trang Habits</span>
+            <span>Open Habits</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         )}
@@ -78,7 +77,7 @@ export default function CalendarDayHabitsTab({
       {habits.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 py-12 text-center">
           <p className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">
-            Không có thói quen nào trong ngày này.
+            No habits scheduled for this day.
           </p>
         </div>
       ) : (
@@ -120,7 +119,7 @@ export default function CalendarDayHabitsTab({
                         : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
                     }`}
                   >
-                    {habit.isCheckedIn ? "Đã xong" : "Chưa xong"}
+                    {habit.isCheckedIn ? "Done" : "Pending"}
                   </span>
                 </div>
 

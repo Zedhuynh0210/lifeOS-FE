@@ -7,10 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { DEFAULT_PAGE_LIMIT } from "@/components/ui/pagination";
-import {
-  CALENDAR_DAY_QUERY_KEY,
-  CALENDAR_MONTH_QUERY_KEY,
-} from "@/hooks/queries/use-calendar-query";
+import { CALENDAR_DAY_QUERY_KEY } from "@/hooks/queries/use-calendar-query";
 import { taskService, toApiTaskStatus } from "@/services/task";
 import { getCookie } from "@/lib/cookies";
 import { toVnDateInputValue } from "@/lib/date";
@@ -149,7 +146,6 @@ export function useCreateTaskMutation() {
         });
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
@@ -196,7 +192,6 @@ export function useUpdateTaskMutation() {
         );
       }
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
@@ -288,7 +283,6 @@ export function useUpdateTaskStatusMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
@@ -360,7 +354,6 @@ export function useDeleteTaskMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });
@@ -408,7 +401,6 @@ export function useRestoreTaskMutation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: KANBAN_TASKS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_ANALYTICS_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: TASK_DASHBOARD_QUERY_KEY });

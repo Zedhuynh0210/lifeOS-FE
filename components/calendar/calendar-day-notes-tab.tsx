@@ -61,7 +61,7 @@ export default function CalendarDayNotesTab({
             }`}
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            <span>Tất cả ({notes.length})</span>
+            <span>All ({notes.length})</span>
           </button>
 
           {noteFolders.map((folder) => (
@@ -89,7 +89,7 @@ export default function CalendarDayNotesTab({
             href="/notes"
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition-colors"
           >
-            <span>Mở trang Notes</span>
+            <span>Open Notes</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         )}
@@ -98,7 +98,7 @@ export default function CalendarDayNotesTab({
       {notes.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 py-12 text-center">
           <p className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">
-            Không có ghi chú nào trong ngày này.
+            No notes for this day.
           </p>
         </div>
       ) : (
@@ -159,7 +159,8 @@ export default function CalendarDayNotesTab({
                   {note.attachments.length > 0 ? (
                     <span className="inline-flex items-center gap-1 font-medium text-zinc-500 dark:text-zinc-400">
                       <Paperclip className="h-3 w-3" />
-                      {note.attachments.length} tệp đính kèm
+                      {note.attachments.length}{" "}
+                      {note.attachments.length === 1 ? "attachment" : "attachments"}
                     </span>
                   ) : (
                     <span />

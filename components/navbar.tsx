@@ -85,7 +85,7 @@ export default function Navbar() {
   const isCalendarActive = isCalendarModalOpen;
   const calendarTooltip = customCalendarBadge
     ? `Calendar (${customCalendarBadge})`
-    : "Calendar (Hôm nay)";
+    : "Calendar (Today)";
   const [isScrolled, setIsScrolled] = useState(false);
   const [themeOverride, setThemeOverride] = useState<"light" | "dark" | null>(null);
   const [loggedOutLocally, setLoggedOutLocally] = useState(false);

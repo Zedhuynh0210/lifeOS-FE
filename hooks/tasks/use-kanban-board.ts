@@ -8,7 +8,6 @@ import { getApiErrorMessage } from "@/lib/axios";
 import { formatVnDateKeyToDisplay } from "@/lib/date";
 import { toApiTaskPriority, toIsoDeadline } from "@/services/task";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
-import { useCalendarMonthQuery } from "@/hooks/queries/use-calendar-query";
 import {
   useAddSubtaskMutation,
   useCreateTaskMutation,
@@ -70,8 +69,6 @@ export function useKanbanBoard() {
   const {
     todayKey,
     selectedDate,
-    calendarMonth,
-    calendarYear,
     taskScopeMode: scopeMode,
   } = useCalendarDateStore();
   const [page, setPage] = useState(1);
@@ -102,18 +99,12 @@ export function useKanbanBoard() {
   const {
     data: paginatedData,
     isLoading,
-    isFetching: isTasksFetching,
+    isFetching,
     fetchStatus,
     isError,
     error,
     refetch: refetchTasks,
   } = useKanbanTasksQuery(queryParams);
-
-  const {
-    data: calendarData,
-    isFetching: isCalendarFetching,
-    refetch: refetchCalendar,
-  } = useCalendarMonthQuery(calendarMonth, calendarYear);
 
   const createTaskMutation = useCreateTaskMutation();
   const updateTaskMutation = useUpdateTaskMutation();
@@ -159,22 +150,18 @@ export function useKanbanBoard() {
   // Delete Confirmation Modal
   const [deletingTask, setDeletingTask] = useState<KanbanTask | null>(null);
 
-  const noDeadlineCount = calendarData?.noDeadlineTasksCount ?? 0;
-
   const activeScopeLabel = useMemo(() => {
     if (scopeMode === "date") {
       const display = formatVnDateKeyToDisplay(selectedDate);
-      return selectedDate === todayKey
-        ? `Hôm nay • ${display}`
-        : `Ngày ${display}`;
+      return selectedDate === todayKey ? `Today • ${display}` : display;
     }
     if (scopeMode === "noDeadline") {
-      return "Chưa xếp lịch (No Date)";
+      return "Unscheduled (No Date)";
     }
     if (scopeMode === "week") {
-      return `Tuần (${formatVnDateKeyToDisplay(weekRange.startDate)} – ${formatVnDateKeyToDisplay(weekRange.endDate)})`;
+      return `Week (${formatVnDateKeyToDisplay(weekRange.startDate)} – ${formatVnDateKeyToDisplay(weekRange.endDate)})`;
     }
-    return "Tất cả công việc";
+    return "All Tasks";
   }, [scopeMode, selectedDate, todayKey, weekRange]);
 
   const isPastSelectedDate = scopeMode === "date" && selectedDate < todayKey;
@@ -213,7 +200,6 @@ export function useKanbanBoard() {
   const completionRate = totalCount
     ? Math.round((doneCount / totalCount) * 100)
     : 0;
-  const isFetching = isTasksFetching || isCalendarFetching;
   const isInitialLoading = isLoading && fetchStatus !== "idle";
   const isSubmitting =
     createTaskMutation.isPending ||
@@ -269,7 +255,6 @@ export function useKanbanBoard() {
 
   const handleRefetch = () => {
     refetchTasks();
-    refetchCalendar();
   };
 
   const handlePageChange = (nextPage: number) => {
@@ -284,7 +269,7 @@ export function useKanbanBoard() {
   const openCreateModal = (status: TaskStatus = "TODO") => {
     if (isPastSelectedDate) {
       handleJumpToToday();
-      toast.info("Ngày quá khứ không thể tạo task mới — đã chuyển về hôm nay");
+      toast.info("Cannot create tasks on past dates — switched to today");
     }
     setEditingTask(null);
     setModalDefaultStatus(status);
@@ -458,7 +443,7 @@ export function useKanbanBoard() {
   const openQuickAdd = (colId: TaskStatus) => {
     if (isPastSelectedDate) {
       handleJumpToToday();
-      toast.info("Ngày quá khứ không thể tạo task mới — đã chuyển về hôm nay");
+      toast.info("Cannot create tasks on past dates — switched to today");
     }
     setQuickAddCol(colId);
     setQuickAddTitle("");
@@ -552,7 +537,6 @@ export function useKanbanBoard() {
     scopeMode,
     selectedDate,
     isPastSelectedDate,
-    noDeadlineCount,
     activeScopeLabel,
     modalDefaultDeadline,
     handleJumpToToday,

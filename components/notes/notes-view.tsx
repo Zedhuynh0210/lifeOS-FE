@@ -43,7 +43,7 @@ export default function NotesView({
                     <ActiveDateBadge />
                   </div>
                   <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                    Ghi chú và thư mục kiến thức hiển thị theo ngày đang chọn trên Calendar.
+                    Browse notes and folders for the selected calendar date.
                   </p>
                 </div>
               </div>

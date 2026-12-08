@@ -77,25 +77,25 @@ export interface RecentTaskItem extends DashboardRecentTask {
 function abbreviateDayName(dayName: string): string {
   const normalized = dayName.trim().toLowerCase();
   if (normalized.includes("hai") || normalized === "monday" || normalized === "mon") {
-    return "T2";
+    return "Mon";
   }
   if (normalized.includes("ba") || normalized === "tuesday" || normalized === "tue") {
-    return "T3";
+    return "Tue";
   }
   if (normalized.includes("tư") || normalized.includes("tu") || normalized === "wednesday" || normalized === "wed") {
-    return "T4";
+    return "Wed";
   }
   if (normalized.includes("năm") || normalized.includes("nam") || normalized === "thursday" || normalized === "thu") {
-    return "T5";
+    return "Thu";
   }
   if (normalized.includes("sáu") || normalized.includes("sau") || normalized === "friday" || normalized === "fri") {
-    return "T6";
+    return "Fri";
   }
   if (normalized.includes("bảy") || normalized.includes("bay") || normalized === "saturday" || normalized === "sat") {
-    return "T7";
+    return "Sat";
   }
   if (normalized.includes("chủ") || normalized.includes("chu") || normalized === "sunday" || normalized === "sun") {
-    return "CN";
+    return "Sun";
   }
   return dayName.slice(0, 3) || "—";
 }

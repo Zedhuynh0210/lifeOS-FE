@@ -2,51 +2,19 @@ import apiClient from "@/lib/axios";
 import { mapApiTaskToKanban } from "@/services/task";
 import type {
   ApiCalendarDayData,
+  ApiCalendarExpense,
+  ApiCalendarExpenseCategory,
   ApiCalendarHabit,
   ApiCalendarNote,
   ApiCalendarNoteFolder,
   CalendarDayData,
   CalendarDayResponse,
-  CalendarDaySummary,
+  CalendarExpenseCategory,
+  CalendarExpenseItem,
   CalendarHabitItem,
-  CalendarMonthData,
-  CalendarMonthResponse,
   CalendarNoteFolder,
   CalendarNoteItem,
 } from "@/types/calendar";
-
-function normalizeDateKey(rawKey: string): string {
-  const match = rawKey.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (!match) return rawKey.trim();
-  const [, y, m, d] = match;
-  return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-}
-
-function normalizeDaySummary(raw: Record<string, unknown>): CalendarDaySummary {
-  const rawTasks = (raw.tasks ?? {}) as Record<string, unknown>;
-  const rawHabits = (raw.habits ?? {}) as Record<string, unknown>;
-  const rawNotes = (raw.notes ?? {}) as Record<string, unknown>;
-
-  const todo = Number(rawTasks.todo) || 0;
-  const inProgress = Number(rawTasks.inProgress) || 0;
-  const inReview = Number(rawTasks.inReview) || 0;
-  const done = Number(rawTasks.done ?? rawTasks.completed) || 0;
-  const overdue = Number(rawTasks.overdue) || 0;
-  const explicitTotal = Number(rawTasks.total ?? rawTasks.totalTasks) || 0;
-  const total =
-    explicitTotal > 0 ? explicitTotal : todo + inProgress + inReview + done;
-
-  return {
-    tasks: { total, todo, inProgress, inReview, done, overdue },
-    habits: {
-      completed: Number(rawHabits.completed) || 0,
-      totalDaily: Number(rawHabits.totalDaily) || 0,
-    },
-    notes: {
-      total: Number(rawNotes.total) || 0,
-    },
-  };
-}
 
 function mapCalendarHabit(h: ApiCalendarHabit): CalendarHabitItem {
   return {
@@ -95,49 +63,35 @@ function mapCalendarNoteFolder(f: ApiCalendarNoteFolder): CalendarNoteFolder {
   };
 }
 
+function mapCalendarExpense(e: ApiCalendarExpense): CalendarExpenseItem {
+  return {
+    id: e._id,
+    userId: e.userId,
+    amount: Number(e.amount) || 0,
+    type: (e.type || "EXPENSE").toUpperCase(),
+    categoryId: e.categoryId ?? null,
+    note: e.note || "",
+    paymentMethod: e.paymentMethod || undefined,
+    transactionDate: e.transactionDate,
+    status: (e.status || "ACTIVE").toUpperCase(),
+    createdAt: e.createdAt,
+  };
+}
+
+function mapCalendarExpenseCategory(
+  c: ApiCalendarExpenseCategory
+): CalendarExpenseCategory {
+  return {
+    id: c._id,
+    name: c.name,
+    icon: c.icon || undefined,
+    color: c.color || undefined,
+    type: (c.type || "EXPENSE").toUpperCase(),
+    status: (c.status || "ACTIVE").toUpperCase(),
+  };
+}
+
 export const calendarService = {
-  async getCalendarMonth(
-    month: number,
-    year: number
-  ): Promise<CalendarMonthData> {
-    const response = await apiClient.get<
-      CalendarMonthResponse | Partial<CalendarMonthData>
-    >("calendar", {
-      params: { month, year },
-    });
-    const resData = response.data;
-
-    let raw: Partial<CalendarMonthData> = {};
-    if (resData && typeof resData === "object" && "success" in resData) {
-      if (resData.success === false) {
-        throw new Error(resData.message || "Failed to load calendar");
-      }
-      raw = resData.data ?? {};
-    } else if (resData && typeof resData === "object") {
-      raw = resData as Partial<CalendarMonthData>;
-    }
-
-    const days: Record<string, CalendarDaySummary> = {};
-    if (raw.days && typeof raw.days === "object") {
-      for (const [dateKey, entry] of Object.entries(raw.days)) {
-        if (!entry || typeof entry !== "object") continue;
-        days[normalizeDateKey(dateKey)] = normalizeDaySummary(
-          entry as unknown as Record<string, unknown>
-        );
-      }
-    }
-
-    return {
-      month: Number(raw.month) || month,
-      year: Number(raw.year) || year,
-      noDeadlineTasksCount: Number(raw.noDeadlineTasksCount) || 0,
-      activeHabitsCount: Number(raw.activeHabitsCount) || 0,
-      activeDailyHabitsCount: Number(raw.activeDailyHabitsCount) || 0,
-      totalNoteFolders: Number(raw.totalNoteFolders) || 0,
-      days,
-    };
-  },
-
   async getCalendarDay(date: string): Promise<CalendarDayData> {
     const response = await apiClient.get<
       CalendarDayResponse | ApiCalendarDayData
@@ -192,6 +146,43 @@ export const calendarService = {
           .map(mapCalendarNoteFolder)
       : [];
 
+    const expenses = Array.isArray(raw.expenses)
+      ? raw.expenses
+          .filter(
+            (e) =>
+              (e.status || "").toUpperCase() !== "DELETED" && !e.deletedAt
+          )
+          .map(mapCalendarExpense)
+      : [];
+
+    const categories = Array.isArray(raw.categories)
+      ? raw.categories
+          .filter(
+            (c) =>
+              (c.status || "").toUpperCase() !== "DELETED" && !c.deletedAt
+          )
+          .map(mapCalendarExpenseCategory)
+      : [];
+
+    const computedIncome = expenses
+      .filter((e) => e.type === "INCOME")
+      .reduce((sum, e) => sum + e.amount, 0);
+    const computedExpense = expenses
+      .filter((e) => e.type !== "INCOME")
+      .reduce((sum, e) => sum + e.amount, 0);
+    const totalIncome =
+      typeof raw.summary?.totalIncome === "number"
+        ? raw.summary.totalIncome
+        : computedIncome;
+    const totalExpense =
+      typeof raw.summary?.totalExpense === "number"
+        ? raw.summary.totalExpense
+        : computedExpense;
+    const balance =
+      typeof raw.summary?.balance === "number"
+        ? raw.summary.balance
+        : totalIncome - totalExpense;
+
     return {
       date: raw.date || date,
       summary: {
@@ -201,11 +192,17 @@ export const calendarService = {
           Number(raw.summary?.habitsCompleted) ||
           habits.filter((h) => h.isCheckedIn).length,
         notesCount: Number(raw.summary?.notesCount) || notes.length,
+        expensesCount: Number(raw.summary?.expensesCount) || expenses.length,
+        totalIncome,
+        totalExpense,
+        balance,
       },
       tasks,
       habits,
       notes,
       noteFolders,
+      expenses,
+      categories,
     };
   },
 };

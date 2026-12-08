@@ -42,7 +42,7 @@ export default function HabitsView({
                     <ActiveDateBadge />
                   </div>
                   <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                    Theo dõi thói quen và tiến độ check-in theo ngày đang chọn trên Calendar.
+                    Track your daily habits and check-in progress for the selected calendar date.
                   </p>
                 </div>
               </div>

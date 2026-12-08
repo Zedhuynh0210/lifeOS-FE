@@ -223,7 +223,7 @@ function TaskModalInner({
       return;
     }
     if (!task && minDeadline && deadline && deadline < minDeadline) {
-      setError("Không thể chọn deadline trong quá khứ.");
+      setError("Deadline cannot be in the past.");
       return;
     }
 

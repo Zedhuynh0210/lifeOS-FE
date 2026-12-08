@@ -38,7 +38,7 @@ export default function KanbanHeader({
           </span>
         </div>
         <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          Chọn ngày trên lịch để quản lý công việc theo bảng Kanban — kéo thả để cập nhật trạng thái nhanh.
+          Manage your daily tasks on a Kanban board — drag and drop cards to update status quickly.
         </p>
       </div>
 
