@@ -22,7 +22,7 @@ export function mapApiNoteFolder(
     color: folder.color || "#6366f1",
     status: (folder.status || "ACTIVE").toUpperCase(),
     deletedAt: folder.deletedAt ?? null,
-    createdAt: folder.createdAt,
+    createdAt: folder.createdAt || new Date().toISOString(),
   };
 }
 

@@ -60,6 +60,8 @@ function mapCalendarNoteFolder(f: ApiCalendarNoteFolder): CalendarNoteFolder {
     name: f.name,
     color: f.color || undefined,
     status: (f.status || "ACTIVE").toUpperCase(),
+    deletedAt: f.deletedAt ?? null,
+    createdAt: f.createdAt,
   };
 }
 

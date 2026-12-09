@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/axios";
 import { getCookie } from "@/lib/cookies";
+import { toVnDateInputValue } from "@/lib/date";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
 import { useCalendarDayQuery } from "@/hooks/queries/use-calendar-query";
@@ -15,6 +16,7 @@ import {
   useRestoreNoteFolderMutation,
   useUpdateNoteFolderMutation,
 } from "@/hooks/queries/use-note-folders-query";
+import { calendarDateStore } from "@/store/calendar-date-store";
 import type {
   CalendarNoteFolder,
   CalendarNoteItem,
@@ -33,7 +35,8 @@ export function useNotesPage() {
   const hasToken = isMounted && !!getCookie("token");
   const isCheckingAuth = !isMounted || !hasToken;
 
-  const { selectedDate } = useCalendarDateStore();
+  const { selectedDate, todayKey } = useCalendarDateStore();
+  const isPastSelectedDate = selectedDate < todayKey;
   const foldersQuery = useNoteFoldersQuery(hasToken);
   const dayQuery = useCalendarDayQuery(selectedDate, hasToken);
   const createNoteFolderMutation = useCreateNoteFolderMutation();
@@ -70,8 +73,8 @@ export function useNotesPage() {
     }
   }, [isMounted, hasToken, router]);
 
-  // Server folders from GET /note-folders (fallback to calendar/day)
-  const folders = useMemo<CalendarNoteFolder[]>(() => {
+  // All active folders from GET /note-folders (fallback to calendar/day)
+  const allActiveFolders = useMemo<CalendarNoteFolder[]>(() => {
     const serverFolders =
       foldersQuery.data ?? dayQuery.data?.noteFolders ?? [];
     const mergedMap = new Map<string, CalendarNoteFolder>();
@@ -84,11 +87,11 @@ export function useNotesPage() {
   }, [foldersQuery.data, dayQuery.data]);
 
   const activeFolderIds = useMemo(
-    () => new Set(folders.map((f) => f.id)),
-    [folders]
+    () => new Set(allActiveFolders.map((f) => f.id)),
+    [allActiveFolders]
   );
 
-  // Merge server notes + local changes
+  // Merge server notes for selectedDate + local notes created on selectedDate
   const allNotes = useMemo<CalendarNoteItem[]>(() => {
     const serverNotes = dayQuery.data?.notes ?? [];
     const mergedMap = new Map<string, CalendarNoteItem>();
@@ -107,6 +110,8 @@ export function useNotesPage() {
     });
     localNotes.forEach((n) => {
       if (deletedNoteIds.includes(n.id)) return;
+      const noteDateKey = toVnDateInputValue(n.date);
+      if (noteDateKey && noteDateKey !== selectedDate) return;
       mergedMap.set(n.id, applyPatch(n));
     });
 
@@ -116,7 +121,30 @@ export function useNotesPage() {
       const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
       return timeB - timeA;
     });
-  }, [dayQuery.data, localNotes, updatedNotes, deletedNoteIds, activeFolderIds]);
+  }, [
+    dayQuery.data,
+    localNotes,
+    updatedNotes,
+    deletedNoteIds,
+    activeFolderIds,
+    selectedDate,
+  ]);
+
+  // Filter Note Folders strictly by the selected Calendar date
+  // (created on selectedDate OR containing notes scheduled on selectedDate)
+  const folders = useMemo<CalendarNoteFolder[]>(() => {
+    const folderIdsWithNotes = new Set<string>();
+    allNotes.forEach((n) => {
+      if (n.folderId) folderIdsWithNotes.add(n.folderId);
+    });
+
+    return allActiveFolders.filter((folder) => {
+      const folderDateKey = toVnDateInputValue(folder.createdAt);
+      if (folderDateKey === selectedDate) return true;
+      if (folderIdsWithNotes.has(folder.id)) return true;
+      return false;
+    });
+  }, [allActiveFolders, allNotes, selectedDate]);
 
   const activeNotes = useMemo(
     () => allNotes.filter((n) => !n.isArchived),
@@ -156,15 +184,27 @@ export function useNotesPage() {
     [folders.length, activeNotes, allNotes]
   );
 
-  const activeFolder = useMemo(() => {
-    if (scope.type !== "folder") return null;
-    return folders.find((f) => f.id === scope.folderId) ?? null;
+  const effectiveScope = useMemo<NoteWorkspaceScope>(() => {
+    if (
+      scope.type === "folder" &&
+      !folders.some((f) => f.id === scope.folderId)
+    ) {
+      return { type: "folders" };
+    }
+    return scope;
   }, [scope, folders]);
 
+  const activeFolder = useMemo(() => {
+    if (effectiveScope.type !== "folder") return null;
+    return folders.find((f) => f.id === effectiveScope.folderId) ?? null;
+  }, [effectiveScope, folders]);
+
   const scopedNotes = useMemo(() => {
-    switch (scope.type) {
+    switch (effectiveScope.type) {
       case "folder":
-        return activeNotes.filter((n) => n.folderId === scope.folderId);
+        return activeNotes.filter(
+          (n) => n.folderId === effectiveScope.folderId
+        );
       case "pinned":
         return activeNotes.filter((n) => n.isPinned);
       case "unfiled":
@@ -176,7 +216,7 @@ export function useNotesPage() {
       default:
         return activeNotes;
     }
-  }, [scope, activeNotes, allNotes]);
+  }, [effectiveScope, activeNotes, allNotes]);
 
   const availableTags = useMemo(() => {
     const set = new Set<string>();
@@ -224,8 +264,15 @@ export function useNotesPage() {
     setSelectedTag("all");
   };
 
-  // Folder CRUD
+  // Folder CRUD (guard past/non-today dates just like Tasks)
   const openCreateFolderModal = () => {
+    if (isPastSelectedDate) {
+      calendarDateStore.jumpToToday();
+      toast.info("Cannot create folders on past dates — switched to today");
+    } else if (selectedDate !== todayKey) {
+      calendarDateStore.jumpToToday();
+      toast.info("Folders are created on today's date — switched to today");
+    }
     setEditingFolder(null);
     setFolderModalOpen(true);
   };
@@ -277,9 +324,13 @@ export function useNotesPage() {
 
   // Note CRUD
   const defaultFolderIdForNewNote =
-    scope.type === "folder" ? scope.folderId : null;
+    effectiveScope.type === "folder" ? effectiveScope.folderId : null;
 
   const openCreateNoteModal = () => {
+    if (isPastSelectedDate) {
+      calendarDateStore.jumpToToday();
+      toast.info("Cannot create notes on past dates — switched to today");
+    }
     setEditingNote(null);
     setNoteModalOpen(true);
   };
@@ -435,7 +486,7 @@ export function useNotesPage() {
       (foldersQuery.isLoading && foldersQuery.fetchStatus !== "idle") ||
       (dayQuery.isLoading && dayQuery.fetchStatus !== "idle"),
     isFetching: foldersQuery.isFetching || dayQuery.isFetching,
-    scope,
+    scope: effectiveScope,
     activeFolder,
     folders,
     filteredFolders,
