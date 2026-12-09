@@ -43,7 +43,11 @@ apiClient.interceptors.request.use(
 
     // Nếu gửi FormData (ví dụ upload file), xóa Content-Type mặc định để trình duyệt tự thêm boundary
     if (config.data instanceof FormData && config.headers) {
-      delete config.headers['Content-Type'];
+      if (typeof config.headers.delete === 'function') {
+        config.headers.delete('Content-Type');
+      } else {
+        delete config.headers['Content-Type'];
+      }
     }
 
     return config;

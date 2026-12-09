@@ -5,31 +5,28 @@ import type {
 } from "@/types/calendar";
 import type { NoteWorkspaceScope } from "@/types/note";
 
-export function mergeDayNotes(
+export function mergeNotes(
   serverNotes: CalendarNoteItem[],
-  localNotes: CalendarNoteItem[],
   updatedNotes: Record<string, Partial<CalendarNoteItem>>,
   deletedNoteIds: string[],
-  activeFolderIds: Set<string>,
-  selectedDate: string
+  activeFolderIds: Set<string>
 ): CalendarNoteItem[] {
   const mergedMap = new Map<string, CalendarNoteItem>();
 
   const applyPatch = (note: CalendarNoteItem): CalendarNoteItem => {
     const patched = { ...note, ...(updatedNotes[note.id] ?? {}) };
-    if (patched.folderId && !activeFolderIds.has(patched.folderId)) {
+    if (
+      activeFolderIds.size > 0 &&
+      patched.folderId &&
+      !activeFolderIds.has(patched.folderId)
+    ) {
       return { ...patched, folderId: null };
     }
     return patched;
   };
 
   serverNotes.forEach((n) => {
-    if (!deletedNoteIds.includes(n.id)) mergedMap.set(n.id, applyPatch(n));
-  });
-  localNotes.forEach((n) => {
     if (deletedNoteIds.includes(n.id)) return;
-    const noteDateKey = toVnDateInputValue(n.date);
-    if (noteDateKey && noteDateKey !== selectedDate) return;
     mergedMap.set(n.id, applyPatch(n));
   });
 
@@ -97,16 +94,9 @@ export function computeFolderSummaries(activeNotes: CalendarNoteItem[]) {
 
 export function filterFoldersForDate(
   allActiveFolders: CalendarNoteFolder[],
-  allNotes: CalendarNoteItem[],
   selectedDate: string
 ): CalendarNoteFolder[] {
-  const folderIdsWithNotes = new Set<string>();
-  allNotes.forEach((n) => {
-    if (n.folderId) folderIdsWithNotes.add(n.folderId);
-  });
-
-  return allActiveFolders.filter((folder) => {
-    const folderDateKey = toVnDateInputValue(folder.createdAt);
-    return folderDateKey === selectedDate || folderIdsWithNotes.has(folder.id);
-  });
+  return allActiveFolders.filter(
+    (folder) => toVnDateInputValue(folder.createdAt) === selectedDate
+  );
 }

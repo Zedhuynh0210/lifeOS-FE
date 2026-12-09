@@ -17,9 +17,9 @@ interface NotesCollectionPanelProps {
   isLoading: boolean;
   hasActiveFilters: boolean;
   onCreateNote: () => void;
-  onOpenNote: (note: CalendarNoteItem) => void;
+  onViewNote: (note: CalendarNoteItem) => void;
+  onEditNote: (note: CalendarNoteItem) => void;
   onTogglePin: (note: CalendarNoteItem) => void;
-  onToggleArchive: (note: CalendarNoteItem) => void;
   onDeleteNote: (note: CalendarNoteItem) => void;
 }
 
@@ -31,9 +31,9 @@ export default function NotesCollectionPanel({
   isLoading,
   hasActiveFilters,
   onCreateNote,
-  onOpenNote,
+  onViewNote,
+  onEditNote,
   onTogglePin,
-  onToggleArchive,
   onDeleteNote,
 }: NotesCollectionPanelProps) {
   const folderMap = new Map(folders.map((f) => [f.id, f]));
@@ -87,7 +87,7 @@ export default function NotesCollectionPanel({
     <div
       className={
         displayMode === "grid"
-          ? "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+          ? "grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-3"
           : "flex flex-col gap-2.5"
       }
     >
@@ -97,9 +97,9 @@ export default function NotesCollectionPanel({
           note={note}
           folder={note.folderId ? (folderMap.get(note.folderId) ?? null) : null}
           displayMode={displayMode}
-          onOpen={onOpenNote}
+          onView={onViewNote}
+          onEdit={onEditNote}
           onTogglePin={onTogglePin}
-          onToggleArchive={onToggleArchive}
           onDelete={onDeleteNote}
         />
       ))}

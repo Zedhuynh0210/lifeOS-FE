@@ -1,6 +1,9 @@
+import type { PaginationMeta } from "@/components/ui/pagination";
 import type {
+  ApiCalendarNote,
   ApiCalendarNoteFolder,
   CalendarNoteAttachment,
+  CalendarNoteItem,
 } from "@/types/calendar";
 
 export interface GetNoteFoldersResponse {
@@ -43,6 +46,45 @@ export interface RestoreNoteFolderResponse {
   data?: ApiCalendarNoteFolder;
 }
 
+export interface GetNotesParams {
+  page?: number;
+  limit?: number;
+  date?: string;
+  folderId?: string;
+  status?: string;
+  isPinned?: boolean;
+  isArchived?: boolean;
+}
+
+export interface GetNotesResponse {
+  success?: boolean;
+  message?: string;
+  data?: ApiCalendarNote[];
+  pagination?: Partial<PaginationMeta>;
+}
+
+export interface PaginatedNotesResult {
+  items: CalendarNoteItem[];
+  pagination: PaginationMeta;
+}
+
+export interface CreateNotePayload {
+  title: string;
+  content?: string;
+  folderId?: string;
+  date?: string;
+  tags?: string[];
+  attachments?: CalendarNoteAttachment[];
+  isPinned?: boolean;
+  isArchived?: boolean;
+}
+
+export interface NoteMutationResponse {
+  success?: boolean;
+  message?: string;
+  data?: ApiCalendarNote;
+}
+
 export type NoteWorkspaceScope =
   | { type: "folders" }
   | { type: "all" }
@@ -66,6 +108,7 @@ export interface NoteFormPayload {
   isPinned: boolean;
   isArchived: boolean;
   attachments: CalendarNoteAttachment[];
+  pendingFiles?: File[];
 }
 
 export interface NoteDeleteTarget {

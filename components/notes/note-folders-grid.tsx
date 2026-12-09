@@ -3,22 +3,16 @@
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
-  FileText,
   FolderOpen,
   FolderPlus,
   Pencil,
-  Pin,
   Trash2,
 } from "lucide-react";
-import type {
-  CalendarNoteFolder,
-  CalendarNoteItem,
-} from "@/types/calendar";
+import type { CalendarNoteFolder } from "@/types/calendar";
 
 interface NoteFoldersGridProps {
   folders: CalendarNoteFolder[];
   folderNoteCounts: Record<string, number>;
-  folderPreviewNotes: Record<string, CalendarNoteItem[]>;
   isLoading: boolean;
   onOpenFolder: (folderId: string) => void;
   onCreateFolder: () => void;
@@ -29,7 +23,6 @@ interface NoteFoldersGridProps {
 export default function NoteFoldersGrid({
   folders,
   folderNoteCounts,
-  folderPreviewNotes,
   isLoading,
   onOpenFolder,
   onCreateFolder,
@@ -42,7 +35,7 @@ export default function NoteFoldersGrid({
         {[1, 2, 3].map((idx) => (
           <div
             key={idx}
-            className="h-44 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/60"
+            className="h-32 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/60"
           />
         ))}
       </div>
@@ -54,7 +47,6 @@ export default function NoteFoldersGrid({
       {folders.map((folder) => {
         const color = folder.color || "#6366f1";
         const count = folderNoteCounts[folder.id] ?? 0;
-        const previews = folderPreviewNotes[folder.id] ?? [];
 
         return (
           <motion.div
@@ -72,7 +64,7 @@ export default function NoteFoldersGrid({
                 onOpenFolder(folder.id);
               }
             }}
-            className="group relative overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-5 flex flex-col justify-between gap-4 hover:border-indigo-500/40 hover:shadow-md transition-all cursor-pointer text-left min-h-[184px]"
+            className="group relative overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-5 flex flex-col justify-between gap-4 hover:border-indigo-500/40 hover:shadow-md transition-all cursor-pointer text-left min-h-[132px]"
           >
             {/* Color Accent Strip */}
             <div
@@ -131,29 +123,6 @@ export default function NoteFoldersGrid({
               </div>
             </div>
 
-            {/* Preview Notes inside Folder */}
-            <div className="flex flex-col gap-1.5 flex-1 justify-center">
-              {previews.length === 0 ? (
-                <p className="text-xs text-zinc-400 dark:text-zinc-500 italic">
-                  Empty folder — click to add notes
-                </p>
-              ) : (
-                previews.map((note) => (
-                  <div
-                    key={note.id}
-                    className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300"
-                  >
-                    {note.isPinned ? (
-                      <Pin className="h-3 w-3 text-amber-500 shrink-0" />
-                    ) : (
-                      <FileText className="h-3 w-3 text-zinc-400 shrink-0" />
-                    )}
-                    <span className="truncate">{note.title}</span>
-                  </div>
-                ))
-              )}
-            </div>
-
             {/* Footer */}
             <div className="flex items-center justify-between pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
               <span>Open folder</span>
@@ -167,7 +136,7 @@ export default function NoteFoldersGrid({
       <button
         type="button"
         onClick={onCreateFolder}
-        className="min-h-[184px] rounded-2xl border-2 border-dashed border-zinc-300/90 dark:border-zinc-800 hover:border-indigo-500/60 dark:hover:border-indigo-500/50 bg-zinc-50/50 dark:bg-zinc-900/30 hover:bg-indigo-50/40 dark:hover:bg-indigo-500/[0.06] p-5 flex flex-col items-center justify-center gap-2.5 text-center transition-all cursor-pointer group"
+        className="min-h-[132px] rounded-2xl border-2 border-dashed border-zinc-300/90 dark:border-zinc-800 hover:border-indigo-500/60 dark:hover:border-indigo-500/50 bg-zinc-50/50 dark:bg-zinc-900/30 hover:bg-indigo-50/40 dark:hover:bg-indigo-500/[0.06] p-5 flex flex-col items-center justify-center gap-2 text-center transition-all cursor-pointer group"
       >
         <div className="h-11 w-11 rounded-xl bg-zinc-100 dark:bg-zinc-800 group-hover:bg-indigo-600 text-zinc-500 dark:text-zinc-400 group-hover:text-white flex items-center justify-center transition-colors">
           <FolderPlus className="h-5 w-5" />

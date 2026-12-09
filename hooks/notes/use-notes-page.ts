@@ -9,13 +9,14 @@ import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
 import { useCalendarDayQuery } from "@/hooks/queries/use-calendar-query";
 import { useNoteFoldersQuery } from "@/hooks/queries/use-note-folders-query";
+import { useNotesQuery } from "@/hooks/queries/use-notes-query";
 import { useNoteFolderActions } from "@/hooks/notes/use-note-folder-actions";
 import { useNoteItemsActions } from "@/hooks/notes/use-note-items-actions";
 import {
   computeFolderSummaries,
   filterFoldersForDate,
   filterScopedNotes,
-  mergeDayNotes,
+  mergeNotes,
   selectScopedNotes,
 } from "@/hooks/notes/notes-page-helpers";
 import type {
@@ -37,6 +38,7 @@ export function useNotesPage() {
   const { selectedDate, todayKey } = useCalendarDateStore();
   const isPastSelectedDate = selectedDate < todayKey;
   const foldersQuery = useNoteFoldersQuery(hasToken);
+  const notesQuery = useNotesQuery({ page: 1, limit: 100 }, hasToken);
   const dayQuery = useCalendarDayQuery(selectedDate, hasToken);
 
   const folderActions = useNoteFolderActions({
@@ -46,7 +48,6 @@ export function useNotesPage() {
   });
   const noteActions = useNoteItemsActions({
     selectedDate,
-    isPastSelectedDate,
   });
 
   const [scope, setScope] = useState<NoteWorkspaceScope>({ type: "folders" });
@@ -78,33 +79,43 @@ export function useNotesPage() {
 
   const allNotes = useMemo(
     () =>
-      mergeDayNotes(
-        dayQuery.data?.notes ?? [],
-        noteActions.localNotes,
+      mergeNotes(
+        notesQuery.data?.items ?? dayQuery.data?.notes ?? [],
         noteActions.updatedNotes,
         noteActions.deletedNoteIds,
-        activeFolderIds,
-        selectedDate
+        activeFolderIds
       ),
     [
+      notesQuery.data,
       dayQuery.data,
-      noteActions.localNotes,
       noteActions.updatedNotes,
       noteActions.deletedNoteIds,
       activeFolderIds,
-      selectedDate,
     ]
   );
 
+  const activeEditingNote = useMemo(() => {
+    if (!noteActions.editingNote) return null;
+    return (
+      allNotes.find((n) => n.id === noteActions.editingNote?.id) ??
+      noteActions.editingNote
+    );
+  }, [noteActions.editingNote, allNotes]);
+
+  const activeViewingNote = useMemo(() => {
+    if (!noteActions.viewingNote) return null;
+    return (
+      allNotes.find((n) => n.id === noteActions.viewingNote?.id) ??
+      noteActions.viewingNote
+    );
+  }, [noteActions.viewingNote, allNotes]);
+
   const folders = useMemo(
-    () => filterFoldersForDate(allActiveFolders, allNotes, selectedDate),
-    [allActiveFolders, allNotes, selectedDate]
+    () => filterFoldersForDate(allActiveFolders, selectedDate),
+    [allActiveFolders, selectedDate]
   );
 
-  const activeNotes = useMemo(
-    () => allNotes.filter((n) => !n.isArchived),
-    [allNotes]
-  );
+  const activeNotes = allNotes;
 
   const { folderNoteCounts, folderPreviewNotes } = useMemo(
     () => computeFolderSummaries(activeNotes),
@@ -176,8 +187,10 @@ export function useNotesPage() {
     selectedDate,
     isLoading:
       (foldersQuery.isLoading && foldersQuery.fetchStatus !== "idle") ||
+      (notesQuery.isLoading && notesQuery.fetchStatus !== "idle") ||
       (dayQuery.isLoading && dayQuery.fetchStatus !== "idle"),
-    isFetching: foldersQuery.isFetching || dayQuery.isFetching,
+    isFetching:
+      foldersQuery.isFetching || notesQuery.isFetching || dayQuery.isFetching,
     scope: effectiveScope,
     activeFolder,
     folders,
@@ -217,6 +230,7 @@ export function useNotesPage() {
     },
     handleRefresh: () => {
       foldersQuery.refetch();
+      notesQuery.refetch();
       dayQuery.refetch();
     },
     folderModalOpen: folderActions.folderModalOpen,
@@ -227,16 +241,21 @@ export function useNotesPage() {
     openEditFolderModal: folderActions.openEditFolderModal,
     closeFolderModal: folderActions.closeFolderModal,
     handleSaveFolder: folderActions.handleSaveFolder,
+    viewingNote: activeViewingNote,
+    openViewNoteModal: noteActions.openViewNoteModal,
+    closeViewNoteModal: noteActions.closeViewNoteModal,
     noteModalOpen: noteActions.noteModalOpen,
-    editingNote: noteActions.editingNote,
+    editingNote: activeEditingNote,
+    isSavingNote: noteActions.isSavingNote,
+    isUploadingAttachment: noteActions.isUploadingAttachment,
     defaultFolderIdForNewNote:
       effectiveScope.type === "folder" ? effectiveScope.folderId : null,
     openCreateNoteModal: noteActions.openCreateNoteModal,
     openEditNoteModal: noteActions.openEditNoteModal,
     closeNoteModal: noteActions.closeNoteModal,
     handleSaveNote: noteActions.handleSaveNote,
+    handleUploadAttachment: noteActions.handleUploadAttachment,
     handleTogglePinNote: noteActions.handleTogglePinNote,
-    handleToggleArchiveNote: noteActions.handleToggleArchiveNote,
     deleteTarget,
     requestDeleteFolder: (folder: CalendarNoteFolder) =>
       setDeleteTarget({
