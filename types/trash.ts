@@ -4,10 +4,17 @@ export type TrashItemType =
   | "task"
   | "notification"
   | "note"
+  | "note-folder"
   | "habit"
   | "expense";
 
-export type TrashCategory = "all" | TrashItemType;
+export type TrashCategory =
+  | "all"
+  | "task"
+  | "notification"
+  | "note"
+  | "habit"
+  | "expense";
 
 export interface TrashItem {
   id: string;
@@ -18,6 +25,7 @@ export interface TrashItem {
   deletedAt?: string | null;
   priority?: TaskPriority;
   notificationType?: string;
+  color?: string;
   tags?: string[];
   meta?: string;
 }

@@ -93,6 +93,8 @@ export interface CalendarNoteFolder {
   name: string;
   color?: string;
   status: string;
+  deletedAt?: string | null;
+  createdAt?: string;
 }
 
 export type CalendarExpenseType = "INCOME" | "EXPENSE" | string;

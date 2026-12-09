@@ -14,6 +14,7 @@ import {
   useDeleteSubtaskMutation,
   useDeleteTaskMutation,
   useKanbanTasksQuery,
+  useRestoreTaskMutation,
   useUpdateSubtaskMutation,
   useUpdateTaskMutation,
   useUpdateTaskStatusMutation,
@@ -110,6 +111,7 @@ export function useKanbanBoard() {
   const updateTaskMutation = useUpdateTaskMutation();
   const updateTaskStatusMutation = useUpdateTaskStatusMutation();
   const deleteTaskMutation = useDeleteTaskMutation();
+  const restoreTaskMutation = useRestoreTaskMutation();
   const addSubtaskMutation = useAddSubtaskMutation();
   const updateSubtaskMutation = useUpdateSubtaskMutation();
   const deleteSubtaskMutation = useDeleteSubtaskMutation();
@@ -338,15 +340,35 @@ export function useKanbanBoard() {
 
   const confirmDeleteTask = async () => {
     if (!deletingTask) return;
+    const targetId = deletingTask.id;
+    const targetTitle = deletingTask.title;
     const shouldStepBack =
       scopeMode === "all" && tasks.length <= 1 && page > 1;
     try {
-      await deleteTaskMutation.mutateAsync(deletingTask.id);
+      await deleteTaskMutation.mutateAsync(targetId);
       setDeletingTask(null);
       if (shouldStepBack) {
         setPage((prev) => Math.max(1, prev - 1));
       }
-      toast.success("Task deleted successfully");
+      toast.success(`"${targetTitle}" moved to Trash`, {
+        duration: 6000,
+        classNames: {
+          actionButton: "toast-restore-btn",
+        },
+        action: {
+          label: "Restore",
+          onClick: () => {
+            restoreTaskMutation
+              .mutateAsync(targetId)
+              .then(() => {
+                toast.success(`Restored "${targetTitle}"`);
+              })
+              .catch((err: unknown) => {
+                toast.error(getApiErrorMessage(err, "Failed to restore task"));
+              });
+          },
+        },
+      });
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to delete task"));
     }

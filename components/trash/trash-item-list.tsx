@@ -7,6 +7,7 @@ import {
   RotateCcw,
   ListTodo,
   FileText,
+  FolderOpen,
   Flame,
   Wallet,
   Clock,
@@ -36,6 +37,11 @@ const ITEM_TYPE_META: Record<
   note: {
     label: "Note",
     icon: FileText,
+    badge: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",
+  },
+  "note-folder": {
+    label: "Note Folder",
+    icon: FolderOpen,
     badge: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",
   },
   habit: {
@@ -128,9 +134,7 @@ export default function TrashItemList({
 
   if (items.length === 0) {
     const isUpcomingModule =
-      activeCategory === "note" ||
-      activeCategory === "habit" ||
-      activeCategory === "expense";
+      activeCategory === "habit" || activeCategory === "expense";
 
     return (
       <div className="rounded-2xl border border-dashed border-zinc-300/80 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 py-16 px-4 flex flex-col items-center justify-center text-center gap-3">
@@ -214,8 +218,14 @@ export default function TrashItemList({
               </div>
 
               <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 break-words">
-                  {item.title}
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 break-words flex items-center gap-2">
+                  {item.type === "note-folder" && item.color && (
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: item.color }}
+                    />
+                  )}
+                  <span>{item.title}</span>
                 </h3>
                 {item.description && (
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2">

@@ -18,6 +18,10 @@ import {
   useDeletedNotificationsQuery,
   useRestoreNotificationMutation,
 } from "@/hooks/queries/use-notifications-query";
+import {
+  useDeletedNoteFoldersQuery,
+  useRestoreNoteFolderMutation,
+} from "@/hooks/queries/use-note-folders-query";
 import type { TrashCategory, TrashItem } from "@/types/trash";
 
 export function useTrash() {
@@ -55,8 +59,19 @@ export function useTrash() {
     refetch: refetchNotifs,
   } = useDeletedNotificationsQuery(notificationPage, DEFAULT_PAGE_LIMIT);
 
+  const {
+    data: deletedNoteFoldersData,
+    isLoading: isNoteFoldersLoading,
+    isFetching: isNoteFoldersFetching,
+    fetchStatus: noteFoldersFetchStatus,
+    isError: isNoteFoldersError,
+    error: noteFoldersError,
+    refetch: refetchNoteFolders,
+  } = useDeletedNoteFoldersQuery(hasToken);
+
   const restoreTaskMutation = useRestoreTaskMutation();
   const restoreNotificationMutation = useRestoreNotificationMutation();
+  const restoreNoteFolderMutation = useRestoreNoteFolderMutation();
 
   const deletedTasks = useMemo(
     () => paginatedDeletedTasks?.items ?? [],
@@ -65,6 +80,10 @@ export function useTrash() {
   const deletedNotifications = useMemo(
     () => paginatedDeletedNotifications?.items ?? [],
     [paginatedDeletedNotifications]
+  );
+  const deletedNoteFolders = useMemo(
+    () => deletedNoteFoldersData ?? [],
+    [deletedNoteFoldersData]
   );
 
   const setActiveCategory = (category: TrashCategory) => {
@@ -105,23 +124,35 @@ export function useTrash() {
       notificationType: notif.type,
     }));
 
-    return [...taskItems, ...notifItems].sort((a, b) => {
+    const noteFolderItems: TrashItem[] = deletedNoteFolders.map((folder) => ({
+      id: folder.id,
+      type: "note-folder",
+      title: folder.name,
+      description:
+        "Note folder — restore to bring it back to your Notes workspace.",
+      status: "DELETED",
+      deletedAt: folder.deletedAt ?? folder.createdAt,
+      color: folder.color,
+    }));
+
+    return [...taskItems, ...notifItems, ...noteFolderItems].sort((a, b) => {
       const timeA = a.deletedAt ? new Date(a.deletedAt).getTime() : 0;
       const timeB = b.deletedAt ? new Date(b.deletedAt).getTime() : 0;
       return timeB - timeA;
     });
-  }, [deletedTasks, deletedNotifications]);
+  }, [deletedTasks, deletedNotifications, deletedNoteFolders]);
 
   const counts = useMemo<Record<TrashCategory, number>>(() => {
     const taskTotal = paginatedDeletedTasks?.pagination.total ?? deletedTasks.length;
     const notifTotal =
       paginatedDeletedNotifications?.pagination.total ??
       deletedNotifications.length;
+    const noteTotal = deletedNoteFolders.length;
     return {
-      all: taskTotal + notifTotal,
+      all: taskTotal + notifTotal + noteTotal,
       task: taskTotal,
       notification: notifTotal,
-      note: 0,
+      note: noteTotal,
       habit: 0,
       expense: 0,
     };
@@ -130,12 +161,19 @@ export function useTrash() {
     deletedTasks.length,
     paginatedDeletedNotifications,
     deletedNotifications.length,
+    deletedNoteFolders.length,
   ]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allItems.filter((item) => {
-      if (activeCategory !== "all" && item.type !== activeCategory) return false;
+      if (activeCategory !== "all") {
+        if (activeCategory === "note") {
+          if (item.type !== "note" && item.type !== "note-folder") return false;
+        } else if (item.type !== activeCategory) {
+          return false;
+        }
+      }
       if (!q) return true;
       const matchTitle = item.title.toLowerCase().includes(q);
       const matchDesc = (item.description || "").toLowerCase().includes(q);
@@ -178,16 +216,24 @@ export function useTrash() {
 
   const isInitialLoading =
     (isTasksLoading && tasksFetchStatus !== "idle") ||
-    (isNotifsLoading && notifsFetchStatus !== "idle");
-  const isFetching = isTasksFetching || isNotifsFetching;
+    (isNotifsLoading && notifsFetchStatus !== "idle") ||
+    (isNoteFoldersLoading && noteFoldersFetchStatus !== "idle");
+  const isFetching =
+    isTasksFetching || isNotifsFetching || isNoteFoldersFetching;
   const isError =
     (activeCategory === "task" && isTasksError) ||
     (activeCategory === "notification" && isNotifsError) ||
-    (activeCategory === "all" && isTasksError && isNotifsError);
+    (activeCategory === "note" && isNoteFoldersError) ||
+    (activeCategory === "all" &&
+      isTasksError &&
+      isNotifsError &&
+      isNoteFoldersError);
   const activeError =
     activeCategory === "notification"
       ? notifsError
-      : tasksError || notifsError;
+      : activeCategory === "note"
+        ? noteFoldersError
+        : tasksError || notifsError || noteFoldersError;
   const errorMessage =
     activeError instanceof Error
       ? activeError.message
@@ -196,6 +242,7 @@ export function useTrash() {
   const handleRefetch = () => {
     refetchTasks();
     refetchNotifs();
+    refetchNoteFolders();
   };
 
   const handlePageChange = (nextPage: number) => {
@@ -207,10 +254,16 @@ export function useTrash() {
   };
 
   const isRestoring =
-    restoreTaskMutation.isPending || restoreNotificationMutation.isPending;
+    restoreTaskMutation.isPending ||
+    restoreNotificationMutation.isPending ||
+    restoreNoteFolderMutation.isPending;
 
   const requestRestoreItem = (item: TrashItem) => {
-    if (item.type !== "task" && item.type !== "notification") {
+    if (
+      item.type !== "task" &&
+      item.type !== "notification" &&
+      item.type !== "note-folder"
+    ) {
       toast.info(
         `Restore for ${item.type} items will be enabled once its API is ready.`
       );
@@ -237,6 +290,9 @@ export function useTrash() {
       } else if (restoringTarget.type === "notification") {
         await restoreNotificationMutation.mutateAsync(restoringTarget.id);
         toast.success("Notification restored");
+      } else if (restoringTarget.type === "note-folder") {
+        await restoreNoteFolderMutation.mutateAsync(restoringTarget.id);
+        toast.success("Note folder restored");
       }
 
       setRestoringTarget(null);
@@ -249,7 +305,9 @@ export function useTrash() {
           err,
           restoringTarget.type === "notification"
             ? "Failed to restore notification"
-            : "Failed to restore task"
+            : restoringTarget.type === "note-folder"
+              ? "Failed to restore note folder"
+              : "Failed to restore task"
         )
       );
     } finally {
