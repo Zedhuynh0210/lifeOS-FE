@@ -4,6 +4,7 @@ import type { CalendarDayData, CalendarNoteItem } from "@/types/calendar";
 import type { PaginatedNotesResult } from "@/types/note";
 
 export const NOTES_QUERY_KEY = ["notes"] as const;
+export const DELETED_NOTES_QUERY_KEY = ["notes-deleted"] as const;
 
 export async function snapshotNoteCaches(queryClient: QueryClient) {
   await queryClient.cancelQueries({ queryKey: NOTES_QUERY_KEY });

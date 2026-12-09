@@ -74,6 +74,7 @@ export interface CalendarNoteItem {
   isPinned: boolean;
   isArchived: boolean;
   status: string;
+  deletedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

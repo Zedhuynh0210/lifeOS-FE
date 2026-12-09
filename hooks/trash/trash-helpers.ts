@@ -1,4 +1,7 @@
-import type { CalendarNoteFolder } from "@/types/calendar";
+import type {
+  CalendarNoteFolder,
+  CalendarNoteItem,
+} from "@/types/calendar";
 import type { NotificationItem } from "@/types/notification";
 import type { KanbanTask } from "@/types/task";
 import type { TrashCategory, TrashItem } from "@/types/trash";
@@ -6,7 +9,8 @@ import type { TrashCategory, TrashItem } from "@/types/trash";
 export function buildTrashItems(
   deletedTasks: KanbanTask[],
   deletedNotifications: NotificationItem[],
-  deletedNoteFolders: CalendarNoteFolder[]
+  deletedNoteFolders: CalendarNoteFolder[],
+  deletedNotes: CalendarNoteItem[]
 ): TrashItem[] {
   const taskItems: TrashItem[] = deletedTasks.map((task) => ({
     id: task.id,
@@ -40,11 +44,23 @@ export function buildTrashItems(
     color: folder.color,
   }));
 
-  return [...taskItems, ...notifItems, ...noteFolderItems].sort((a, b) => {
-    const timeA = a.deletedAt ? new Date(a.deletedAt).getTime() : 0;
-    const timeB = b.deletedAt ? new Date(b.deletedAt).getTime() : 0;
-    return timeB - timeA;
-  });
+  const noteItems: TrashItem[] = deletedNotes.map((note) => ({
+    id: note.id,
+    type: "note",
+    title: note.title,
+    description: note.content || undefined,
+    status: "DELETED",
+    deletedAt: note.deletedAt ?? note.updatedAt ?? note.createdAt,
+    tags: note.tags,
+  }));
+
+  return [...taskItems, ...notifItems, ...noteFolderItems, ...noteItems].sort(
+    (a, b) => {
+      const timeA = a.deletedAt ? new Date(a.deletedAt).getTime() : 0;
+      const timeB = b.deletedAt ? new Date(b.deletedAt).getTime() : 0;
+      return timeB - timeA;
+    }
+  );
 }
 
 export function filterTrashItems(

@@ -9,6 +9,8 @@ import NoteDetailModal from "@/components/notes/note-detail-modal";
 import NoteEditorModal from "@/components/notes/note-editor-modal";
 import NoteFolderModal from "@/components/notes/note-folder-modal";
 import NoteFoldersGrid from "@/components/notes/note-folders-grid";
+import NoteMoveFolderModal from "@/components/notes/note-move-folder-modal";
+import NotesBulkMoveBar from "@/components/notes/notes-bulk-move-bar";
 import NotesCollectionPanel from "@/components/notes/notes-collection-panel";
 import NotesHeader from "@/components/notes/notes-header";
 import NotesToolbar from "@/components/notes/notes-toolbar";
@@ -23,7 +25,7 @@ export default function NotesView(props: NotesViewProps) {
     isFetching,
     scope,
     activeFolder,
-    folders,
+    allFolders,
     filteredFolders,
     folderNoteCounts,
     filteredNotes,
@@ -41,8 +43,11 @@ export default function NotesView(props: NotesViewProps) {
     handleRefresh,
   } = props;
 
-  const folderMap = new Map(folders.map((f) => [f.id, f]));
+  const folderMap = new Map(allFolders.map((f) => [f.id, f]));
   const isFoldersOverview = scope.type === "folders";
+  const activeFolderTotalNotes = activeFolder
+    ? (folderNoteCounts[activeFolder.id] ?? 0)
+    : 0;
 
   const scopeTitle =
     scope.type === "folders"
@@ -116,7 +121,36 @@ export default function NotesView(props: NotesViewProps) {
                     onDisplayModeChange={setDisplayMode}
                     hasActiveFilters={hasActiveFilters}
                     onClearFilters={clearFilters}
+                    canBulkMove={!isFoldersOverview && filteredNotes.length > 0}
+                    isSelectionMode={props.isSelectionMode}
+                    onToggleSelectionMode={props.toggleSelectionMode}
+                    onMoveAllInFolder={
+                      activeFolder && activeFolderTotalNotes > 0
+                        ? () =>
+                            props.openMoveFolderNotes(
+                              activeFolder,
+                              activeFolderTotalNotes
+                            )
+                        : undefined
+                    }
                   />
+
+                  {!isFoldersOverview && props.isSelectionMode && (
+                    <NotesBulkMoveBar
+                      selectedCount={props.selectedNoteIds.length}
+                      totalVisibleCount={filteredNotes.length}
+                      onSelectAll={() =>
+                        props.selectAllVisibleNotes(
+                          filteredNotes.map((n) => n.id)
+                        )
+                      }
+                      onClearSelection={props.clearSelectedNotes}
+                      onMoveSelected={() =>
+                        props.openMoveSelectedNotes(activeFolder?.id ?? null)
+                      }
+                      onCancel={props.exitSelectionMode}
+                    />
+                  )}
 
                   {/* Main Body */}
                   {isFoldersOverview ? (
@@ -127,19 +161,24 @@ export default function NotesView(props: NotesViewProps) {
                       onOpenFolder={handleOpenFolder}
                       onCreateFolder={props.openCreateFolderModal}
                       onEditFolder={props.openEditFolderModal}
+                      onMoveFolderNotes={props.openMoveFolderNotes}
                       onDeleteFolder={props.requestDeleteFolder}
                     />
                   ) : (
                     <NotesCollectionPanel
                       scopeTitle={scopeTitle}
                       notes={filteredNotes}
-                      folders={folders}
+                      folders={allFolders}
                       displayMode={displayMode}
                       isLoading={isLoading}
                       hasActiveFilters={hasActiveFilters}
+                      isSelectionMode={props.isSelectionMode}
+                      selectedNoteIds={props.selectedNoteIds}
+                      onToggleSelectNote={props.toggleNoteSelection}
                       onCreateNote={props.openCreateNoteModal}
                       onViewNote={props.openViewNoteModal}
                       onEditNote={props.openEditNoteModal}
+                      onMoveNote={props.openMoveSingleNote}
                       onTogglePin={props.handleTogglePinNote}
                       onDeleteNote={props.requestDeleteNote}
                     />
@@ -166,6 +205,7 @@ export default function NotesView(props: NotesViewProps) {
               ? (folderMap.get(props.viewingNote.folderId) ?? null)
               : null
           }
+          onMoveNote={props.openMoveSingleNote}
           onClose={props.closeViewNoteModal}
         />
 
@@ -173,13 +213,22 @@ export default function NotesView(props: NotesViewProps) {
           open={props.noteModalOpen}
           note={props.editingNote}
           defaultFolderId={props.defaultFolderIdForNewNote}
-          folders={folders}
+          folders={allFolders}
           isSubmitting={props.isSavingNote}
           isUploadingAttachment={props.isUploadingAttachment}
           onClose={props.closeNoteModal}
           onSave={props.handleSaveNote}
           onUploadAttachment={props.handleUploadAttachment}
           onDelete={props.requestDeleteNote}
+        />
+
+        <NoteMoveFolderModal
+          target={props.moveTarget}
+          folders={allFolders}
+          folderNoteCounts={folderNoteCounts}
+          isSubmitting={props.isMovingNotes}
+          onClose={props.closeMoveModal}
+          onConfirm={props.handleConfirmMove}
         />
 
         <NoteDeleteModal

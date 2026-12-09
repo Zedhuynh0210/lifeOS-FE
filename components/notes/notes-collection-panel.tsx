@@ -16,9 +16,13 @@ interface NotesCollectionPanelProps {
   displayMode: NotesDisplayMode;
   isLoading: boolean;
   hasActiveFilters: boolean;
+  isSelectionMode: boolean;
+  selectedNoteIds: string[];
+  onToggleSelectNote: (noteId: string) => void;
   onCreateNote: () => void;
   onViewNote: (note: CalendarNoteItem) => void;
   onEditNote: (note: CalendarNoteItem) => void;
+  onMoveNote: (note: CalendarNoteItem) => void;
   onTogglePin: (note: CalendarNoteItem) => void;
   onDeleteNote: (note: CalendarNoteItem) => void;
 }
@@ -30,13 +34,18 @@ export default function NotesCollectionPanel({
   displayMode,
   isLoading,
   hasActiveFilters,
+  isSelectionMode,
+  selectedNoteIds,
+  onToggleSelectNote,
   onCreateNote,
   onViewNote,
   onEditNote,
+  onMoveNote,
   onTogglePin,
   onDeleteNote,
 }: NotesCollectionPanelProps) {
   const folderMap = new Map(folders.map((f) => [f.id, f]));
+  const selectedSet = new Set(selectedNoteIds);
 
   if (isLoading) {
     return (
@@ -97,8 +106,12 @@ export default function NotesCollectionPanel({
           note={note}
           folder={note.folderId ? (folderMap.get(note.folderId) ?? null) : null}
           displayMode={displayMode}
+          isSelectionMode={isSelectionMode}
+          isSelected={selectedSet.has(note.id)}
+          onToggleSelect={onToggleSelectNote}
           onView={onViewNote}
           onEdit={onEditNote}
+          onMove={onMoveNote}
           onTogglePin={onTogglePin}
           onDelete={onDeleteNote}
         />

@@ -3,11 +3,17 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/axios";
+import { toVnDateInputValue } from "@/lib/date";
 import {
   useCreateNoteMutation,
   useToggleNotePinMutation,
+  useUpdateNoteMutation,
   useUploadNoteAttachmentMutation,
 } from "@/hooks/queries/use-notes-query";
+import {
+  useDeleteNoteMutation,
+  useRestoreNoteMutation,
+} from "@/hooks/queries/use-note-trash-query";
 import type { CalendarNoteItem } from "@/types/calendar";
 import type { NoteFormPayload } from "@/types/note";
 
@@ -19,13 +25,11 @@ export function useNoteItemsActions({
   selectedDate,
 }: UseNoteItemsActionsParams) {
   const createNoteMutation = useCreateNoteMutation();
+  const updateNoteMutation = useUpdateNoteMutation();
   const uploadAttachmentMutation = useUploadNoteAttachmentMutation();
   const toggleNotePinMutation = useToggleNotePinMutation();
-
-  const [updatedNotes, setUpdatedNotes] = useState<
-    Record<string, Partial<CalendarNoteItem>>
-  >({});
-  const [deletedNoteIds, setDeletedNoteIds] = useState<string[]>([]);
+  const deleteNoteMutation = useDeleteNoteMutation();
+  const restoreNoteMutation = useRestoreNoteMutation();
 
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<CalendarNoteItem | null>(null);
@@ -59,22 +63,27 @@ export function useNoteItemsActions({
     payload: NoteFormPayload,
     existingId?: string
   ) => {
-    const now = new Date().toISOString();
-
     if (existingId) {
-      setUpdatedNotes((prev) => ({
-        ...prev,
-        [existingId]: {
-          title: payload.title,
-          content: payload.content,
-          folderId: payload.folderId,
-          tags: payload.tags,
-          isPinned: payload.isPinned,
-          updatedAt: now,
-        },
-      }));
-      toast.success("Note saved");
-      closeNoteModal();
+      const noteDate =
+        toVnDateInputValue(editingNote?.date) || selectedDate || undefined;
+
+      try {
+        await updateNoteMutation.mutateAsync({
+          id: existingId,
+          payload: {
+            title: payload.title,
+            content: payload.content,
+            folderId: payload.folderId ?? null,
+            ...(noteDate ? { date: noteDate } : {}),
+            tags: payload.tags,
+          },
+        });
+        toast.success("Note updated successfully");
+        closeNoteModal();
+      } catch (err: unknown) {
+        toast.error(getApiErrorMessage(err, "Failed to update note"));
+        throw err;
+      }
       return;
     }
 
@@ -174,26 +183,44 @@ export function useNoteItemsActions({
     );
   };
 
-  const deleteLocalNote = (id: string) => {
-    setDeletedNoteIds((prev) => [...prev, id]);
+  const deleteNoteWithUndo = async (id: string, title: string) => {
+    await deleteNoteMutation.mutateAsync(id);
     if (editingNote?.id === id) {
       closeNoteModal();
     }
     if (viewingNote?.id === id) {
       closeViewNoteModal();
     }
-    toast.success("Note deleted");
+    toast.success(`"${title}" moved to Trash`, {
+      duration: 6000,
+      classNames: { actionButton: "toast-restore-btn" },
+      action: {
+        label: "Restore",
+        onClick: () => {
+          restoreNoteMutation
+            .mutateAsync(id)
+            .then(() => {
+              toast.success(`Restored "${title}"`);
+            })
+            .catch((err: unknown) => {
+              toast.error(getApiErrorMessage(err, "Failed to restore note"));
+            });
+        },
+      },
+    });
   };
 
   return {
-    updatedNotes,
-    deletedNoteIds,
     viewingNote,
     openViewNoteModal,
     closeViewNoteModal,
     noteModalOpen,
     editingNote,
-    isSavingNote: createNoteMutation.isPending || isBatchUploading,
+    isSavingNote:
+      createNoteMutation.isPending ||
+      updateNoteMutation.isPending ||
+      isBatchUploading,
+    isDeletingNote: deleteNoteMutation.isPending,
     isUploadingAttachment:
       uploadAttachmentMutation.isPending || isBatchUploading,
     openCreateNoteModal,
@@ -202,6 +229,6 @@ export function useNoteItemsActions({
     handleSaveNote,
     handleUploadAttachment,
     handleTogglePinNote,
-    deleteLocalNote,
+    deleteNoteWithUndo,
   };
 }

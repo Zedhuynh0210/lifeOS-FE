@@ -7,27 +7,23 @@ import type { NoteWorkspaceScope } from "@/types/note";
 
 export function mergeNotes(
   serverNotes: CalendarNoteItem[],
-  updatedNotes: Record<string, Partial<CalendarNoteItem>>,
-  deletedNoteIds: string[],
   activeFolderIds: Set<string>
 ): CalendarNoteItem[] {
   const mergedMap = new Map<string, CalendarNoteItem>();
 
-  const applyPatch = (note: CalendarNoteItem): CalendarNoteItem => {
-    const patched = { ...note, ...(updatedNotes[note.id] ?? {}) };
+  const normalizeFolder = (note: CalendarNoteItem): CalendarNoteItem => {
     if (
       activeFolderIds.size > 0 &&
-      patched.folderId &&
-      !activeFolderIds.has(patched.folderId)
+      note.folderId &&
+      !activeFolderIds.has(note.folderId)
     ) {
-      return { ...patched, folderId: null };
+      return { ...note, folderId: null };
     }
-    return patched;
+    return note;
   };
 
   serverNotes.forEach((n) => {
-    if (deletedNoteIds.includes(n.id)) return;
-    mergedMap.set(n.id, applyPatch(n));
+    mergedMap.set(n.id, normalizeFolder(n));
   });
 
   return Array.from(mergedMap.values()).sort((a, b) => {

@@ -1,8 +1,12 @@
 import apiClient from "@/lib/axios";
+import { DEFAULT_PAGE_LIMIT } from "@/components/ui/pagination";
 import {
-  DEFAULT_PAGE_LIMIT,
-  normalizePagination,
-} from "@/components/ui/pagination";
+  extractNoteObject,
+  extractPaginatedNotes,
+  extractSingleNote,
+  mapApiNote,
+  normalizeAttachment,
+} from "@/services/note-normalizers";
 import type {
   ApiCalendarNote,
   CalendarNoteAttachment,
@@ -12,104 +16,20 @@ import type {
   CreateNotePayload,
   GetNotesParams,
   GetNotesResponse,
+  MoveNotesFolderPayload,
+  MoveNotesFolderResult,
   NoteMutationResponse,
   PaginatedNotesResult,
+  UpdateNotePayload,
 } from "@/types/note";
+
+export { mapApiNote };
 
 export const MAX_NOTE_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10MB
 
 export interface UploadAttachmentResult {
   updatedNote?: CalendarNoteItem;
   uploadedAttachment?: CalendarNoteAttachment;
-}
-
-function extractFolderId(folderId: unknown): string | null {
-  if (typeof folderId === "string" && folderId.trim()) return folderId.trim();
-  if (folderId && typeof folderId === "object" && "_id" in folderId) {
-    const rawId = (folderId as { _id?: unknown })._id;
-    return typeof rawId === "string" && rawId.trim() ? rawId.trim() : null;
-  }
-  return null;
-}
-
-function normalizeAttachment(raw: unknown): CalendarNoteAttachment | null {
-  if (!raw || typeof raw !== "object") return null;
-  const item = raw as Record<string, unknown>;
-  const fileUrl = String(
-    item.fileUrl ?? item.url ?? item.secure_url ?? item.path ?? ""
-  ).trim();
-  const fileName = String(
-    item.fileName ??
-      item.filename ??
-      item.originalName ??
-      item.originalname ??
-      item.name ??
-      "Attachment"
-  ).trim();
-  const rawType = item.fileType ?? item.mimetype ?? item.mimeType ?? item.type;
-  const fileType = typeof rawType === "string" && rawType.trim() ? rawType : undefined;
-
-  if (!fileUrl && !fileName) return null;
-  return { fileName: fileName || "Attachment", fileUrl, fileType };
-}
-
-function normalizeAttachments(raw: unknown): CalendarNoteAttachment[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map(normalizeAttachment)
-    .filter((item): item is CalendarNoteAttachment => item !== null);
-}
-
-export function mapApiNote(note: ApiCalendarNote): CalendarNoteItem {
-  const id =
-    note._id ||
-    ("id" in note && typeof (note as { id?: unknown }).id === "string"
-      ? String((note as { id?: unknown }).id)
-      : "");
-
-  return {
-    id,
-    userId: note.userId,
-    title: note.title,
-    content: note.content || "",
-    folderId: extractFolderId(note.folderId),
-    date: note.date,
-    tags: Array.isArray(note.tags) ? note.tags.filter(Boolean) : [],
-    attachments: normalizeAttachments(note.attachments),
-    isPinned: Boolean(note.isPinned),
-    isArchived: Boolean(note.isArchived),
-    status: (note.status || "ACTIVE").toUpperCase(),
-    createdAt: note.createdAt,
-    updatedAt: note.updatedAt,
-  };
-}
-
-function extractNoteObject(raw: unknown): CalendarNoteItem | null {
-  if (!raw || typeof raw !== "object") return null;
-  const obj = raw as Record<string, unknown>;
-  if (typeof obj._id === "string" || typeof obj.id === "string") {
-    if ("title" in obj || "attachments" in obj) {
-      return mapApiNote(obj as unknown as ApiCalendarNote);
-    }
-  }
-  if (obj.note && typeof obj.note === "object") {
-    return extractNoteObject(obj.note);
-  }
-  return null;
-}
-
-function extractSingleNote(
-  resData: NoteMutationResponse | ApiCalendarNote,
-  fallbackError: string
-): CalendarNoteItem | null {
-  if (resData && typeof resData === "object" && "success" in resData) {
-    if (resData.success === false) {
-      throw new Error(resData.message || fallbackError);
-    }
-    return extractNoteObject(resData.data);
-  }
-
-  return extractNoteObject(resData);
 }
 
 export const noteService = {
@@ -135,41 +55,17 @@ export const noteService = {
       "notes",
       { params: queryParams }
     );
-    const payload = response.data;
 
-    if (
-      payload &&
-      !Array.isArray(payload) &&
-      typeof payload === "object" &&
-      payload.success === false
-    ) {
-      throw new Error(payload.message || "Failed to fetch notes");
-    }
-
-    const rawList = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payload?.data)
-        ? payload.data
-        : [];
-
-    const items = rawList
-      .filter(
-        (n) =>
-          Boolean(n?._id) &&
-          (n.status || "ACTIVE").toUpperCase() !== "DELETED" &&
-          !n.deletedAt
-      )
-      .map(mapApiNote);
-
-    const rawPagination =
-      !Array.isArray(payload) && payload?.pagination
-        ? payload.pagination
-        : undefined;
-
-    return {
-      items,
-      pagination: normalizePagination(rawPagination, items.length, page, limit),
-    };
+    return extractPaginatedNotes(
+      response.data,
+      page,
+      limit,
+      (n) =>
+        Boolean(n?._id) &&
+        (n.status || "ACTIVE").toUpperCase() !== "DELETED" &&
+        !n.deletedAt,
+      "Failed to fetch notes"
+    );
   },
 
   async createNote(
@@ -191,6 +87,25 @@ export const noteService = {
     >("notes", body);
 
     return extractSingleNote(response.data, "Failed to create note");
+  },
+
+  async updateNote(
+    id: string,
+    payload: UpdateNotePayload
+  ): Promise<CalendarNoteItem | null> {
+    const body: UpdateNotePayload = {
+      title: payload.title.trim(),
+      content: payload.content ?? "",
+      ...(payload.folderId !== undefined ? { folderId: payload.folderId } : {}),
+      ...(payload.date ? { date: payload.date } : {}),
+      tags: payload.tags ?? [],
+    };
+
+    const response = await apiClient.put<
+      NoteMutationResponse | ApiCalendarNote
+    >(`notes/${encodeURIComponent(id)}`, body);
+
+    return extractSingleNote(response.data, "Failed to update note");
   },
 
   async uploadAttachment(
@@ -253,5 +168,92 @@ export const noteService = {
     >(`notes/${encodeURIComponent(id)}/pin`, { isPinned });
 
     return extractSingleNote(response.data, "Failed to update pin status");
+  },
+
+  async moveNotesToFolder(
+    payload: MoveNotesFolderPayload
+  ): Promise<MoveNotesFolderResult> {
+    const body: MoveNotesFolderPayload = {
+      ...(payload.noteIds && payload.noteIds.length > 0
+        ? { noteIds: payload.noteIds }
+        : {}),
+      ...(payload.sourceFolderId
+        ? { sourceFolderId: payload.sourceFolderId }
+        : {}),
+      targetFolderId: payload.targetFolderId ?? null,
+    };
+
+    const response = await apiClient.patch<Record<string, unknown>>(
+      "notes/move-folder",
+      body
+    );
+    const resData = response.data;
+
+    if (
+      resData &&
+      typeof resData === "object" &&
+      "success" in resData &&
+      resData.success === false
+    ) {
+      throw new Error(
+        typeof resData.message === "string"
+          ? resData.message
+          : "Failed to move notes"
+      );
+    }
+
+    const data =
+      resData && typeof resData === "object" && "data" in resData
+        ? (resData.data as Record<string, unknown> | undefined)
+        : undefined;
+
+    const rawCount =
+      data?.modifiedCount ??
+      data?.movedCount ??
+      data?.count ??
+      payload.noteIds?.length ??
+      0;
+
+    return {
+      movedCount: Number.isFinite(Number(rawCount)) ? Number(rawCount) : 0,
+      targetFolderId: payload.targetFolderId ?? null,
+      message: typeof resData?.message === "string" ? resData.message : undefined,
+    };
+  },
+
+  async getDeletedNotes(
+    page = 1,
+    limit = 100
+  ): Promise<PaginatedNotesResult> {
+    const response = await apiClient.get<GetNotesResponse | ApiCalendarNote[]>(
+      "notes",
+      { params: { status: "DELETED", page, limit } }
+    );
+
+    return extractPaginatedNotes(
+      response.data,
+      page,
+      limit,
+      (n) =>
+        Boolean(n?._id) &&
+        ((n.status || "").toUpperCase() === "DELETED" || Boolean(n.deletedAt)),
+      "Failed to fetch deleted notes"
+    );
+  },
+
+  async deleteNote(id: string): Promise<CalendarNoteItem | null> {
+    const response = await apiClient.delete<
+      NoteMutationResponse | ApiCalendarNote
+    >(`notes/${encodeURIComponent(id)}`);
+
+    return extractSingleNote(response.data, "Failed to delete note");
+  },
+
+  async restoreNote(id: string): Promise<CalendarNoteItem | null> {
+    const response = await apiClient.patch<
+      NoteMutationResponse | ApiCalendarNote
+    >(`notes/${encodeURIComponent(id)}/restore`);
+
+    return extractSingleNote(response.data, "Failed to restore note");
   },
 };

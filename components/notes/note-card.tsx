@@ -2,8 +2,10 @@
 
 import { motion } from "framer-motion";
 import {
+  Check,
   Clock,
   FileText,
+  FolderInput,
   Paperclip,
   Pencil,
   Pin,
@@ -20,8 +22,12 @@ interface NoteCardProps {
   note: CalendarNoteItem;
   folder: CalendarNoteFolder | null;
   displayMode: NotesDisplayMode;
+  isSelectionMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (noteId: string) => void;
   onView: (note: CalendarNoteItem) => void;
   onEdit: (note: CalendarNoteItem) => void;
+  onMove: (note: CalendarNoteItem) => void;
   onTogglePin: (note: CalendarNoteItem) => void;
   onDelete: (note: CalendarNoteItem) => void;
 }
@@ -30,13 +36,25 @@ export default function NoteCard({
   note,
   folder,
   displayMode,
+  isSelectionMode = false,
+  isSelected = false,
+  onToggleSelect,
   onView,
   onEdit,
+  onMove,
   onTogglePin,
   onDelete,
 }: NoteCardProps) {
   const accentColor = folder?.color || "#6366f1";
   const timeLabel = formatVnDateTime(note.updatedAt || note.createdAt);
+
+  const handleCardActivate = () => {
+    if (isSelectionMode && onToggleSelect) {
+      onToggleSelect(note.id);
+      return;
+    }
+    onView(note);
+  };
 
   const renderActionButtons = (compact = false) => {
     const btnPad = compact ? "p-1 rounded-full" : "p-1.5 rounded-lg";
@@ -55,6 +73,18 @@ export default function NoteCard({
           className={`${btnPad} text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-500/12 transition-colors cursor-pointer`}
         >
           <Pencil className={iconSize} />
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMove(note);
+          }}
+          aria-label={`Move note ${note.title} to another folder`}
+          title="Move to folder"
+          className={`${btnPad} text-zinc-500 dark:text-zinc-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-sky-500/12 transition-colors cursor-pointer`}
+        >
+          <FolderInput className={iconSize} />
         </button>
         <button
           type="button"
@@ -97,20 +127,33 @@ export default function NoteCard({
         transition={{ duration: 0.16 }}
         role="button"
         tabIndex={0}
-        onClick={() => onView(note)}
+        onClick={handleCardActivate}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            onView(note);
+            handleCardActivate();
           }
         }}
         className={`group relative rounded-2xl border bg-white/80 dark:bg-zinc-900/60 hover:border-indigo-500/45 hover:shadow-xs px-4 py-3 flex items-center justify-between gap-3 transition-all cursor-pointer ${
-          note.isPinned
-            ? "border-amber-300/80 dark:border-amber-500/35"
-            : "border-zinc-200/80 dark:border-zinc-800/80"
+          isSelected
+            ? "border-indigo-500 bg-indigo-500/[0.06] ring-2 ring-indigo-500/20"
+            : note.isPinned
+              ? "border-amber-300/80 dark:border-amber-500/35"
+              : "border-zinc-200/80 dark:border-zinc-800/80"
         }`}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
+          {isSelectionMode && (
+            <span
+              className={`h-5 w-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                isSelected
+                  ? "bg-indigo-600 border-indigo-600 text-white"
+                  : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900"
+              }`}
+            >
+              {isSelected && <Check className="h-3.5 w-3.5" />}
+            </span>
+          )}
           <div
             className="h-9 w-9 rounded-xl border flex items-center justify-center shrink-0"
             style={{
@@ -141,7 +184,7 @@ export default function NoteCard({
             </div>
           </div>
         </div>
-        {renderActionButtons(false)}
+        {!isSelectionMode && renderActionButtons(false)}
       </motion.article>
     );
   }
@@ -154,19 +197,34 @@ export default function NoteCard({
       transition={{ duration: 0.16 }}
       role="button"
       tabIndex={0}
-      onClick={() => onView(note)}
+      onClick={handleCardActivate}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onView(note);
+          handleCardActivate();
         }
       }}
-      className="group relative rounded-2xl px-2.5 pt-8 pb-3 flex flex-col items-center text-center gap-2.5 hover:bg-zinc-200/45 dark:hover:bg-zinc-800/35 transition-colors cursor-pointer select-none"
+      className={`group relative rounded-2xl px-2.5 pt-8 pb-3 flex flex-col items-center text-center gap-2.5 transition-colors cursor-pointer select-none ${
+        isSelected
+          ? "bg-indigo-500/12 ring-2 ring-indigo-500/40"
+          : "hover:bg-zinc-200/45 dark:hover:bg-zinc-800/35"
+      }`}
     >
-      {/* Floating compact action pill above the file on hover */}
-      <div className="absolute top-1 left-1/2 -translate-x-1/2 z-10 rounded-full bg-white/95 dark:bg-zinc-900/95 border border-zinc-200/90 dark:border-zinc-700/80 shadow-md shadow-black/10 dark:shadow-black/40 backdrop-blur-md px-1 py-0.5 opacity-95 sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 focus-within:opacity-100 focus-within:translate-y-0 transition-all duration-150">
-        {renderActionButtons(true)}
-      </div>
+      {isSelectionMode ? (
+        <span
+          className={`absolute top-2 right-2 z-10 h-5 w-5 rounded-md border flex items-center justify-center transition-colors ${
+            isSelected
+              ? "bg-indigo-600 border-indigo-600 text-white shadow-xs"
+              : "border-zinc-300 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95"
+          }`}
+        >
+          {isSelected && <Check className="h-3.5 w-3.5" />}
+        </span>
+      ) : (
+        <div className="absolute top-1 left-1/2 -translate-x-1/2 z-10 rounded-full bg-white/95 dark:bg-zinc-900/95 border border-zinc-200/90 dark:border-zinc-700/80 shadow-md shadow-black/10 dark:shadow-black/40 backdrop-blur-md px-1 py-0.5 opacity-95 sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 focus-within:opacity-100 focus-within:translate-y-0 transition-all duration-150">
+          {renderActionButtons(true)}
+        </div>
+      )}
 
       {/* Pure Document File Illustration */}
       <div className="relative transition-transform duration-200 group-hover:-translate-y-0.5">

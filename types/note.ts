@@ -79,10 +79,39 @@ export interface CreateNotePayload {
   isArchived?: boolean;
 }
 
+export interface UpdateNotePayload {
+  title: string;
+  content?: string;
+  folderId?: string | null;
+  date?: string;
+  tags?: string[];
+}
+
 export interface NoteMutationResponse {
   success?: boolean;
   message?: string;
   data?: ApiCalendarNote;
+}
+
+export interface MoveNotesFolderPayload {
+  noteIds?: string[];
+  sourceFolderId?: string;
+  targetFolderId: string | null;
+}
+
+export interface MoveNotesFolderResult {
+  movedCount: number;
+  targetFolderId: string | null;
+  message?: string;
+}
+
+export interface MoveNotesTarget {
+  mode: "notes" | "folder";
+  noteIds?: string[];
+  sourceFolderId?: string | null;
+  title: string;
+  subtitle: string;
+  count: number;
 }
 
 export type NoteWorkspaceScope =

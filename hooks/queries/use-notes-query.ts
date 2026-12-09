@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { DEFAULT_PAGE_LIMIT } from "@/components/ui/pagination";
 import { CALENDAR_DAY_QUERY_KEY } from "@/hooks/queries/use-calendar-query";
+import { NOTE_FOLDERS_QUERY_KEY } from "@/hooks/queries/use-note-folders-query";
 import {
   NOTES_QUERY_KEY,
   invalidateNoteQueries,
@@ -21,7 +22,9 @@ import type { CalendarDayData } from "@/types/calendar";
 import type {
   CreateNotePayload,
   GetNotesParams,
+  MoveNotesFolderPayload,
   PaginatedNotesResult,
+  UpdateNotePayload,
 } from "@/types/note";
 
 export { NOTES_QUERY_KEY };
@@ -108,6 +111,55 @@ export function useCreateNoteMutation() {
   });
 }
 
+export interface UpdateNoteVariables {
+  id: string;
+  payload: UpdateNotePayload;
+}
+
+export function useUpdateNoteMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, payload }: UpdateNoteVariables) =>
+      noteService.updateNote(id, payload),
+    onMutate: async ({ id, payload }) => {
+      const snapshot = await snapshotNoteCaches(queryClient);
+      const now = new Date().toISOString();
+
+      mapNotesInCaches(queryClient, (notes) =>
+        notes.map((n) =>
+          n.id === id
+            ? {
+                ...n,
+                title: payload.title.trim(),
+                content: payload.content ?? n.content,
+                folderId:
+                  payload.folderId !== undefined ? payload.folderId : n.folderId,
+                date: payload.date ?? n.date,
+                tags: payload.tags ?? n.tags,
+                updatedAt: now,
+              }
+            : n
+        )
+      );
+
+      return snapshot;
+    },
+    onError: (_err, _vars, context) => restoreNoteCaches(queryClient, context),
+    onSuccess: (updatedNote) => {
+      if (updatedNote) {
+        mapNotesInCaches(queryClient, (notes) =>
+          notes.map((n) => (n.id === updatedNote.id ? updatedNote : n))
+        );
+      }
+    },
+    onSettled: () => {
+      invalidateNoteQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: NOTE_FOLDERS_QUERY_KEY });
+    },
+  });
+}
+
 export interface UploadNoteAttachmentVariables {
   noteId: string;
   file: File;
@@ -167,5 +219,41 @@ export function useToggleNotePinMutation() {
       }
     },
     onSettled: () => invalidateNoteQueries(queryClient),
+  });
+}
+
+export function useMoveNotesFolderMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: MoveNotesFolderPayload) =>
+      noteService.moveNotesToFolder(payload),
+    onMutate: async (payload) => {
+      const snapshot = await snapshotNoteCaches(queryClient);
+      const idSet =
+        payload.noteIds && payload.noteIds.length > 0
+          ? new Set(payload.noteIds)
+          : null;
+
+      mapNotesInCaches(queryClient, (notes) =>
+        notes.map((note) => {
+          const matchesIds = idSet ? idSet.has(note.id) : false;
+          const matchesSourceFolder =
+            !idSet &&
+            payload.sourceFolderId &&
+            note.folderId === payload.sourceFolderId;
+
+          if (!matchesIds && !matchesSourceFolder) return note;
+          return { ...note, folderId: payload.targetFolderId ?? null };
+        })
+      );
+
+      return snapshot;
+    },
+    onError: (_err, _vars, context) => restoreNoteCaches(queryClient, context),
+    onSettled: () => {
+      invalidateNoteQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: NOTE_FOLDERS_QUERY_KEY });
+    },
   });
 }

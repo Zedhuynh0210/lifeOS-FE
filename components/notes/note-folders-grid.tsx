@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
+  FolderInput,
   FolderOpen,
   FolderPlus,
   Pencil,
@@ -17,6 +18,7 @@ interface NoteFoldersGridProps {
   onOpenFolder: (folderId: string) => void;
   onCreateFolder: () => void;
   onEditFolder: (folder: CalendarNoteFolder) => void;
+  onMoveFolderNotes: (folder: CalendarNoteFolder, count: number) => void;
   onDeleteFolder: (folder: CalendarNoteFolder) => void;
 }
 
@@ -27,6 +29,7 @@ export default function NoteFoldersGrid({
   onOpenFolder,
   onCreateFolder,
   onEditFolder,
+  onMoveFolderNotes,
   onDeleteFolder,
 }: NoteFoldersGridProps) {
   if (isLoading) {
@@ -96,6 +99,20 @@ export default function NoteFoldersGrid({
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
+                {count > 0 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onMoveFolderNotes(folder, count);
+                    }}
+                    aria-label={`Move all notes from ${folder.name}`}
+                    title="Move all notes to another folder"
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-sky-500/10 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-all cursor-pointer"
+                  >
+                    <FolderInput className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={(e) => {

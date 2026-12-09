@@ -22,6 +22,10 @@ import {
   useDeletedNoteFoldersQuery,
   useRestoreNoteFolderMutation,
 } from "@/hooks/queries/use-note-folders-query";
+import {
+  useDeletedNotesQuery,
+  useRestoreNoteMutation,
+} from "@/hooks/queries/use-note-trash-query";
 import { buildTrashItems, filterTrashItems } from "@/hooks/trash/trash-helpers";
 import type { TrashCategory, TrashItem } from "@/types/trash";
 
@@ -46,10 +50,12 @@ export function useTrash() {
     DEFAULT_PAGE_LIMIT
   );
   const noteFoldersQuery = useDeletedNoteFoldersQuery(hasToken);
+  const deletedNotesQuery = useDeletedNotesQuery(1, 100, hasToken);
 
   const restoreTaskMutation = useRestoreTaskMutation();
   const restoreNotificationMutation = useRestoreNotificationMutation();
   const restoreNoteFolderMutation = useRestoreNoteFolderMutation();
+  const restoreNoteMutation = useRestoreNoteMutation();
 
   const deletedTasks = useMemo(
     () => tasksQuery.data?.items ?? [],
@@ -63,6 +69,10 @@ export function useTrash() {
     () => noteFoldersQuery.data ?? [],
     [noteFoldersQuery.data]
   );
+  const deletedNotes = useMemo(
+    () => deletedNotesQuery.data?.items ?? [],
+    [deletedNotesQuery.data]
+  );
 
   useEffect(() => {
     if (isMounted && !hasToken) {
@@ -71,15 +81,23 @@ export function useTrash() {
   }, [isMounted, hasToken, router]);
 
   const allItems = useMemo(
-    () => buildTrashItems(deletedTasks, deletedNotifications, deletedNoteFolders),
-    [deletedTasks, deletedNotifications, deletedNoteFolders]
+    () =>
+      buildTrashItems(
+        deletedTasks,
+        deletedNotifications,
+        deletedNoteFolders,
+        deletedNotes
+      ),
+    [deletedTasks, deletedNotifications, deletedNoteFolders, deletedNotes]
   );
 
   const counts = useMemo<Record<TrashCategory, number>>(() => {
     const taskTotal = tasksQuery.data?.pagination.total ?? deletedTasks.length;
     const notifTotal =
       notifsQuery.data?.pagination.total ?? deletedNotifications.length;
-    const noteTotal = deletedNoteFolders.length;
+    const notesItemTotal =
+      deletedNotesQuery.data?.pagination.total ?? deletedNotes.length;
+    const noteTotal = deletedNoteFolders.length + notesItemTotal;
     return {
       all: taskTotal + notifTotal + noteTotal,
       task: taskTotal,
@@ -94,6 +112,8 @@ export function useTrash() {
     notifsQuery.data,
     deletedNotifications.length,
     deletedNoteFolders.length,
+    deletedNotesQuery.data,
+    deletedNotes.length,
   ]);
 
   const filteredItems = useMemo(
@@ -137,13 +157,17 @@ export function useTrash() {
     activeCategory === "notification"
       ? notifsQuery.error
       : activeCategory === "note"
-        ? noteFoldersQuery.error
-        : tasksQuery.error || notifsQuery.error || noteFoldersQuery.error;
+        ? noteFoldersQuery.error || deletedNotesQuery.error
+        : tasksQuery.error ||
+          notifsQuery.error ||
+          noteFoldersQuery.error ||
+          deletedNotesQuery.error;
 
   const isRestoring =
     restoreTaskMutation.isPending ||
     restoreNotificationMutation.isPending ||
-    restoreNoteFolderMutation.isPending;
+    restoreNoteFolderMutation.isPending ||
+    restoreNoteMutation.isPending;
 
   const confirmRestoreItem = async () => {
     if (!restoringTarget) return;
@@ -160,21 +184,23 @@ export function useTrash() {
       } else if (restoringTarget.type === "note-folder") {
         await restoreNoteFolderMutation.mutateAsync(restoringTarget.id);
         toast.success("Note folder restored");
+      } else if (restoringTarget.type === "note") {
+        await restoreNoteMutation.mutateAsync(restoringTarget.id);
+        toast.success("Note restored");
       }
 
       setRestoringTarget(null);
       if (shouldStepBack) setPage((prev) => Math.max(1, prev - 1));
     } catch (err: unknown) {
-      toast.error(
-        getApiErrorMessage(
-          err,
-          restoringTarget.type === "notification"
-            ? "Failed to restore notification"
-            : restoringTarget.type === "note-folder"
-              ? "Failed to restore note folder"
-              : "Failed to restore task"
-        )
-      );
+      const fallbackMsg =
+        restoringTarget.type === "notification"
+          ? "Failed to restore notification"
+          : restoringTarget.type === "note-folder"
+            ? "Failed to restore note folder"
+            : restoringTarget.type === "note"
+              ? "Failed to restore note"
+              : "Failed to restore task";
+      toast.error(getApiErrorMessage(err, fallbackMsg));
     } finally {
       setRestoringId(null);
     }
@@ -185,19 +211,24 @@ export function useTrash() {
     isInitialLoading:
       (tasksQuery.isLoading && tasksQuery.fetchStatus !== "idle") ||
       (notifsQuery.isLoading && notifsQuery.fetchStatus !== "idle") ||
-      (noteFoldersQuery.isLoading && noteFoldersQuery.fetchStatus !== "idle"),
+      (noteFoldersQuery.isLoading && noteFoldersQuery.fetchStatus !== "idle") ||
+      (deletedNotesQuery.isLoading && deletedNotesQuery.fetchStatus !== "idle"),
     isFetching:
       tasksQuery.isFetching ||
       notifsQuery.isFetching ||
-      noteFoldersQuery.isFetching,
+      noteFoldersQuery.isFetching ||
+      deletedNotesQuery.isFetching,
     isError:
       (activeCategory === "task" && tasksQuery.isError) ||
       (activeCategory === "notification" && notifsQuery.isError) ||
-      (activeCategory === "note" && noteFoldersQuery.isError) ||
+      (activeCategory === "note" &&
+        noteFoldersQuery.isError &&
+        deletedNotesQuery.isError) ||
       (activeCategory === "all" &&
         tasksQuery.isError &&
         notifsQuery.isError &&
-        noteFoldersQuery.isError),
+        noteFoldersQuery.isError &&
+        deletedNotesQuery.isError),
     errorMessage:
       activeError instanceof Error
         ? activeError.message
@@ -222,6 +253,7 @@ export function useTrash() {
       tasksQuery.refetch();
       notifsQuery.refetch();
       noteFoldersQuery.refetch();
+      deletedNotesQuery.refetch();
     },
     handlePageChange: (nextPage: number) => {
       setPage(Math.min(Math.max(1, nextPage), pagination.pages));
@@ -233,7 +265,8 @@ export function useTrash() {
       if (
         item.type !== "task" &&
         item.type !== "notification" &&
-        item.type !== "note-folder"
+        item.type !== "note-folder" &&
+        item.type !== "note"
       ) {
         toast.info(
           `Restore for ${item.type} items will be enabled once its API is ready.`

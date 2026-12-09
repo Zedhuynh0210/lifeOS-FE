@@ -59,19 +59,21 @@ function NoteEditorModalInner(props: Omit<NoteEditorModalProps, "open">) {
             <h2 className="text-base font-bold text-zinc-900 dark:text-white">
               {note ? "Edit Note" : "Create New Note"}
             </h2>
-            <button
-              type="button"
-              disabled={modal.isBusy}
-              onClick={modal.togglePinned}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-                modal.isPinned
-                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
-            >
-              <Pin className="h-3 w-3" />
-              {modal.isPinned ? "Pinned" : "Pin"}
-            </button>
+            {!note && (
+              <button
+                type="button"
+                disabled={modal.isBusy}
+                onClick={modal.togglePinned}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                  modal.isPinned
+                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                    : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                }`}
+              >
+                <Pin className="h-3 w-3" />
+                {modal.isPinned ? "Pinned" : "Pin"}
+              </button>
+            )}
           </div>
           <button
             type="button"

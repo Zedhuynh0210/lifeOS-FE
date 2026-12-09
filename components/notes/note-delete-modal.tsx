@@ -68,8 +68,8 @@ export default function NoteDeleteModal({
                   </strong>
                   ?{" "}
                   {target.kind === "folder"
-                    ? `${target.childCount ?? 0} note(s) inside will remain safe in Unfiled.`
-                    : "This note will be moved out of your active workspace."}
+                    ? `${target.childCount ?? 0} note(s) inside will remain safe. You can restore this folder from Trash.`
+                    : "This note will be moved to Trash and can be restored anytime."}
                 </p>
               </div>
             </div>

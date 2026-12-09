@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Clock,
   FileText,
+  FolderInput,
   Paperclip,
   Pin,
   Tag,
@@ -23,12 +24,14 @@ import type {
 interface NoteDetailModalProps {
   note: CalendarNoteItem | null;
   folder: CalendarNoteFolder | null;
+  onMoveNote?: (note: CalendarNoteItem) => void;
   onClose: () => void;
 }
 
 export default function NoteDetailModal({
   note,
   folder,
+  onMoveNote,
   onClose,
 }: NoteDetailModalProps) {
   const [previewFile, setPreviewFile] = useState<CalendarNoteAttachment | null>(
@@ -194,7 +197,20 @@ export default function NoteDetailModal({
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-end px-6 py-3.5 border-t border-zinc-100 dark:border-zinc-800/80 shrink-0">
+            <div className="flex items-center justify-between gap-2 px-6 py-3.5 border-t border-zinc-100 dark:border-zinc-800/80 shrink-0">
+              {onMoveNote ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onMoveNote(note)}
+                  className="h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FolderInput className="h-3.5 w-3.5 text-sky-500" />
+                  Move to Folder
+                </Button>
+              ) : (
+                <span />
+              )}
               <Button
                 type="button"
                 variant="outline"
