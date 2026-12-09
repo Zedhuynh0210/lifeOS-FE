@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { buildClientPagination } from "@/components/ui/pagination";
 import { getApiErrorMessage } from "@/lib/axios";
-import { formatVnDate } from "@/lib/date";
 import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import {
   useDeleteNotificationMutation,
@@ -15,43 +14,15 @@ import {
   useNotificationsQuery,
   useUnreadNotificationsCountQuery,
 } from "@/hooks/queries/use-notifications-query";
+import {
+  NOTIFICATIONS_PAGE_LIMIT,
+  buildCompactPages,
+  formatNotificationTime,
+  type NotificationFilter,
+} from "@/hooks/navbar/notification-dropdown-helpers";
 import type { NotificationItem } from "@/types/notification";
 
-export type NotificationFilter = "all" | "unread";
-const NOTIFICATIONS_PAGE_LIMIT = 10;
-
-function buildCompactPages(current: number, total: number): Array<number | "..."> {
-  if (total <= 5) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  const pages: Array<number | "..."> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  if (start > 2) pages.push("...");
-  for (let p = start; p <= end; p++) pages.push(p);
-  if (end < total - 1) pages.push("...");
-  pages.push(total);
-  return pages;
-}
-
-export function formatNotificationTime(dateStr?: string): string {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return "";
-
-  const diffMs = Date.now() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-
-  const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays}d ago`;
-
-  return formatVnDate(dateStr);
-}
+export { formatNotificationTime, type NotificationFilter };
 
 interface UseNotificationsDropdownOptions {
   open: boolean;
@@ -107,7 +78,6 @@ export function useNotificationsDropdown({
     const onPointerDown = (e: PointerEvent) => {
       const container = containerRef.current;
       if (!container) return;
-      // Ignore hidden responsive instance (desktop vs mobile) so it doesn't close the visible trigger before click toggles it
       const rect = container.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return;
 
@@ -126,12 +96,10 @@ export function useNotificationsDropdown({
 
   const rawItems = useMemo(() => paginatedData?.items ?? [], [paginatedData]);
 
-  const notifications = useMemo(() => {
-    if (filter === "unread") {
-      return rawItems.filter((n) => !n.isRead);
-    }
-    return rawItems;
-  }, [rawItems, filter]);
+  const notifications = useMemo(
+    () => (filter === "unread" ? rawItems.filter((n) => !n.isRead) : rawItems),
+    [rawItems, filter]
+  );
 
   const pagination = useMemo(
     () =>
@@ -156,41 +124,11 @@ export function useNotificationsDropdown({
     [hasReceived, overdue.length, approaching.length]
   );
 
-  const unreadCount = Math.max(0, serverUnreadTotal);
-  const isInitialLoading = isLoading && fetchStatus !== "idle";
-  const errorMessage =
-    error instanceof Error
-      ? error.message
-      : "Could not load notifications.";
-
-  const setFilter = (next: NotificationFilter) => {
-    setFilterState(next);
-    setPage(1);
-    listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleToggleOpen = () => {
-    onOpenChange(!open);
-  };
-
-  const handleRefresh = () => {
-    refetch();
-    refetchUnreadCount();
-  };
-
-  const handlePageChange = (nextPage: number) => {
-    const clamped = Math.min(Math.max(1, nextPage), pagination.pages);
-    setPage(clamped);
-    listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   const handleMarkAllRead = async () => {
     if (markAllReadMutation.isPending) return;
     try {
       await markAllReadMutation.mutateAsync();
-      if (filter === "unread") {
-        setPage(1);
-      }
+      if (filter === "unread") setPage(1);
       toast.success("All notifications marked as read");
     } catch (err: unknown) {
       toast.error(
@@ -215,17 +153,6 @@ export function useNotificationsDropdown({
         },
       });
     }
-  };
-
-  const handleCloseDetail = () => {
-    setSelectedNotification(null);
-  };
-
-  const handleGoToRelatedItem = () => {
-    if (!selectedNotification) return;
-    const targetHref = selectedNotification.href;
-    setSelectedNotification(null);
-    router.push(targetHref);
   };
 
   const handleMarkNotificationUnread = (item: NotificationItem) => {
@@ -258,12 +185,8 @@ export function useNotificationsDropdown({
     const shouldStepBack = notifications.length <= 1 && page > 1;
     try {
       await deleteNotificationMutation.mutateAsync(item.id);
-      if (selectedNotification?.id === item.id) {
-        setSelectedNotification(null);
-      }
-      if (shouldStepBack) {
-        setPage((prev) => Math.max(1, prev - 1));
-      }
+      if (selectedNotification?.id === item.id) setSelectedNotification(null);
+      if (shouldStepBack) setPage((prev) => Math.max(1, prev - 1));
       toast.success("Notification deleted");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to delete notification"));
@@ -271,8 +194,6 @@ export function useNotificationsDropdown({
       setDeletingId(null);
     }
   };
-
-  const isItemRead = (item: NotificationItem) => item.isRead;
 
   const highestSeverity = useMemo<"overdue" | "approaching" | "normal">(() => {
     const hasUnreadOverdue =
@@ -293,21 +214,34 @@ export function useNotificationsDropdown({
     listRef,
     open,
     filter,
-    setFilter,
+    setFilter: (next: NotificationFilter) => {
+      setFilterState(next);
+      setPage(1);
+      listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    },
     notifications,
     pagination,
     pageNumbers,
-    unreadCount,
+    unreadCount: Math.max(0, serverUnreadTotal),
     deadlineSummary,
     highestSeverity,
-    isInitialLoading,
+    isInitialLoading: isLoading && fetchStatus !== "idle",
     isFetching,
     isMarkingAllRead: markAllReadMutation.isPending,
     isError,
-    errorMessage,
-    handleToggleOpen,
-    handleRefresh,
-    handlePageChange,
+    errorMessage:
+      error instanceof Error
+        ? error.message
+        : "Could not load notifications.",
+    handleToggleOpen: () => onOpenChange(!open),
+    handleRefresh: () => {
+      refetch();
+      refetchUnreadCount();
+    },
+    handlePageChange: (nextPage: number) => {
+      setPage(Math.min(Math.max(1, nextPage), pagination.pages));
+      listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    },
     handleMarkAllRead,
     handleItemClick,
     markingUnreadIds,
@@ -315,9 +249,14 @@ export function useNotificationsDropdown({
     deletingId,
     handleDeleteNotification,
     selectedNotification,
-    handleCloseDetail,
-    handleGoToRelatedItem,
-    isItemRead,
+    handleCloseDetail: () => setSelectedNotification(null),
+    handleGoToRelatedItem: () => {
+      if (!selectedNotification) return;
+      const targetHref = selectedNotification.href;
+      setSelectedNotification(null);
+      router.push(targetHref);
+    },
+    isItemRead: (item: NotificationItem) => item.isRead,
   };
 }
 

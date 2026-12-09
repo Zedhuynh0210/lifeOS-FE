@@ -2,69 +2,35 @@
 
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
-import { KANBAN_COLUMNS } from "@/components/tasks/kanban-data";
 import { buildClientPagination } from "@/components/ui/pagination";
 import { getApiErrorMessage } from "@/lib/axios";
-import { formatVnDateKeyToDisplay } from "@/lib/date";
 import { toApiTaskPriority, toIsoDeadline } from "@/services/task";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
 import {
-  useAddSubtaskMutation,
   useCreateTaskMutation,
-  useDeleteSubtaskMutation,
   useDeleteTaskMutation,
   useKanbanTasksQuery,
   useRestoreTaskMutation,
-  useUpdateSubtaskMutation,
   useUpdateTaskMutation,
   useUpdateTaskStatusMutation,
 } from "@/hooks/queries/use-kanban-tasks-query";
 import {
-  calendarDateStore,
-  type GlobalTaskScopeMode,
-} from "@/store/calendar-date-store";
-import {
-  GetTasksParams,
-  KanbanTask,
-  TaskPriority,
-  TaskStatus,
-  TaskSubtask,
-} from "@/types/task";
+  ALL_TASKS_LIMIT,
+  buildKanbanQueryParams,
+  extractAvailableTaskTags,
+  filterKanbanTasks,
+  formatActiveScopeLabel,
+  getWeekRangeFromKey,
+  type PriorityFilterValue,
+  type TaskScopeMode,
+  type TasksViewMode,
+} from "@/hooks/tasks/kanban-board-helpers";
+import { useKanbanInteractions } from "@/hooks/tasks/use-kanban-interactions";
+import { useKanbanSubtasks } from "@/hooks/tasks/use-kanban-subtasks";
+import { calendarDateStore } from "@/store/calendar-date-store";
+import type { KanbanTask, TaskStatus } from "@/types/task";
 
-export type PriorityFilterValue = TaskPriority | "all";
-export type TasksViewMode = "board" | "list";
-export type TaskScopeMode = GlobalTaskScopeMode;
-
-const DAILY_LIMIT = 100;
-const ALL_TASKS_LIMIT = 50;
-
-function formatUtcDateKey(date: Date): string {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function getWeekRangeFromKey(dateKey: string): {
-  startDate: string;
-  endDate: string;
-} {
-  const [y, m, d] = dateKey.split("-").map(Number);
-  const current = new Date(Date.UTC(y, m - 1, d));
-  const dayOfWeek = current.getUTCDay();
-  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-
-  const monday = new Date(current);
-  monday.setUTCDate(current.getUTCDate() + diffToMonday);
-
-  const sunday = new Date(monday);
-  sunday.setUTCDate(monday.getUTCDate() + 6);
-
-  return {
-    startDate: formatUtcDateKey(monday),
-    endDate: formatUtcDateKey(sunday),
-  };
-}
+export type { PriorityFilterValue, TaskScopeMode, TasksViewMode };
 
 export function useKanbanBoard() {
   const {
@@ -78,24 +44,10 @@ export function useKanbanBoard() {
     () => getWeekRangeFromKey(selectedDate),
     [selectedDate]
   );
-
-  const queryParams = useMemo<GetTasksParams>(() => {
-    if (scopeMode === "date") {
-      return { date: selectedDate, page: 1, limit: DAILY_LIMIT };
-    }
-    if (scopeMode === "noDeadline") {
-      return { noDeadline: true, page: 1, limit: DAILY_LIMIT };
-    }
-    if (scopeMode === "week") {
-      return {
-        startDate: weekRange.startDate,
-        endDate: weekRange.endDate,
-        page: 1,
-        limit: DAILY_LIMIT,
-      };
-    }
-    return { page, limit: ALL_TASKS_LIMIT };
-  }, [scopeMode, selectedDate, weekRange, page]);
+  const queryParams = useMemo(
+    () => buildKanbanQueryParams(scopeMode, selectedDate, weekRange, page),
+    [scopeMode, selectedDate, weekRange, page]
+  );
 
   const {
     data: paginatedData,
@@ -112,9 +64,7 @@ export function useKanbanBoard() {
   const updateTaskStatusMutation = useUpdateTaskStatusMutation();
   const deleteTaskMutation = useDeleteTaskMutation();
   const restoreTaskMutation = useRestoreTaskMutation();
-  const addSubtaskMutation = useAddSubtaskMutation();
-  const updateSubtaskMutation = useUpdateSubtaskMutation();
-  const deleteSubtaskMutation = useDeleteSubtaskMutation();
+  const subtasksHandlers = useKanbanSubtasks();
 
   const tasks = useMemo(() => paginatedData?.items ?? [], [paginatedData]);
   const pagination = useMemo(
@@ -128,43 +78,22 @@ export function useKanbanBoard() {
     [paginatedData, tasks.length, queryParams.page, queryParams.limit]
   );
 
-  // Filters & view state
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] =
     useState<PriorityFilterValue>("all");
   const [tagFilter, setTagFilter] = useState<string>("all");
   const [viewMode, setViewMode] = useState<TasksViewMode>("board");
 
-  // Drag & Drop states
-  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
-  const [dragOverColumn, setDragOverColumn] = useState<TaskStatus | null>(null);
-
-  // Inline quick add per column
-  const [quickAddCol, setQuickAddCol] = useState<TaskStatus | null>(null);
-  const [quickAddTitle, setQuickAddTitle] = useState("");
-
-  // Create / Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<KanbanTask | null>(null);
   const [modalDefaultStatus, setModalDefaultStatus] =
     useState<TaskStatus>("TODO");
-
-  // Delete Confirmation Modal
   const [deletingTask, setDeletingTask] = useState<KanbanTask | null>(null);
 
-  const activeScopeLabel = useMemo(() => {
-    if (scopeMode === "date") {
-      const display = formatVnDateKeyToDisplay(selectedDate);
-      return selectedDate === todayKey ? `Today • ${display}` : display;
-    }
-    if (scopeMode === "noDeadline") {
-      return "Unscheduled (No Date)";
-    }
-    if (scopeMode === "week") {
-      return `Week (${formatVnDateKeyToDisplay(weekRange.startDate)} – ${formatVnDateKeyToDisplay(weekRange.endDate)})`;
-    }
-    return "All Tasks";
-  }, [scopeMode, selectedDate, todayKey, weekRange]);
+  const activeScopeLabel = useMemo(
+    () => formatActiveScopeLabel(scopeMode, selectedDate, todayKey, weekRange),
+    [scopeMode, selectedDate, todayKey, weekRange]
+  );
 
   const isPastSelectedDate = scopeMode === "date" && selectedDate < todayKey;
   const modalDefaultDeadline =
@@ -174,119 +103,45 @@ export function useKanbanBoard() {
         : selectedDate
       : "";
 
-  const availableTags = useMemo(() => {
-    const tagSet = new Set<string>();
-    tasks.forEach((task) => task.tags.forEach((tag) => tagSet.add(tag)));
-    return Array.from(tagSet).sort();
-  }, [tasks]);
+  const availableTags = useMemo(() => extractAvailableTaskTags(tasks), [tasks]);
 
-  const filteredTasks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return tasks.filter((task) => {
-      if (priorityFilter !== "all" && task.priority !== priorityFilter) {
-        return false;
-      }
-      if (tagFilter !== "all" && !task.tags.includes(tagFilter)) return false;
-      if (q) {
-        const matchTitle = task.title.toLowerCase().includes(q);
-        const matchDesc = (task.description || "").toLowerCase().includes(q);
-        const matchTag = task.tags.some((t) => t.toLowerCase().includes(q));
-        if (!matchTitle && !matchDesc && !matchTag) return false;
-      }
-      return true;
-    });
-  }, [tasks, searchQuery, priorityFilter, tagFilter]);
+  const filteredTasks = useMemo(
+    () => filterKanbanTasks(tasks, searchQuery, priorityFilter, tagFilter),
+    [tasks, searchQuery, priorityFilter, tagFilter]
+  );
 
   const totalCount = tasks.length;
   const doneCount = tasks.filter((t) => t.status === "DONE").length;
   const completionRate = totalCount
     ? Math.round((doneCount / totalCount) * 100)
     : 0;
-  const isInitialLoading = isLoading && fetchStatus !== "idle";
-  const isSubmitting =
-    createTaskMutation.isPending ||
-    updateTaskMutation.isPending ||
-    updateTaskStatusMutation.isPending;
-  const isDeleting = deleteTaskMutation.isPending;
-  const isAddingSubtask = addSubtaskMutation.isPending;
-  const isUpdatingSubtask = updateSubtaskMutation.isPending;
-  const isDeletingSubtask = deleteSubtaskMutation.isPending;
   const activeEditingTask = useMemo(() => {
     if (!editingTask) return null;
     return tasks.find((t) => t.id === editingTask.id) ?? editingTask;
   }, [editingTask, tasks]);
-  const hasActiveFilters =
-    searchQuery.trim() !== "" || priorityFilter !== "all" || tagFilter !== "all";
-  const errorMessage =
-    error instanceof Error
-      ? error.message
-      : "Please check your connection and try again.";
 
-  // Scope handlers (synced with global Calendar date store)
+  const handleScopeChange = (mode: TaskScopeMode) => {
+    calendarDateStore.setTaskScopeMode(mode);
+    setPage(1);
+  };
+
   const handleJumpToToday = () => {
     calendarDateStore.jumpToToday();
     setPage(1);
   };
 
-  const handleSelectActiveDate = () => {
-    calendarDateStore.setTaskScopeMode("date");
-    setPage(1);
-  };
-
-  const handleSelectNoDeadline = () => {
-    calendarDateStore.setTaskScopeMode("noDeadline");
-    setPage(1);
-  };
-
-  const handleSelectThisWeek = () => {
-    calendarDateStore.setTaskScopeMode("week");
-    setPage(1);
-  };
-
-  const handleSelectAllTasks = () => {
-    calendarDateStore.setTaskScopeMode("all");
-    setPage(1);
-  };
-
-  // Filters
-  const clearFilters = () => {
-    setSearchQuery("");
-    setPriorityFilter("all");
-    setTagFilter("all");
-  };
-
-  const handleRefetch = () => {
-    refetchTasks();
-  };
-
-  const handlePageChange = (nextPage: number) => {
-    const clamped = Math.min(Math.max(1, nextPage), pagination.pages);
-    setPage(clamped);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  // Modal triggers (auto-redirect to today if on a past date)
-  const openCreateModal = (status: TaskStatus = "TODO") => {
-    if (isPastSelectedDate) {
-      handleJumpToToday();
-      toast.info("Cannot create tasks on past dates — switched to today");
-    }
-    setEditingTask(null);
-    setModalDefaultStatus(status);
-    setModalOpen(true);
-  };
-
-  const openEditModal = (task: KanbanTask) => {
-    setEditingTask(task);
-    setModalDefaultStatus(task.status);
-    setModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setModalOpen(false);
-  };
+  const interactions = useKanbanInteractions({
+    tasks,
+    scopeMode,
+    selectedDate,
+    todayKey,
+    isPastSelectedDate,
+    onJumpToToday: handleJumpToToday,
+    createTask: (payload) => createTaskMutation.mutateAsync(payload),
+    updateTaskStatus: (vars) => updateTaskStatusMutation.mutateAsync(vars),
+    mutateTaskStatus: (vars, callbacks) =>
+      updateTaskStatusMutation.mutate(vars, callbacks),
+  });
 
   const handleSaveTask = async (
     payload: Omit<KanbanTask, "id" | "createdAt">,
@@ -306,14 +161,12 @@ export function useKanbanBoard() {
         id: existingId,
         payload: apiPayload,
       });
-
       if (existingTask && existingTask.status !== payload.status) {
         await updateTaskStatusMutation.mutateAsync({
           id: existingId,
           status: payload.status,
         });
       }
-
       toast.success("Task updated successfully");
     } else {
       const created = await createTaskMutation.mutateAsync(apiPayload);
@@ -327,17 +180,6 @@ export function useKanbanBoard() {
     }
   };
 
-  const requestDeleteTask = (taskId: string) => {
-    const found = tasks.find((t) => t.id === taskId) ?? null;
-    setDeletingTask(found);
-  };
-
-  const cancelDeleteTask = () => {
-    if (!deleteTaskMutation.isPending) {
-      setDeletingTask(null);
-    }
-  };
-
   const confirmDeleteTask = async () => {
     if (!deletingTask) return;
     const targetId = deletingTask.id;
@@ -347,211 +189,25 @@ export function useKanbanBoard() {
     try {
       await deleteTaskMutation.mutateAsync(targetId);
       setDeletingTask(null);
-      if (shouldStepBack) {
-        setPage((prev) => Math.max(1, prev - 1));
-      }
+      if (shouldStepBack) setPage((prev) => Math.max(1, prev - 1));
       toast.success(`"${targetTitle}" moved to Trash`, {
         duration: 6000,
-        classNames: {
-          actionButton: "toast-restore-btn",
-        },
+        classNames: { actionButton: "toast-restore-btn" },
         action: {
           label: "Restore",
           onClick: () => {
             restoreTaskMutation
               .mutateAsync(targetId)
-              .then(() => {
-                toast.success(`Restored "${targetTitle}"`);
-              })
-              .catch((err: unknown) => {
-                toast.error(getApiErrorMessage(err, "Failed to restore task"));
-              });
+              .then(() => toast.success(`Restored "${targetTitle}"`))
+              .catch((err: unknown) =>
+                toast.error(getApiErrorMessage(err, "Failed to restore task"))
+              );
           },
         },
       });
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to delete task"));
     }
-  };
-
-  const handleAddSubtask = async (
-    taskId: string,
-    title: string
-  ): Promise<TaskSubtask[] | TaskSubtask | null> => {
-    try {
-      const result = await addSubtaskMutation.mutateAsync({
-        taskId,
-        payload: { title, isCompleted: false },
-      });
-      toast.success("Subtask added");
-      if (result?.updatedTask) return result.updatedTask.subtasks;
-      if (result?.createdSubtask) return result.createdSubtask;
-      return null;
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to add subtask"));
-      throw err;
-    }
-  };
-
-  const handleUpdateSubtask = async (
-    taskId: string,
-    subtaskId: string,
-    payload: { title: string; done: boolean }
-  ): Promise<TaskSubtask[] | TaskSubtask | null> => {
-    try {
-      const result = await updateSubtaskMutation.mutateAsync({
-        taskId,
-        subtaskId,
-        payload: { title: payload.title, isCompleted: payload.done },
-      });
-      if (result?.updatedTask) return result.updatedTask.subtasks;
-      if (result?.updatedSubtask) return result.updatedSubtask;
-      return null;
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to update subtask"));
-      throw err;
-    }
-  };
-
-  const handleDeleteSubtask = async (
-    taskId: string,
-    subtaskId: string
-  ): Promise<TaskSubtask[] | null> => {
-    try {
-      const updatedTask = await deleteSubtaskMutation.mutateAsync({
-        taskId,
-        subtaskId,
-      });
-      toast.success("Subtask deleted");
-      return updatedTask ? updatedTask.subtasks : null;
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to delete subtask"));
-      throw err;
-    }
-  };
-
-  const handleToggleCardSubtask = (taskId: string, subtask: TaskSubtask) => {
-    updateSubtaskMutation.mutate(
-      {
-        taskId,
-        subtaskId: subtask.id,
-        payload: { title: subtask.title, isCompleted: !subtask.done },
-      },
-      {
-        onError: (err: unknown) => {
-          toast.error(getApiErrorMessage(err, "Failed to update subtask"));
-        },
-      }
-    );
-  };
-
-  const handleMoveStatus = (taskId: string, targetStatus: TaskStatus) => {
-    const current = tasks.find((t) => t.id === taskId);
-    if (!current || current.status === targetStatus) return;
-
-    const targetColTitle =
-      KANBAN_COLUMNS.find((c) => c.id === targetStatus)?.title || targetStatus;
-
-    updateTaskStatusMutation.mutate(
-      { id: taskId, status: targetStatus },
-      {
-        onSuccess: () => toast.success(`Moved to ${targetColTitle}`),
-        onError: (err: unknown) =>
-          toast.error(getApiErrorMessage(err, "Failed to update task status")),
-      }
-    );
-  };
-
-  const openQuickAdd = (colId: TaskStatus) => {
-    if (isPastSelectedDate) {
-      handleJumpToToday();
-      toast.info("Cannot create tasks on past dates — switched to today");
-    }
-    setQuickAddCol(colId);
-    setQuickAddTitle("");
-  };
-
-  const cancelQuickAdd = () => {
-    setQuickAddCol(null);
-    setQuickAddTitle("");
-  };
-
-  const handleQuickAddSubmit = async () => {
-    const trimmed = quickAddTitle.trim();
-    if (!trimmed) {
-      setQuickAddCol(null);
-      return;
-    }
-
-    const targetCol = quickAddCol;
-    const effectiveDateKey =
-      scopeMode === "date"
-        ? selectedDate < todayKey
-          ? todayKey
-          : selectedDate
-        : undefined;
-    try {
-      const created = await createTaskMutation.mutateAsync({
-        title: trimmed,
-        priority: "MEDIUM",
-        deadline: effectiveDateKey ? toIsoDeadline(effectiveDateKey) : undefined,
-        tags: [],
-      });
-      if (created && targetCol && targetCol !== "TODO") {
-        await updateTaskStatusMutation.mutateAsync({
-          id: created.id,
-          status: targetCol,
-        });
-      }
-      setQuickAddTitle("");
-      setQuickAddCol(null);
-      toast.success("Task created successfully");
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to create task"));
-    }
-  };
-
-  const handleDragStart = (
-    e: React.DragEvent<HTMLDivElement>,
-    taskId: string
-  ) => {
-    e.dataTransfer.setData("text/plain", taskId);
-    e.dataTransfer.effectAllowed = "move";
-    setDraggingTaskId(taskId);
-  };
-
-  const handleDragEnd = () => {
-    setDraggingTaskId(null);
-    setDragOverColumn(null);
-  };
-
-  const handleColumnDragOver = (
-    e: React.DragEvent<HTMLDivElement>,
-    colId: TaskStatus
-  ) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    if (dragOverColumn !== colId) setDragOverColumn(colId);
-  };
-
-  const handleColumnDragLeave = (
-    e: React.DragEvent<HTMLDivElement>,
-    colId: TaskStatus
-  ) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-      if (dragOverColumn === colId) setDragOverColumn(null);
-    }
-  };
-
-  const handleColumnDrop = (
-    e: React.DragEvent<HTMLDivElement>,
-    targetStatus: TaskStatus
-  ) => {
-    e.preventDefault();
-    const droppedId = e.dataTransfer.getData("text/plain") || draggingTaskId;
-    setDraggingTaskId(null);
-    setDragOverColumn(null);
-    if (droppedId) handleMoveStatus(droppedId, targetStatus);
   };
 
   return {
@@ -562,15 +218,21 @@ export function useKanbanBoard() {
     activeScopeLabel,
     modalDefaultDeadline,
     handleJumpToToday,
-    handleSelectActiveDate,
-    handleSelectNoDeadline,
-    handleSelectThisWeek,
-    handleSelectAllTasks,
+    handleSelectActiveDate: () => handleScopeChange("date"),
+    handleSelectNoDeadline: () => handleScopeChange("noDeadline"),
+    handleSelectThisWeek: () => handleScopeChange("week"),
+    handleSelectAllTasks: () => handleScopeChange("all"),
     isFetching,
     isError,
-    errorMessage,
-    isInitialLoading,
-    isSubmitting,
+    errorMessage:
+      error instanceof Error
+        ? error.message
+        : "Please check your connection and try again.",
+    isInitialLoading: isLoading && fetchStatus !== "idle",
+    isSubmitting:
+      createTaskMutation.isPending ||
+      updateTaskMutation.isPending ||
+      updateTaskStatusMutation.isPending,
     searchQuery,
     setSearchQuery,
     priorityFilter,
@@ -582,46 +244,54 @@ export function useKanbanBoard() {
     availableTags,
     filteredTasks,
     pagination,
-    handlePageChange,
+    handlePageChange: (nextPage: number) => {
+      setPage(Math.min(Math.max(1, nextPage), pagination.pages));
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
     totalCount,
     doneCount,
     completionRate,
-    hasActiveFilters,
-    clearFilters,
-    handleRefetch,
-    draggingTaskId,
-    dragOverColumn,
-    handleDragStart,
-    handleDragEnd,
-    handleColumnDragOver,
-    handleColumnDragLeave,
-    handleColumnDrop,
-    quickAddCol,
-    quickAddTitle,
-    setQuickAddTitle,
-    openQuickAdd,
-    cancelQuickAdd,
-    handleQuickAddSubmit,
+    hasActiveFilters:
+      searchQuery.trim() !== "" ||
+      priorityFilter !== "all" ||
+      tagFilter !== "all",
+    clearFilters: () => {
+      setSearchQuery("");
+      setPriorityFilter("all");
+      setTagFilter("all");
+    },
+    handleRefetch: () => refetchTasks(),
+    ...interactions,
     modalOpen,
     editingTask: activeEditingTask,
     modalDefaultStatus,
-    openCreateModal,
-    openEditModal,
-    closeModal,
+    openCreateModal: (status: TaskStatus = "TODO") => {
+      if (isPastSelectedDate) {
+        handleJumpToToday();
+        toast.info("Cannot create tasks on past dates — switched to today");
+      }
+      setEditingTask(null);
+      setModalDefaultStatus(status);
+      setModalOpen(true);
+    },
+    openEditModal: (task: KanbanTask) => {
+      setEditingTask(task);
+      setModalDefaultStatus(task.status);
+      setModalOpen(true);
+    },
+    closeModal: () => setModalOpen(false),
     handleSaveTask,
-    isAddingSubtask,
-    isUpdatingSubtask,
-    isDeletingSubtask,
-    handleAddSubtask,
-    handleUpdateSubtask,
-    handleDeleteSubtask,
-    handleToggleCardSubtask,
+    ...subtasksHandlers,
     deletingTask,
-    isDeleting,
-    requestDeleteTask,
-    cancelDeleteTask,
+    isDeleting: deleteTaskMutation.isPending,
+    requestDeleteTask: (taskId: string) =>
+      setDeletingTask(tasks.find((t) => t.id === taskId) ?? null),
+    cancelDeleteTask: () => {
+      if (!deleteTaskMutation.isPending) setDeletingTask(null);
+    },
     confirmDeleteTask,
-    handleMoveStatus,
   };
 }
 

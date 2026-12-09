@@ -4,13 +4,13 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import imageCompression from "browser-image-compression";
 import { useAuthStore } from "@/hooks/auth/use-auth-store";
+import { useProfilePassword } from "@/hooks/auth/use-profile-password";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 import { getCookie } from "@/lib/cookies";
 import { getApiErrorMessage } from "@/lib/axios";
 import {
   useProfileQuery,
   useUpdateProfileMutation,
-  useChangePasswordMutation,
 } from "@/hooks/queries/use-profile-query";
 
 export function useProfile() {
@@ -18,19 +18,22 @@ export function useProfile() {
   const isMounted = useIsMounted();
   const { setUser: setStoreUser } = useAuthStore();
 
-  // --- TanStack Query Integration ---
-  const { data: queryData, isLoading: isQueryLoading, fetchStatus, refetch } = useProfileQuery();
+  const {
+    data: queryData,
+    isLoading: isQueryLoading,
+    fetchStatus,
+    refetch,
+  } = useProfileQuery();
   const updateProfileMutation = useUpdateProfileMutation();
-  const changePasswordMutation = useChangePasswordMutation();
+  const passwordState = useProfilePassword();
 
   const profile = queryData ?? null;
   const isLoading = !isMounted || (isQueryLoading && fetchStatus !== "idle");
 
-  // Derived mandatory update check
   const isMandatoryUpdate =
-    !!profile && (profile.age === null || profile.age === undefined || !profile.phone);
+    !!profile &&
+    (profile.age === null || profile.age === undefined || !profile.phone);
 
-  // Modal visibility override (null = auto-open if mandatory or ?settings=1)
   const [modalOverride, setModalOverride] = useState<boolean | null>(null);
   const [openedFromSettingsQuery] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -38,19 +41,23 @@ export function useProfile() {
   });
 
   const showModal =
-    modalOverride ?? (isMandatoryUpdate || (!!profile && openedFromSettingsQuery));
+    modalOverride ??
+    (isMandatoryUpdate || (!!profile && openedFromSettingsQuery));
 
-  // Form draft states (null = fall back cleanly to latest profile values without overwriting user typing)
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [ageDraft, setAgeDraft] = useState<string | null>(null);
   const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
   const [themeDraft, setThemeDraft] = useState<string | null>(null);
-  const [notificationsDraft, setNotificationsDraft] = useState<boolean | null>(null);
+  const [notificationsDraft, setNotificationsDraft] = useState<boolean | null>(
+    null
+  );
 
   const nameInput = nameDraft ?? profile?.name ?? "";
   const ageInput =
     ageDraft ??
-    (profile?.age !== null && profile?.age !== undefined ? String(profile.age) : "");
+    (profile?.age !== null && profile?.age !== undefined
+      ? String(profile.age)
+      : "");
   const phoneInput = phoneDraft ?? profile?.phone ?? "";
   const themeSetting = themeDraft ?? profile?.settings?.theme ?? "dark";
   const notificationsSetting =
@@ -64,30 +71,18 @@ export function useProfile() {
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  // Password change states
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [currentPasswordInput, setCurrentPasswordInput] = useState("");
-  const [newPasswordInput, setNewPasswordInput] = useState("");
-  const [confirmNewPasswordInput, setConfirmNewPasswordInput] = useState("");
-  const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
-  const [passwordError, setPasswordError] = useState("");
-  const [passwordSuccessMsg, setPasswordSuccessMsg] = useState("");
-
-  // Sync external auth store when profile arrives
   useEffect(() => {
     if (queryData) {
       setStoreUser(queryData);
     }
   }, [queryData, setStoreUser]);
 
-  // Clean ?settings=1 from URL once profile is loaded
   useEffect(() => {
     if (isMounted && profile && openedFromSettingsQuery) {
       window.history.replaceState({}, "", "/profile");
     }
   }, [isMounted, profile, openedFromSettingsQuery]);
 
-  // Reset drafts whenever user opens/closes the modal explicitly
   const handleSetShowModal = useCallback((show: boolean) => {
     if (show) {
       setNameDraft(null);
@@ -112,17 +107,13 @@ export function useProfile() {
   }, [isMounted, router]);
 
   useEffect(() => {
-    if (showModal || showPasswordModal) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow =
+      showModal || passwordState.showPasswordModal ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [showModal, showPasswordModal]);
+  }, [showModal, passwordState.showPasswordModal]);
 
-  // Client-side Image Compression with browser-image-compression
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -136,20 +127,17 @@ export function useProfile() {
 
     try {
       setIsCompressing(true);
-      const options = {
+      const compressedBlob = await imageCompression(file, {
         maxSizeMB: 0.25,
         maxWidthOrHeight: 800,
         useWebWorker: true,
         fileType: "image/jpeg",
-      };
-
-      const compressedBlob = await imageCompression(file, options);
+      });
       const compressedFile = new File(
         [compressedBlob],
         file.name.replace(/\.[^/.]+$/, ".jpg"),
         { type: "image/jpeg" }
       );
-
       setAvatarFile(compressedFile);
     } catch (compressionErr) {
       console.warn(
@@ -192,22 +180,25 @@ export function useProfile() {
       formData.append("name", nameInput.trim());
       formData.append("age", String(parsedAge));
       formData.append("phone", phoneInput.trim());
-
-      const settingsObj = {
-        theme: themeSetting,
-        notifications: notificationsSetting,
-      };
-      formData.append("settings", JSON.stringify(settingsObj));
+      formData.append(
+        "settings",
+        JSON.stringify({
+          theme: themeSetting,
+          notifications: notificationsSetting,
+        })
+      );
 
       if (avatarFile) {
         formData.append("avatar", avatarFile);
       }
 
       const data = await updateProfileMutation.mutateAsync(formData);
-
       const isSuccess =
         data?.success !== false &&
-        (data?.success || data?.user || data?.data || data?.status === "success");
+        (data?.success ||
+          data?.user ||
+          data?.data ||
+          data?.status === "success");
 
       if (isSuccess) {
         setSuccessMsg("Profile updated successfully.");
@@ -232,51 +223,11 @@ export function useProfile() {
       }
     } catch (err: unknown) {
       console.error("Error submitting profile update:", err);
-      setError(getApiErrorMessage(err, "Something went wrong. Please try again."));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsPasswordSubmitting(true);
-    setPasswordError("");
-    setPasswordSuccessMsg("");
-
-    if (newPasswordInput !== confirmNewPasswordInput) {
-      setPasswordError("New passwords do not match.");
-      setIsPasswordSubmitting(false);
-      return;
-    }
-
-    try {
-      const data = await changePasswordMutation.mutateAsync({
-        currentPassword: currentPasswordInput,
-        newPassword: newPasswordInput,
-        confirmNewPassword: confirmNewPasswordInput,
-      });
-
-      if (data?.success) {
-        setPasswordSuccessMsg("Password changed successfully.");
-        setCurrentPasswordInput("");
-        setNewPasswordInput("");
-        setConfirmNewPasswordInput("");
-
-        setTimeout(() => {
-          setShowPasswordModal(false);
-          setPasswordSuccessMsg("");
-        }, 1500);
-      } else {
-        setPasswordError(data?.message || "Failed to change password.");
-      }
-    } catch (err: unknown) {
-      console.error("Error submitting password change:", err);
-      setPasswordError(
+      setError(
         getApiErrorMessage(err, "Something went wrong. Please try again.")
       );
     } finally {
-      setIsPasswordSubmitting(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -306,21 +257,8 @@ export function useProfile() {
     setError,
     successMsg,
     setSuccessMsg,
-    showPasswordModal,
-    setShowPasswordModal,
-    currentPasswordInput,
-    setCurrentPasswordInput,
-    newPasswordInput,
-    setNewPasswordInput,
-    confirmNewPasswordInput,
-    setConfirmNewPasswordInput,
-    isPasswordSubmitting,
-    passwordError,
-    setPasswordError,
-    passwordSuccessMsg,
-    setPasswordSuccessMsg,
+    ...passwordState,
     handleFileChange,
     handleUpdateProfile,
-    handleChangePassword,
   };
 }

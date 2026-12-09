@@ -13,6 +13,7 @@ When creating or refactoring pages and feature components in this project, alway
    - **UI/UX (`components/<domain>/<feature>-view.tsx`)**: Pure presentation components receiving state and handlers via props. Keep animation variants and static UI mappings at module level.
    - **Entry / Route (`app/.../page.tsx` or wrapper component)**: Keep thin (~10–15 lines), only connecting the logic hook to the UI view component.
 
-2. **Max 300 Lines per Component File**:
-   - If any component file exceeds **300 lines of code**, split it further into smaller, cohesive sub-component files inside the same domain folder (`components/<domain>/...`).
+2. **Max 300 Lines per Code File (All Files)**:
+   - No code file in this project (`app/`, `components/`, `hooks/`, `services/`, `store/`, `lib/`, `types/`) may exceed **300 lines of code**.
+   - If any component, hook, service, helper, or type file approaches or exceeds **300 lines**, split it into smaller, cohesive sub-files inside the same domain folder.
 

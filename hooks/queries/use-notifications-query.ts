@@ -9,17 +9,26 @@ import {
 import { DEFAULT_PAGE_LIMIT } from "@/components/ui/pagination";
 import { getCookie } from "@/lib/cookies";
 import { notificationService } from "@/services/notification";
+import {
+  DELETED_NOTIFICATIONS_QUERY_KEY,
+  MARK_NOTIFICATION_UNREAD_MUTATION_KEY,
+  NOTIFICATIONS_QUERY_KEY,
+  UNREAD_COUNT_QUERY_KEY,
+  adjustUnreadCount,
+  removeNotificationFromCache,
+  restoreNotificationCaches,
+  snapshotNotificationCaches,
+} from "@/hooks/queries/notification-cache-helpers";
 import type {
   GetNotificationsParams,
   PaginatedNotificationsResult,
 } from "@/types/notification";
 
-export const NOTIFICATIONS_QUERY_KEY = ["notifications"] as const;
-export const DELETED_NOTIFICATIONS_QUERY_KEY = ["deleted-notifications"] as const;
-export const MARK_NOTIFICATION_UNREAD_MUTATION_KEY = [
-  "notifications",
-  "mark-unread",
-] as const;
+export {
+  DELETED_NOTIFICATIONS_QUERY_KEY,
+  MARK_NOTIFICATION_UNREAD_MUTATION_KEY,
+  NOTIFICATIONS_QUERY_KEY,
+};
 
 export function useNotificationsQuery(params?: GetNotificationsParams) {
   const token = typeof window !== "undefined" ? getCookie("token") : null;
@@ -41,7 +50,7 @@ export function useUnreadNotificationsCountQuery() {
   const token = typeof window !== "undefined" ? getCookie("token") : null;
 
   return useQuery<number>({
-    queryKey: [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
+    queryKey: UNREAD_COUNT_QUERY_KEY,
     queryFn: async () => {
       const result = await notificationService.getNotifications({
         isRead: false,
@@ -87,46 +96,19 @@ export function useMarkAllNotificationsReadMutation() {
   return useMutation({
     mutationFn: () => notificationService.markAllAsRead(),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
-
-      const previousLists =
-        queryClient.getQueriesData<PaginatedNotificationsResult>({
-          queryKey: NOTIFICATIONS_QUERY_KEY,
-        });
-      const previousUnreadCount = queryClient.getQueryData<number>([
-        ...NOTIFICATIONS_QUERY_KEY,
-        "unread-count",
-      ]);
-
+      const snapshot = await snapshotNotificationCaches(queryClient);
       queryClient.setQueriesData<PaginatedNotificationsResult>(
         { queryKey: NOTIFICATIONS_QUERY_KEY },
-        (prev) => {
-          if (!prev || !Array.isArray(prev.items)) return prev;
-          return {
-            ...prev,
-            items: prev.items.map((n) => ({ ...n, isRead: true })),
-          };
-        }
+        (prev) =>
+          prev && Array.isArray(prev.items)
+            ? { ...prev, items: prev.items.map((n) => ({ ...n, isRead: true })) }
+            : prev
       );
-
-      queryClient.setQueryData<number>(
-        [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
-        0
-      );
-
-      return { previousLists, previousUnreadCount };
+      queryClient.setQueryData<number>(UNREAD_COUNT_QUERY_KEY, 0);
+      return snapshot;
     },
-    onError: (_err, _vars, context) => {
-      context?.previousLists?.forEach(([queryKey, data]) => {
-        queryClient.setQueryData(queryKey, data);
-      });
-      if (typeof context?.previousUnreadCount === "number") {
-        queryClient.setQueryData(
-          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
-          context.previousUnreadCount
-        );
-      }
-    },
+    onError: (_err, _vars, context) =>
+      restoreNotificationCaches(queryClient, context),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
     },
@@ -139,17 +121,7 @@ export function useMarkNotificationReadMutation() {
   return useMutation({
     mutationFn: (id: string) => notificationService.markAsRead(id),
     onMutate: async (id: string) => {
-      await queryClient.cancelQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
-
-      const previousLists =
-        queryClient.getQueriesData<PaginatedNotificationsResult>({
-          queryKey: NOTIFICATIONS_QUERY_KEY,
-        });
-      const previousUnreadCount = queryClient.getQueryData<number>([
-        ...NOTIFICATIONS_QUERY_KEY,
-        "unread-count",
-      ]);
-
+      const snapshot = await snapshotNotificationCaches(queryClient);
       let wasUnread = false;
 
       queryClient.setQueriesData<PaginatedNotificationsResult>(
@@ -169,26 +141,11 @@ export function useMarkNotificationReadMutation() {
         }
       );
 
-      if (wasUnread) {
-        queryClient.setQueryData<number>(
-          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
-          (prev) => (typeof prev === "number" ? Math.max(0, prev - 1) : 0)
-        );
-      }
-
-      return { previousLists, previousUnreadCount };
+      if (wasUnread) adjustUnreadCount(queryClient, -1);
+      return snapshot;
     },
-    onError: (_err, _id, context) => {
-      context?.previousLists?.forEach(([queryKey, data]) => {
-        queryClient.setQueryData(queryKey, data);
-      });
-      if (typeof context?.previousUnreadCount === "number") {
-        queryClient.setQueryData(
-          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
-          context.previousUnreadCount
-        );
-      }
-    },
+    onError: (_err, _id, context) =>
+      restoreNotificationCaches(queryClient, context),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
     },
@@ -203,7 +160,6 @@ export function useMarkNotificationUnreadMutation() {
     mutationFn: (id: string) => notificationService.markAsUnread(id),
     onMutate: async (id: string) => {
       await queryClient.cancelQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
-
       let wasRead = false;
 
       queryClient.setQueriesData<PaginatedNotificationsResult>(
@@ -223,35 +179,24 @@ export function useMarkNotificationUnreadMutation() {
         }
       );
 
-      if (wasRead) {
-        queryClient.setQueryData<number>(
-          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
-          (prev) => (typeof prev === "number" ? prev + 1 : 1)
-        );
-      }
-
+      if (wasRead) adjustUnreadCount(queryClient, 1);
       return { wasRead };
     },
     onError: (_err, id, context) => {
       if (!context?.wasRead) return;
-
       queryClient.setQueriesData<PaginatedNotificationsResult>(
         { queryKey: NOTIFICATIONS_QUERY_KEY },
-        (prev) => {
-          if (!prev || !Array.isArray(prev.items)) return prev;
-          return {
-            ...prev,
-            items: prev.items.map((n) =>
-              n.id === id ? { ...n, isRead: true } : n
-            ),
-          };
-        }
+        (prev) =>
+          prev && Array.isArray(prev.items)
+            ? {
+                ...prev,
+                items: prev.items.map((n) =>
+                  n.id === id ? { ...n, isRead: true } : n
+                ),
+              }
+            : prev
       );
-
-      queryClient.setQueryData<number>(
-        [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
-        (prev) => (typeof prev === "number" ? Math.max(0, prev - 1) : 0)
-      );
+      adjustUnreadCount(queryClient, -1);
     },
     onSettled: () => {
       if (
@@ -271,61 +216,22 @@ export function useDeleteNotificationMutation() {
   return useMutation({
     mutationFn: (id: string) => notificationService.deleteNotification(id),
     onMutate: async (id: string) => {
-      await queryClient.cancelQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
-
-      const previousLists =
-        queryClient.getQueriesData<PaginatedNotificationsResult>({
-          queryKey: NOTIFICATIONS_QUERY_KEY,
-        });
-      const previousUnreadCount = queryClient.getQueryData<number>([
-        ...NOTIFICATIONS_QUERY_KEY,
-        "unread-count",
-      ]);
-
-      let wasUnread = false;
-
-      queryClient.setQueriesData<PaginatedNotificationsResult>(
-        { queryKey: NOTIFICATIONS_QUERY_KEY },
-        (prev) => {
-          if (!prev || !Array.isArray(prev.items)) return prev;
-          const target = prev.items.find((n) => n.id === id);
-          if (!target) return prev;
-          if (!target.isRead) wasUnread = true;
-          const total = Math.max(0, prev.pagination.total - 1);
-          return {
-            items: prev.items.filter((n) => n.id !== id),
-            pagination: {
-              ...prev.pagination,
-              total,
-              pages: Math.max(1, Math.ceil(total / prev.pagination.limit)),
-            },
-          };
-        }
+      const snapshot = await snapshotNotificationCaches(queryClient);
+      const wasUnread = removeNotificationFromCache(
+        queryClient,
+        NOTIFICATIONS_QUERY_KEY,
+        id
       );
-
-      if (wasUnread) {
-        queryClient.setQueryData<number>(
-          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
-          (prev) => (typeof prev === "number" ? Math.max(0, prev - 1) : 0)
-        );
-      }
-
-      return { previousLists, previousUnreadCount };
+      if (wasUnread) adjustUnreadCount(queryClient, -1);
+      return snapshot;
     },
-    onError: (_err, _id, context) => {
-      context?.previousLists?.forEach(([queryKey, data]) => {
-        queryClient.setQueryData(queryKey, data);
-      });
-      if (typeof context?.previousUnreadCount === "number") {
-        queryClient.setQueryData(
-          [...NOTIFICATIONS_QUERY_KEY, "unread-count"],
-          context.previousUnreadCount
-        );
-      }
-    },
+    onError: (_err, _id, context) =>
+      restoreNotificationCaches(queryClient, context),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: DELETED_NOTIFICATIONS_QUERY_KEY });
+      queryClient.invalidateQueries({
+        queryKey: DELETED_NOTIFICATIONS_QUERY_KEY,
+      });
     },
   });
 }
@@ -343,25 +249,11 @@ export function useRestoreNotificationMutation() {
         queryClient.getQueriesData<PaginatedNotificationsResult>({
           queryKey: DELETED_NOTIFICATIONS_QUERY_KEY,
         });
-
-      queryClient.setQueriesData<PaginatedNotificationsResult>(
-        { queryKey: DELETED_NOTIFICATIONS_QUERY_KEY },
-        (prev) => {
-          if (!prev) return prev;
-          const hadItem = prev.items.some((n) => n.id === id);
-          if (!hadItem) return prev;
-          const total = Math.max(0, prev.pagination.total - 1);
-          return {
-            items: prev.items.filter((n) => n.id !== id),
-            pagination: {
-              ...prev.pagination,
-              total,
-              pages: Math.max(1, Math.ceil(total / prev.pagination.limit)),
-            },
-          };
-        }
+      removeNotificationFromCache(
+        queryClient,
+        DELETED_NOTIFICATIONS_QUERY_KEY,
+        id
       );
-
       return { previousDeletedQueries };
     },
     onError: (_err, _id, context) => {

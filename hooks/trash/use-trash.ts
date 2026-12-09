@@ -22,6 +22,7 @@ import {
   useDeletedNoteFoldersQuery,
   useRestoreNoteFolderMutation,
 } from "@/hooks/queries/use-note-folders-query";
+import { buildTrashItems, filterTrashItems } from "@/hooks/trash/trash-helpers";
 import type { TrashCategory, TrashItem } from "@/types/trash";
 
 export function useTrash() {
@@ -39,62 +40,29 @@ export function useTrash() {
   const taskPage = activeCategory === "task" ? page : 1;
   const notificationPage = activeCategory === "notification" ? page : 1;
 
-  const {
-    data: paginatedDeletedTasks,
-    isLoading: isTasksLoading,
-    isFetching: isTasksFetching,
-    fetchStatus: tasksFetchStatus,
-    isError: isTasksError,
-    error: tasksError,
-    refetch: refetchTasks,
-  } = useDeletedTasksQuery(taskPage, DEFAULT_PAGE_LIMIT);
-
-  const {
-    data: paginatedDeletedNotifications,
-    isLoading: isNotifsLoading,
-    isFetching: isNotifsFetching,
-    fetchStatus: notifsFetchStatus,
-    isError: isNotifsError,
-    error: notifsError,
-    refetch: refetchNotifs,
-  } = useDeletedNotificationsQuery(notificationPage, DEFAULT_PAGE_LIMIT);
-
-  const {
-    data: deletedNoteFoldersData,
-    isLoading: isNoteFoldersLoading,
-    isFetching: isNoteFoldersFetching,
-    fetchStatus: noteFoldersFetchStatus,
-    isError: isNoteFoldersError,
-    error: noteFoldersError,
-    refetch: refetchNoteFolders,
-  } = useDeletedNoteFoldersQuery(hasToken);
+  const tasksQuery = useDeletedTasksQuery(taskPage, DEFAULT_PAGE_LIMIT);
+  const notifsQuery = useDeletedNotificationsQuery(
+    notificationPage,
+    DEFAULT_PAGE_LIMIT
+  );
+  const noteFoldersQuery = useDeletedNoteFoldersQuery(hasToken);
 
   const restoreTaskMutation = useRestoreTaskMutation();
   const restoreNotificationMutation = useRestoreNotificationMutation();
   const restoreNoteFolderMutation = useRestoreNoteFolderMutation();
 
   const deletedTasks = useMemo(
-    () => paginatedDeletedTasks?.items ?? [],
-    [paginatedDeletedTasks]
+    () => tasksQuery.data?.items ?? [],
+    [tasksQuery.data]
   );
   const deletedNotifications = useMemo(
-    () => paginatedDeletedNotifications?.items ?? [],
-    [paginatedDeletedNotifications]
+    () => notifsQuery.data?.items ?? [],
+    [notifsQuery.data]
   );
   const deletedNoteFolders = useMemo(
-    () => deletedNoteFoldersData ?? [],
-    [deletedNoteFoldersData]
+    () => noteFoldersQuery.data ?? [],
+    [noteFoldersQuery.data]
   );
-
-  const setActiveCategory = (category: TrashCategory) => {
-    setActiveCategoryState(category);
-    setPage(1);
-  };
-
-  const setSearchQuery = (query: string) => {
-    setSearchQueryState(query);
-    setPage(1);
-  };
 
   useEffect(() => {
     if (isMounted && !hasToken) {
@@ -102,51 +70,15 @@ export function useTrash() {
     }
   }, [isMounted, hasToken, router]);
 
-  const allItems = useMemo<TrashItem[]>(() => {
-    const taskItems: TrashItem[] = deletedTasks.map((task) => ({
-      id: task.id,
-      type: "task",
-      title: task.title,
-      description: task.description,
-      status: "DELETED",
-      deletedAt: task.deletedAt ?? task.updatedAt ?? task.createdAt,
-      priority: task.priority,
-      tags: task.tags,
-    }));
-
-    const notifItems: TrashItem[] = deletedNotifications.map((notif) => ({
-      id: notif.id,
-      type: "notification",
-      title: notif.title,
-      description: notif.message,
-      status: "DELETED",
-      deletedAt: notif.deletedAt ?? notif.updatedAt ?? notif.createdAt,
-      notificationType: notif.type,
-    }));
-
-    const noteFolderItems: TrashItem[] = deletedNoteFolders.map((folder) => ({
-      id: folder.id,
-      type: "note-folder",
-      title: folder.name,
-      description:
-        "Note folder — restore to bring it back to your Notes workspace.",
-      status: "DELETED",
-      deletedAt: folder.deletedAt ?? folder.createdAt,
-      color: folder.color,
-    }));
-
-    return [...taskItems, ...notifItems, ...noteFolderItems].sort((a, b) => {
-      const timeA = a.deletedAt ? new Date(a.deletedAt).getTime() : 0;
-      const timeB = b.deletedAt ? new Date(b.deletedAt).getTime() : 0;
-      return timeB - timeA;
-    });
-  }, [deletedTasks, deletedNotifications, deletedNoteFolders]);
+  const allItems = useMemo(
+    () => buildTrashItems(deletedTasks, deletedNotifications, deletedNoteFolders),
+    [deletedTasks, deletedNotifications, deletedNoteFolders]
+  );
 
   const counts = useMemo<Record<TrashCategory, number>>(() => {
-    const taskTotal = paginatedDeletedTasks?.pagination.total ?? deletedTasks.length;
+    const taskTotal = tasksQuery.data?.pagination.total ?? deletedTasks.length;
     const notifTotal =
-      paginatedDeletedNotifications?.pagination.total ??
-      deletedNotifications.length;
+      notifsQuery.data?.pagination.total ?? deletedNotifications.length;
     const noteTotal = deletedNoteFolders.length;
     return {
       all: taskTotal + notifTotal + noteTotal,
@@ -157,50 +89,37 @@ export function useTrash() {
       expense: 0,
     };
   }, [
-    paginatedDeletedTasks,
+    tasksQuery.data,
     deletedTasks.length,
-    paginatedDeletedNotifications,
+    notifsQuery.data,
     deletedNotifications.length,
     deletedNoteFolders.length,
   ]);
 
-  const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return allItems.filter((item) => {
-      if (activeCategory !== "all") {
-        if (activeCategory === "note") {
-          if (item.type !== "note" && item.type !== "note-folder") return false;
-        } else if (item.type !== activeCategory) {
-          return false;
-        }
-      }
-      if (!q) return true;
-      const matchTitle = item.title.toLowerCase().includes(q);
-      const matchDesc = (item.description || "").toLowerCase().includes(q);
-      const matchTag = (item.tags || []).some((t) => t.toLowerCase().includes(q));
-      return matchTitle || matchDesc || matchTag;
-    });
-  }, [allItems, activeCategory, searchQuery]);
+  const filteredItems = useMemo(
+    () => filterTrashItems(allItems, activeCategory, searchQuery),
+    [allItems, activeCategory, searchQuery]
+  );
 
   const hasSearch = searchQuery.trim() !== "";
 
   const pagination = useMemo(() => {
-    if (!hasSearch && activeCategory === "task" && paginatedDeletedTasks?.pagination) {
-      return paginatedDeletedTasks.pagination;
+    if (!hasSearch && activeCategory === "task" && tasksQuery.data?.pagination) {
+      return tasksQuery.data.pagination;
     }
     if (
       !hasSearch &&
       activeCategory === "notification" &&
-      paginatedDeletedNotifications?.pagination
+      notifsQuery.data?.pagination
     ) {
-      return paginatedDeletedNotifications.pagination;
+      return notifsQuery.data.pagination;
     }
     return buildClientPagination(filteredItems.length, page, DEFAULT_PAGE_LIMIT);
   }, [
     hasSearch,
     activeCategory,
-    paginatedDeletedTasks,
-    paginatedDeletedNotifications,
+    tasksQuery.data,
+    notifsQuery.data,
     filteredItems.length,
     page,
   ]);
@@ -214,69 +133,17 @@ export function useTrash() {
     return filteredItems.slice(start, start + pagination.limit);
   }, [hasSearch, activeCategory, filteredItems, pagination.page, pagination.limit]);
 
-  const isInitialLoading =
-    (isTasksLoading && tasksFetchStatus !== "idle") ||
-    (isNotifsLoading && notifsFetchStatus !== "idle") ||
-    (isNoteFoldersLoading && noteFoldersFetchStatus !== "idle");
-  const isFetching =
-    isTasksFetching || isNotifsFetching || isNoteFoldersFetching;
-  const isError =
-    (activeCategory === "task" && isTasksError) ||
-    (activeCategory === "notification" && isNotifsError) ||
-    (activeCategory === "note" && isNoteFoldersError) ||
-    (activeCategory === "all" &&
-      isTasksError &&
-      isNotifsError &&
-      isNoteFoldersError);
   const activeError =
     activeCategory === "notification"
-      ? notifsError
+      ? notifsQuery.error
       : activeCategory === "note"
-        ? noteFoldersError
-        : tasksError || notifsError || noteFoldersError;
-  const errorMessage =
-    activeError instanceof Error
-      ? activeError.message
-      : "Could not load deleted items from server.";
-
-  const handleRefetch = () => {
-    refetchTasks();
-    refetchNotifs();
-    refetchNoteFolders();
-  };
-
-  const handlePageChange = (nextPage: number) => {
-    const clamped = Math.min(Math.max(1, nextPage), pagination.pages);
-    setPage(clamped);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
+        ? noteFoldersQuery.error
+        : tasksQuery.error || notifsQuery.error || noteFoldersQuery.error;
 
   const isRestoring =
     restoreTaskMutation.isPending ||
     restoreNotificationMutation.isPending ||
     restoreNoteFolderMutation.isPending;
-
-  const requestRestoreItem = (item: TrashItem) => {
-    if (
-      item.type !== "task" &&
-      item.type !== "notification" &&
-      item.type !== "note-folder"
-    ) {
-      toast.info(
-        `Restore for ${item.type} items will be enabled once its API is ready.`
-      );
-      return;
-    }
-    setRestoringTarget(item);
-  };
-
-  const cancelRestoreItem = () => {
-    if (!isRestoring) {
-      setRestoringTarget(null);
-    }
-  };
 
   const confirmRestoreItem = async () => {
     if (!restoringTarget) return;
@@ -296,9 +163,7 @@ export function useTrash() {
       }
 
       setRestoringTarget(null);
-      if (shouldStepBack) {
-        setPage((prev) => Math.max(1, prev - 1));
-      }
+      if (shouldStepBack) setPage((prev) => Math.max(1, prev - 1));
     } catch (err: unknown) {
       toast.error(
         getApiErrorMessage(
@@ -317,24 +182,69 @@ export function useTrash() {
 
   return {
     isCheckingAuth,
-    isInitialLoading,
-    isFetching,
-    isError,
-    errorMessage,
+    isInitialLoading:
+      (tasksQuery.isLoading && tasksQuery.fetchStatus !== "idle") ||
+      (notifsQuery.isLoading && notifsQuery.fetchStatus !== "idle") ||
+      (noteFoldersQuery.isLoading && noteFoldersQuery.fetchStatus !== "idle"),
+    isFetching:
+      tasksQuery.isFetching ||
+      notifsQuery.isFetching ||
+      noteFoldersQuery.isFetching,
+    isError:
+      (activeCategory === "task" && tasksQuery.isError) ||
+      (activeCategory === "notification" && notifsQuery.isError) ||
+      (activeCategory === "note" && noteFoldersQuery.isError) ||
+      (activeCategory === "all" &&
+        tasksQuery.isError &&
+        notifsQuery.isError &&
+        noteFoldersQuery.isError),
+    errorMessage:
+      activeError instanceof Error
+        ? activeError.message
+        : "Could not load deleted items from server.",
     activeCategory,
-    setActiveCategory,
+    setActiveCategory: (category: TrashCategory) => {
+      setActiveCategoryState(category);
+      setPage(1);
+    },
     searchQuery,
-    setSearchQuery,
+    setSearchQuery: (query: string) => {
+      setSearchQueryState(query);
+      setPage(1);
+    },
     counts,
     filteredItems: displayedItems,
     pagination,
     restoringId,
     restoringTarget,
     isRestoring,
-    handleRefetch,
-    handlePageChange,
-    requestRestoreItem,
-    cancelRestoreItem,
+    handleRefetch: () => {
+      tasksQuery.refetch();
+      notifsQuery.refetch();
+      noteFoldersQuery.refetch();
+    },
+    handlePageChange: (nextPage: number) => {
+      setPage(Math.min(Math.max(1, nextPage), pagination.pages));
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    requestRestoreItem: (item: TrashItem) => {
+      if (
+        item.type !== "task" &&
+        item.type !== "notification" &&
+        item.type !== "note-folder"
+      ) {
+        toast.info(
+          `Restore for ${item.type} items will be enabled once its API is ready.`
+        );
+        return;
+      }
+      setRestoringTarget(item);
+    },
+    cancelRestoreItem: () => {
+      if (!isRestoring) setRestoringTarget(null);
+    },
     confirmRestoreItem,
   };
 }

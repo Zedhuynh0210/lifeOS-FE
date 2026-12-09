@@ -2,26 +2,20 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  LayoutDashboard, 
-  ListTodo, 
-  Flame, 
-  FileText, 
-  PanelLeftClose, 
+import {
+  LayoutDashboard,
+  ListTodo,
+  Flame,
+  FileText,
+  PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
-  ChevronRight
 } from "lucide-react";
+import NavigationDrawerMobile, {
+  type DrawerMenuItem,
+} from "@/components/landing/navigation-drawer-mobile";
 
-interface MenuItem {
-  id: string;
-  name: string;
-  desc: string;
-  icon: React.ComponentType<{ className?: string }>;
-  href: string;
-}
-
-const menuItems: MenuItem[] = [
+const MENU_ITEMS: DrawerMenuItem[] = [
   {
     id: "overview",
     name: "Overview",
@@ -58,26 +52,22 @@ export default function NavigationDrawer() {
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
-  // ScrollSpy: observe sections to update active state as user scrolls
   useEffect(() => {
     const handleScroll = () => {
       const scrollPosition = window.scrollY + 200;
 
-      for (let i = menuItems.length - 1; i >= 0; i--) {
-        const item = menuItems[i];
+      for (let i = MENU_ITEMS.length - 1; i >= 0; i--) {
+        const item = MENU_ITEMS[i];
         const element = document.getElementById(item.id);
-        if (element) {
-          const top = element.offsetTop;
-          if (scrollPosition >= top) {
-            setActiveSection(item.id);
-            break;
-          }
+        if (element && scrollPosition >= element.offsetTop) {
+          setActiveSection(item.id);
+          break;
         }
       }
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll(); // Initial check
+    handleScroll();
 
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -87,8 +77,9 @@ export default function NavigationDrawer() {
     setActiveSection(id);
     const element = document.getElementById(id);
     if (element) {
-      const yOffset = -80; // Offset for fixed top navbar
-      const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
+      const yOffset = -80;
+      const y =
+        element.getBoundingClientRect().top + window.pageYOffset + yOffset;
       window.scrollTo({ top: y, behavior: "smooth" });
     }
     if (isMobileOpen) {
@@ -98,9 +89,6 @@ export default function NavigationDrawer() {
 
   return (
     <>
-      {/* ============================================================== */}
-      {/* DESKTOP FLOATING DRAWER (Dau xuong body ben trai)             */}
-      {/* ============================================================== */}
       <motion.aside
         initial={{ x: -100, opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
@@ -109,22 +97,18 @@ export default function NavigationDrawer() {
         aria-label="Side Navigation Drawer"
       >
         <motion.div
-          animate={{
-            width: isExpanded ? 204 : 64,
-          }}
-          transition={{
-            type: "spring",
-            stiffness: 350,
-            damping: 30,
-          }}
+          animate={{ width: isExpanded ? 204 : 64 }}
+          transition={{ type: "spring", stiffness: 350, damping: 30 }}
           className="relative bg-white/85 dark:bg-zinc-950/85 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xl shadow-indigo-500/5 dark:shadow-black/60 rounded-3xl p-2.5 overflow-hidden flex flex-col transition-colors duration-300"
         >
-          {/* Ambient subtle glow background */}
           <div className="absolute -top-12 -left-12 w-32 h-32 bg-indigo-500/15 dark:bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
           <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-emerald-500/15 dark:bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
 
-          {/* Drawer Header & Collapse Toggle */}
-          <div className={`flex items-center pb-2 mb-1 border-b border-zinc-100 dark:border-zinc-800/80 px-1.5 pt-0.5 ${isExpanded ? "justify-between" : "justify-center"}`}>
+          <div
+            className={`flex items-center pb-2 mb-1 border-b border-zinc-100 dark:border-zinc-800/80 px-1.5 pt-0.5 ${
+              isExpanded ? "justify-between" : "justify-center"
+            }`}
+          >
             <AnimatePresence mode="wait">
               {isExpanded ? (
                 <motion.div
@@ -148,7 +132,9 @@ export default function NavigationDrawer() {
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className={`p-1.5 rounded-xl text-zinc-400 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer ${isExpanded ? "ml-auto" : "mx-auto"}`}
+              className={`p-1.5 rounded-xl text-zinc-400 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer ${
+                isExpanded ? "ml-auto" : "mx-auto"
+              }`}
               title={isExpanded ? "Collapse drawer" : "Expand drawer"}
               aria-label={isExpanded ? "Collapse drawer" : "Expand drawer"}
             >
@@ -160,9 +146,8 @@ export default function NavigationDrawer() {
             </button>
           </div>
 
-          {/* Nav Items List */}
           <nav className="flex flex-col gap-1.5 relative">
-            {menuItems.map((item) => {
+            {MENU_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeSection === item.id;
               const isHovered = hoveredItem === item.id;
@@ -179,37 +164,24 @@ export default function NavigationDrawer() {
                   }`}
                   title={item.name}
                 >
-                  {/* SLIDING ACTIVE INDICATOR PILL (Spring motion effect) */}
                   {isActive && (
                     <motion.div
                       layoutId="activeDrawerPill"
                       className="absolute inset-0 bg-indigo-600 text-white rounded-2xl shadow-lg shadow-indigo-600/30 -z-10"
-                      transition={{
-                        type: "spring",
-                        stiffness: 400,
-                        damping: 32,
-                      }}
+                      transition={{ type: "spring", stiffness: 400, damping: 32 }}
                     />
                   )}
 
-                  {/* HOVER HIGHLIGHT (when not active) */}
                   {!isActive && isHovered && (
                     <motion.div
                       layoutId="hoverDrawerPill"
                       className="absolute inset-0 bg-zinc-100 dark:bg-zinc-800/60 rounded-2xl -z-10"
-                      transition={{
-                        type: "spring",
-                        stiffness: 450,
-                        damping: 35,
-                      }}
+                      transition={{ type: "spring", stiffness: 450, damping: 35 }}
                     />
                   )}
 
-                  {/* Icon */}
                   <motion.div
-                    animate={{
-                      scale: isActive ? 1.08 : isHovered ? 1.05 : 1,
-                    }}
+                    animate={{ scale: isActive ? 1.08 : isHovered ? 1.05 : 1 }}
                     transition={{ type: "spring", stiffness: 400, damping: 25 }}
                     className={`relative z-10 flex items-center justify-center transition-colors ${
                       isActive
@@ -220,7 +192,6 @@ export default function NavigationDrawer() {
                     <Icon className="h-4.5 w-4.5 shrink-0" />
                   </motion.div>
 
-                  {/* Text Label & Subtitle (Visible when expanded) */}
                   <AnimatePresence mode="wait">
                     {isExpanded && (
                       <motion.div
@@ -253,7 +224,6 @@ export default function NavigationDrawer() {
                     )}
                   </AnimatePresence>
 
-                  {/* Small floating tooltip when collapsed */}
                   {!isExpanded && isHovered && (
                     <motion.div
                       initial={{ opacity: 0, x: 10, scale: 0.95 }}
@@ -273,98 +243,14 @@ export default function NavigationDrawer() {
         </motion.div>
       </motion.aside>
 
-      {/* ============================================================== */}
-      {/* MOBILE FLOATING TRIGGER & BOTTOM/SIDE DRAWER                   */}
-      {/* ============================================================== */}
-      <div className="md:hidden">
-        {/* Floating trigger on bottom-left for quick access */}
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.95 }}
-          onClick={() => setIsMobileOpen(!isMobileOpen)}
-          className="fixed left-4 bottom-5 z-40 flex items-center gap-2 p-3 rounded-full bg-zinc-900/90 dark:bg-white/90 text-white dark:text-zinc-900 shadow-xl shadow-black/30 backdrop-blur-md border border-white/10 dark:border-black/10 cursor-pointer"
-          aria-label="Open Navigation Menu"
-        >
-          <Sparkles className="h-4 w-4 text-indigo-400 dark:text-indigo-600" />
-          <span className="text-xs font-bold tracking-tight capitalize">
-            {menuItems.find((m) => m.id === activeSection)?.name || "Menu"}
-          </span>
-          <ChevronRight
-            className={`h-3.5 w-3.5 transition-transform duration-200 ${
-              isMobileOpen ? "rotate-90" : ""
-            }`}
-          />
-        </motion.button>
-
-        {/* Mobile slide-up drawer card */}
-        <AnimatePresence>
-          {isMobileOpen && (
-            <>
-              {/* Backdrop */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setIsMobileOpen(false)}
-                className="fixed inset-0 bg-black/40 backdrop-blur-xs z-45"
-              />
-
-              <motion.div
-                initial={{ y: 80, opacity: 0, scale: 0.95 }}
-                animate={{ y: 0, opacity: 1, scale: 1 }}
-                exit={{ y: 80, opacity: 0, scale: 0.95 }}
-                transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                className="fixed left-4 bottom-20 z-50 w-[260px] bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-2xl p-2.5 flex flex-col gap-1.5"
-              >
-                <div className="flex items-center justify-between px-2 py-1 border-b border-zinc-100 dark:border-zinc-800/80">
-                  <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">
-                    Quick Navigation
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsMobileOpen(false)}
-                    className="text-xs text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                  >
-                    Close
-                  </button>
-                </div>
-
-                <div className="flex flex-col gap-1 mt-1">
-                  {menuItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeSection === item.id;
-
-                    return (
-                      <a
-                        key={item.id}
-                        href={item.href}
-                        onClick={(e) => scrollToSection(item.id, e)}
-                        className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${
-                          isActive
-                            ? "bg-indigo-600 text-white font-bold shadow-md shadow-indigo-600/30"
-                            : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
-                        }`}
-                      >
-                        <Icon className="h-4.5 w-4.5 shrink-0" />
-                        <div className="flex flex-col text-left">
-                          <span className="text-sm font-semibold">{item.name}</span>
-                          <span
-                            className={`text-[10px] ${
-                              isActive ? "text-indigo-150" : "text-zinc-400 dark:text-zinc-500"
-                            }`}
-                          >
-                            {item.desc}
-                          </span>
-                        </div>
-                      </a>
-                    );
-                  })}
-                </div>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
-      </div>
+      <NavigationDrawerMobile
+        menuItems={MENU_ITEMS}
+        activeSection={activeSection}
+        isMobileOpen={isMobileOpen}
+        onToggleOpen={() => setIsMobileOpen((prev) => !prev)}
+        onClose={() => setIsMobileOpen(false)}
+        onSelectSection={scrollToSection}
+      />
     </>
   );
 }
