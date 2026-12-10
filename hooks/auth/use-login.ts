@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authService } from "@/services/auth";
 import { getApiErrorMessage } from "@/lib/axios";
-import { setCookie } from "@/lib/cookies";
+import { extractAuthTokens, saveAuthTokens } from "@/lib/auth-tokens";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 
@@ -69,12 +69,12 @@ export function useLogin() {
     try {
       const data = await authService.login(formData);
       if (data.success) {
-        // Save security JWT token to client cookies for 7 days
         const cookieDays = formData.rememberMe ? 7 : 1;
-        setCookie("token", data.token, cookieDays);
+        const { token, refreshToken } = extractAuthTokens(data);
+        saveAuthTokens(token, refreshToken, cookieDays);
         queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
 
-        const role = await resolveUserRoleAfterAuth(data, data.token);
+        const role = await resolveUserRoleAfterAuth(data, token ?? undefined);
         const targetPath = getRedirectPathByRole(role);
         setRedirectPath(targetPath);
 
@@ -175,7 +175,8 @@ export function useLogin() {
             router.push("/verify");
           }, 2000);
         } else {
-          setCookie("token", data.token, 7);
+          const { token, refreshToken } = extractAuthTokens(data);
+          saveAuthTokens(token, refreshToken, 7);
           queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
           if (typeof window !== "undefined") {
             // Check if user logged in via Google and hasn't set a traditional password yet
@@ -184,7 +185,7 @@ export function useLogin() {
             }
           }
 
-          const role = await resolveUserRoleAfterAuth(data, data.token);
+          const role = await resolveUserRoleAfterAuth(data, token ?? undefined);
           const targetPath = getRedirectPathByRole(role);
           setRedirectPath(targetPath);
 

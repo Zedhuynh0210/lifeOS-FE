@@ -7,7 +7,6 @@ import {
   RotateCcw,
   ListTodo,
   FileText,
-  FolderOpen,
   Flame,
   Wallet,
   Clock,
@@ -39,11 +38,6 @@ const ITEM_TYPE_META: Record<
     icon: FileText,
     badge: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",
   },
-  "note-folder": {
-    label: "Note Folder",
-    icon: FolderOpen,
-    badge: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",
-  },
   habit: {
     label: "Habit",
     icon: Flame,
@@ -68,8 +62,10 @@ interface TrashItemListProps {
   isError: boolean;
   errorMessage: string;
   restoringId: string | null;
+  purgingId: string | null;
   onRetry: () => void;
   onRestore: (item: TrashItem) => void;
+  onPurge: (item: TrashItem) => void;
 }
 
 export default function TrashItemList({
@@ -80,8 +76,10 @@ export default function TrashItemList({
   isError,
   errorMessage,
   restoringId,
+  purgingId,
   onRetry,
   onRestore,
+  onPurge,
 }: TrashItemListProps) {
   if (isError) {
     return (
@@ -167,6 +165,9 @@ export default function TrashItemList({
         const priorityMeta = item.priority ? PRIORITY_CONFIG[item.priority] : null;
         const deletedLabel = formatDeletedAt(item.deletedAt);
         const isRestoring = restoringId === item.id;
+        const isPurging = purgingId === item.id;
+        const isBusy = isRestoring || isPurging;
+        const canPurge = item.type === "task" || item.type === "note";
 
         return (
           <motion.div
@@ -218,14 +219,8 @@ export default function TrashItemList({
               </div>
 
               <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 break-words flex items-center gap-2">
-                  {item.type === "note-folder" && item.color && (
-                    <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: item.color }}
-                    />
-                  )}
-                  <span>{item.title}</span>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 break-words">
+                  {item.title}
                 </h3>
                 {item.description && (
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2">
@@ -246,7 +241,7 @@ export default function TrashItemList({
               <Button
                 type="button"
                 variant="outline"
-                disabled={isRestoring}
+                disabled={isBusy}
                 onClick={() => onRestore(item)}
                 className="h-9 px-3.5 rounded-xl border-indigo-500/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
@@ -257,6 +252,24 @@ export default function TrashItemList({
                 )}
                 <span>{isRestoring ? "Restoring..." : "Restore"}</span>
               </Button>
+              {canPurge && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={() => onPurge(item)}
+                  aria-label={`Delete ${item.title} permanently`}
+                  title="Delete permanently"
+                  className="h-9 px-3.5 rounded-xl border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {isPurging ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isPurging ? "Deleting..." : "Delete"}</span>
+                </Button>
+              )}
             </div>
           </motion.div>
         );

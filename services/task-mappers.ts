@@ -1,10 +1,13 @@
+import { normalizePagination } from "@/components/ui/pagination";
 import { toVnIsoDeadline } from "@/lib/date";
 import type {
   ApiSubtask,
   ApiTask,
   ApiTaskPriority,
   ApiTaskStatus,
+  GetTasksResponse,
   KanbanTask,
+  PaginatedTasksResult,
   TaskPriority,
   TaskStatus,
   TaskSubtask,
@@ -104,4 +107,27 @@ export function extractSingleTaskResponse(
   }
 
   return null;
+}
+
+export function extractPaginatedTasks(
+  payload: GetTasksResponse | ApiTask[],
+  page: number,
+  limit: number,
+  filterFn: (task: ApiTask) => boolean
+): PaginatedTasksResult {
+  const rawList = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.data)
+      ? payload.data
+      : [];
+  const items = rawList.filter(filterFn).map(mapApiTaskToKanban);
+  const rawPagination =
+    !Array.isArray(payload) && payload?.pagination
+      ? payload.pagination
+      : undefined;
+
+  return {
+    items,
+    pagination: normalizePagination(rawPagination, items.length, page, limit),
+  };
 }

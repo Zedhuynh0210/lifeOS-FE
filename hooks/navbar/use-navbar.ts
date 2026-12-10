@@ -4,7 +4,8 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { getCookie, deleteCookie } from "@/lib/cookies";
+import { getCookie } from "@/lib/cookies";
+import { clearAuthTokens, getRefreshToken } from "@/lib/auth-tokens";
 import { disconnectNotificationSocket } from "@/lib/socket";
 import { isAdminRole } from "@/lib/auth-role";
 import { authService } from "@/services/auth";
@@ -141,12 +142,12 @@ export function useNavbar() {
 
   const handleLogout = async () => {
     try {
-      await authService.logout();
+      await authService.logout(getRefreshToken());
     } catch (err) {
       console.error("Error calling logout API:", err);
     } finally {
       queryClient.clear();
-      deleteCookie("token");
+      clearAuthTokens();
       disconnectNotificationSocket();
       deadlinesStore.clear();
       calendarDateStore.closeModal();

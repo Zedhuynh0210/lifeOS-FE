@@ -6,7 +6,6 @@ import { getApiErrorMessage } from "@/lib/axios";
 import {
   useCreateNoteFolderMutation,
   useDeleteNoteFolderMutation,
-  useRestoreNoteFolderMutation,
   useUpdateNoteFolderMutation,
 } from "@/hooks/queries/use-note-folders-query";
 import { calendarDateStore } from "@/store/calendar-date-store";
@@ -27,7 +26,6 @@ export function useNoteFolderActions({
   const createNoteFolderMutation = useCreateNoteFolderMutation();
   const updateNoteFolderMutation = useUpdateNoteFolderMutation();
   const deleteNoteFolderMutation = useDeleteNoteFolderMutation();
-  const restoreNoteFolderMutation = useRestoreNoteFolderMutation();
 
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [editingFolder, setEditingFolder] =
@@ -87,30 +85,9 @@ export function useNoteFolderActions({
     }
   };
 
-  const deleteFolderWithUndo = async (
-    targetId: string,
-    targetTitle: string
-  ) => {
+  const deleteFolder = async (targetId: string, targetTitle: string) => {
     await deleteNoteFolderMutation.mutateAsync(targetId);
-    toast.success(`"${targetTitle}" moved to Trash`, {
-      duration: 6000,
-      classNames: { actionButton: "toast-restore-btn" },
-      action: {
-        label: "Restore",
-        onClick: () => {
-          restoreNoteFolderMutation
-            .mutateAsync(targetId)
-            .then(() => {
-              toast.success(`Restored "${targetTitle}"`);
-            })
-            .catch((err: unknown) => {
-              toast.error(
-                getApiErrorMessage(err, "Failed to restore folder")
-              );
-            });
-        },
-      },
-    });
+    toast.success(`Folder "${targetTitle}" permanently deleted`);
   };
 
   return {
@@ -123,6 +100,6 @@ export function useNoteFolderActions({
     openEditFolderModal,
     closeFolderModal,
     handleSaveFolder,
-    deleteFolderWithUndo,
+    deleteFolder,
   };
 }

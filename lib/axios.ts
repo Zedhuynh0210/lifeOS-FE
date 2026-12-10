@@ -1,21 +1,103 @@
-import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
-import { getCookie, deleteCookie } from './cookies';
+import axios, {
+  AxiosError,
+  AxiosInstance,
+  InternalAxiosRequestConfig,
+} from "axios";
+import {
+  clearAuthTokens,
+  extractAuthTokens,
+  getAccessToken,
+  getRefreshToken,
+  saveAuthTokens,
+} from "@/lib/auth-tokens";
+import {
+  disconnectNotificationSocket,
+  updateNotificationSocketToken,
+} from "@/lib/socket";
 
-// Định nghĩa base URL từ biến môi trường, fallback về Render backend nếu chưa cấu hình trên Vercel
 const baseURL =
   process.env.NEXT_PUBLIC_API_URL || "https://lifeos-be-mmx9.onrender.com/";
+const normalizedBaseURL = baseURL.replace(/\/+$/, "");
 
-// Khởi tạo instance Axios
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+interface QueuedRequest {
+  resolve: (token: string) => void;
+  reject: (error: unknown) => void;
+}
+
+const AUTH_ENDPOINTS = [
+  "users/login",
+  "users/register",
+  "users/google-login",
+  "users/verify-email",
+  "users/refresh-token",
+  "users/logout",
+];
+
+let isRefreshing = false;
+let failedQueue: QueuedRequest[] = [];
+
+function processQueue(error: unknown, token: string | null = null) {
+  failedQueue.forEach(({ resolve, reject }) => {
+    if (error || !token) {
+      reject(error ?? new Error("Failed to refresh session"));
+    } else {
+      resolve(token);
+    }
+  });
+  failedQueue = [];
+}
+
+function isAuthEndpoint(url?: string): boolean {
+  if (!url) return false;
+  const normalized = url.replace(/^\/+/, "");
+  return AUTH_ENDPOINTS.some((endpoint) => normalized.includes(endpoint));
+}
+
+function setAuthHeader(
+  config: InternalAxiosRequestConfig,
+  token: string
+) {
+  if (!config.headers) return;
+  if (typeof config.headers.set === "function") {
+    config.headers.set("Authorization", `Bearer ${token}`);
+  } else {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+}
+
+function handleRefreshFailure() {
+  clearAuthTokens();
+  disconnectNotificationSocket();
+
+  if (typeof window !== "undefined") {
+    const currentPath = window.location.pathname;
+    if (
+      currentPath !== "/login" &&
+      currentPath !== "/register" &&
+      currentPath !== "/verify"
+    ) {
+      window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
+    }
+  }
+}
+
 const apiClient: AxiosInstance = axios.create({
   baseURL,
   timeout: 60000, // Timeout 60s cho Render Free Tier cold start & upload
   headers: {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
+    "Content-Type": "application/json",
+    Accept: "application/json",
   },
 });
 
-export function getApiErrorMessage(err: unknown, fallback = "Something went wrong"): string {
+export function getApiErrorMessage(
+  err: unknown,
+  fallback = "Something went wrong"
+): string {
   if (axios.isAxiosError(err)) {
     const data = err.response?.data as { message?: string } | undefined;
     if (data?.message) return data.message;
@@ -30,80 +112,115 @@ export function getApiErrorMessage(err: unknown, fallback = "Something went wron
   return fallback;
 }
 
-// Request Interceptor: Tự động đính kèm Token trước khi gửi request
+// Request Interceptor: Tự động đính kèm Access Token trước khi gửi request
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    // Vì Next.js chạy cả phía Client và Server, ta cần kiểm tra `window` trước khi truy cập `localStorage`
-    if (typeof window !== 'undefined') {
-      const token = getCookie('token');
-      if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
+    if (typeof window !== "undefined") {
+      const token = getAccessToken();
+      if (token) {
+        setAuthHeader(config, token);
       }
     }
 
-    // Nếu gửi FormData (ví dụ upload file), xóa Content-Type mặc định để trình duyệt tự thêm boundary
     if (config.data instanceof FormData && config.headers) {
-      if (typeof config.headers.delete === 'function') {
-        config.headers.delete('Content-Type');
+      if (typeof config.headers.delete === "function") {
+        config.headers.delete("Content-Type");
       } else {
-        delete config.headers['Content-Type'];
+        delete config.headers["Content-Type"];
       }
     }
 
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
-// Response Interceptor: Xử lý phản hồi và xử lý lỗi tập trung
+// Response Interceptor: Tự động refresh token khi gặp 401 (TOKEN_EXPIRED)
 apiClient.interceptors.response.use(
-  (response) => {
-    // Bạn có thể chỉnh sửa để trả về response.data trực tiếp nếu muốn đơn giản hóa
-    return response;
-  },
-  (error: AxiosError) => {
-    // Xử lý các lỗi HTTP chung
-    if (error.response) {
-      const { status } = error.response;
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as RetryableRequestConfig | undefined;
+    const status = error.response?.status;
+    const errorCode = (error.response?.data as { code?: string } | undefined)
+      ?.code;
 
-      switch (status) {
-        case 401:
-          // Xử lý lỗi Unauthorized (hết hạn token, chưa đăng nhập...)
-          if (typeof window !== 'undefined') {
-            console.warn('Unauthorized! Redirecting to login...');
-            deleteCookie('token'); // Xóa token cũ
+    const shouldRefresh =
+      status === 401 &&
+      errorCode === "TOKEN_EXPIRED" &&
+      Boolean(originalRequest) &&
+      !originalRequest?._retry &&
+      !isAuthEndpoint(originalRequest?.url);
 
-            // Chỉ redirect nếu không ở trang login/register để tránh loop
-            const currentPath = window.location.pathname;
-            if (currentPath !== '/login' && currentPath !== '/register') {
-              window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
-            }
+    if (shouldRefresh && originalRequest) {
+      if (isRefreshing) {
+        return new Promise<string>((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        }).then((newToken) => {
+          setAuthHeader(originalRequest, newToken);
+          return apiClient(originalRequest);
+        });
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      try {
+        const currentRefreshToken = getRefreshToken();
+        const refreshResponse = await axios.post(
+          `${normalizedBaseURL}/users/refresh-token`,
+          currentRefreshToken ? { refreshToken: currentRefreshToken } : {},
+          {
+            withCredentials: true,
+            timeout: 60000,
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
           }
-          break;
-        case 403:
-          console.error('Forbidden! You do not have permission to access this resource.');
-          break;
-        case 404:
-          console.error('Resource not found.');
-          break;
-        case 500:
-          console.error('Internal Server Error. Please try again later.');
-          break;
-        default:
-          console.error(`API Error (${status}):`, error.response.data);
+        );
+
+        const { token: newToken, refreshToken: newRefreshToken } =
+          extractAuthTokens(refreshResponse.data);
+
+        if (!newToken) {
+          throw new Error("Refresh token response did not include access token");
+        }
+
+        saveAuthTokens(newToken, newRefreshToken);
+        updateNotificationSocketToken(newToken);
+
+        processQueue(null, newToken);
+        setAuthHeader(originalRequest, newToken);
+        return apiClient(originalRequest);
+      } catch (refreshError) {
+        processQueue(refreshError, null);
+        handleRefreshFailure();
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    if (error.response) {
+      if (status === 403) {
+        console.error(
+          "Forbidden! You do not have permission to access this resource."
+        );
+      } else if (status === 404) {
+        console.error("Resource not found.");
+      } else if (status === 500) {
+        console.error("Internal Server Error. Please try again later.");
       }
     } else if (error.request) {
-      // Yêu cầu đã được gửi nhưng không nhận được phản hồi (Network Error hoặc Timeout)
-      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
-        console.error('Request Timeout: The server took longer than expected to respond.');
+      if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
+        console.error(
+          "Request Timeout: The server took longer than expected to respond."
+        );
       } else {
-        console.error('Network Error: No response received from server.');
+        console.error("Network Error: No response received from server.");
       }
     } else {
-      // Lỗi cấu hình request
-      console.error('Request configuration error:', error.message);
+      console.error("Request configuration error:", error.message);
     }
 
     return Promise.reject(error);

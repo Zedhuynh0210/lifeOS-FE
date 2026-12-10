@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authService } from "@/services/auth";
-import { setCookie } from "@/lib/cookies";
+import { extractAuthTokens, saveAuthTokens } from "@/lib/auth-tokens";
 import { getApiErrorMessage } from "@/lib/axios";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
@@ -127,7 +127,8 @@ export function useRegister() {
             router.push("/verify");
           }, 2000);
         } else {
-          setCookie("token", data.token, 7);
+          const { token, refreshToken } = extractAuthTokens(data);
+          saveAuthTokens(token, refreshToken, 7);
           queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
           if (typeof window !== "undefined") {
             // Google user needs to set password for standard login
@@ -136,7 +137,7 @@ export function useRegister() {
             }
           }
 
-          const role = await resolveUserRoleAfterAuth(data, data.token);
+          const role = await resolveUserRoleAfterAuth(data, token ?? undefined);
           const targetPath = getRedirectPathByRole(role);
           setRedirectPath(targetPath);
 

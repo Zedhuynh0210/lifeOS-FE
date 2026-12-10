@@ -243,3 +243,28 @@ export function useRestoreTaskMutation() {
     onSettled: () => invalidateAllTaskQueries(queryClient, true),
   });
 }
+
+export function usePurgeTaskMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => taskService.purgeTask(id),
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+      const previousDeletedQueries =
+        queryClient.getQueriesData<PaginatedTasksResult>({
+          queryKey: DELETED_TASKS_QUERY_KEY,
+        });
+      removeTaskFromPaginatedCache(queryClient, DELETED_TASKS_QUERY_KEY, id);
+      return { previousDeletedQueries };
+    },
+    onError: (_err, _id, context) => {
+      context?.previousDeletedQueries?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: DELETED_TASKS_QUERY_KEY });
+    },
+  });
+}

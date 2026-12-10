@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
-import { setCookie } from "@/lib/cookies";
+import { extractAuthTokens, saveAuthTokens } from "@/lib/auth-tokens";
 import { getApiErrorMessage } from "@/lib/axios";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
@@ -88,8 +88,8 @@ export function useVerify() {
     try {
       const data = await authService.verifyEmail(email, code);
       if (data.success) {
-        // Save security JWT token to client cookies for 7 days
-        setCookie("token", data.token, 7);
+        const { token, refreshToken } = extractAuthTokens(data);
+        saveAuthTokens(token, refreshToken, 7);
         queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
 
         // Clean temporary register email from localStorage
@@ -97,7 +97,7 @@ export function useVerify() {
           localStorage.removeItem("register_email");
         }
 
-        const role = await resolveUserRoleAfterAuth(data, data.token);
+        const role = await resolveUserRoleAfterAuth(data, token ?? undefined);
         const targetPath = getRedirectPathByRole(role);
 
         setSuccess(true);

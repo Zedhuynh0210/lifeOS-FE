@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, FolderInput, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { NoteDeleteTarget } from "@/types/note";
 
@@ -11,6 +11,7 @@ interface NoteDeleteModalProps {
   isDeleting?: boolean;
   onCancel: () => void;
   onConfirm: () => Promise<void> | void;
+  onMoveFolderNotes?: (folderId: string, count: number) => void;
 }
 
 export default function NoteDeleteModal({
@@ -18,6 +19,7 @@ export default function NoteDeleteModal({
   isDeleting = false,
   onCancel,
   onConfirm,
+  onMoveFolderNotes,
 }: NoteDeleteModalProps) {
   useEffect(() => {
     if (!target) return;
@@ -27,6 +29,9 @@ export default function NoteDeleteModal({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [target, isDeleting, onCancel]);
+
+  const childCount = target?.childCount ?? 0;
+  const isFolderBlocked = target?.kind === "folder" && childCount > 0;
 
   return (
     <AnimatePresence>
@@ -54,22 +59,53 @@ export default function NoteDeleteModal({
             className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 flex flex-col gap-4"
           >
             <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+              <div
+                className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                  isFolderBlocked
+                    ? "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+                    : "bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400"
+                }`}
+              >
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
-                  Delete {target.kind === "folder" ? "Folder" : "Note"}?
+                  {isFolderBlocked
+                    ? "Cannot Delete Folder"
+                    : target.kind === "folder"
+                      ? "Delete Folder Permanently?"
+                      : "Delete Note?"}
                 </h3>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                  Are you sure you want to delete{" "}
-                  <strong className="text-zinc-800 dark:text-zinc-200">
-                    &ldquo;{target.title}&rdquo;
-                  </strong>
-                  ?{" "}
-                  {target.kind === "folder"
-                    ? `${target.childCount ?? 0} note(s) inside will remain safe. You can restore this folder from Trash.`
-                    : "This note will be moved to Trash and can be restored anytime."}
+                  {isFolderBlocked ? (
+                    <>
+                      <strong className="text-zinc-800 dark:text-zinc-200">
+                        &ldquo;{target.title}&rdquo;
+                      </strong>{" "}
+                      still contains {childCount}{" "}
+                      {childCount === 1 ? "active note" : "active notes"}. Move
+                      or delete all notes inside before permanently deleting
+                      this folder.
+                    </>
+                  ) : target.kind === "folder" ? (
+                    <>
+                      Are you sure you want to permanently delete{" "}
+                      <strong className="text-zinc-800 dark:text-zinc-200">
+                        &ldquo;{target.title}&rdquo;
+                      </strong>
+                      ? This folder will be removed immediately and cannot be
+                      restored.
+                    </>
+                  ) : (
+                    <>
+                      Are you sure you want to delete{" "}
+                      <strong className="text-zinc-800 dark:text-zinc-200">
+                        &ldquo;{target.title}&rdquo;
+                      </strong>
+                      ? This note will be moved to Trash and can be restored
+                      anytime.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -82,26 +118,43 @@ export default function NoteDeleteModal({
                 onClick={onCancel}
                 className="h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
               >
-                Cancel
+                {isFolderBlocked ? "Close" : "Cancel"}
               </Button>
-              <Button
-                type="button"
-                disabled={isDeleting}
-                onClick={onConfirm}
-                className="h-9 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                {isDeleting ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Deleting...</span>
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>Delete</span>
-                  </>
-                )}
-              </Button>
+              {isFolderBlocked ? (
+                onMoveFolderNotes && (
+                  <Button
+                    type="button"
+                    onClick={() => onMoveFolderNotes(target.id, childCount)}
+                    className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderInput className="h-3.5 w-3.5" />
+                    <span>Move Notes</span>
+                  </Button>
+                )
+              ) : (
+                <Button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={onConfirm}
+                  className="h-9 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {isDeleting ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Deleting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>
+                        {target.kind === "folder"
+                          ? "Delete Permanently"
+                          : "Delete"}
+                      </span>
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
           </motion.div>
         </div>

@@ -10,24 +10,11 @@ import type {
 } from "@/types/note";
 
 export const NOTE_FOLDERS_QUERY_KEY = ["note-folders"] as const;
-export const DELETED_NOTE_FOLDERS_QUERY_KEY = [
-  "note-folders",
-  "deleted",
-] as const;
 
 export function useNoteFoldersQuery(enabled = true) {
   return useQuery<CalendarNoteFolder[]>({
     queryKey: NOTE_FOLDERS_QUERY_KEY,
     queryFn: () => noteFolderService.getNoteFolders(),
-    enabled,
-    staleTime: 30 * 1000,
-  });
-}
-
-export function useDeletedNoteFoldersQuery(enabled = true) {
-  return useQuery<CalendarNoteFolder[]>({
-    queryKey: DELETED_NOTE_FOLDERS_QUERY_KEY,
-    queryFn: () => noteFolderService.getDeletedNoteFolders(),
     enabled,
     staleTime: 30 * 1000,
   });
@@ -144,54 +131,6 @@ export function useDeleteNoteFolderMutation() {
       );
 
       queryClient.invalidateQueries({ queryKey: NOTE_FOLDERS_QUERY_KEY });
-      queryClient.invalidateQueries({
-        queryKey: DELETED_NOTE_FOLDERS_QUERY_KEY,
-      });
-      queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
-    },
-  });
-}
-
-export function useRestoreNoteFolderMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => noteFolderService.restoreNoteFolder(id),
-    onSuccess: (restoredFolder, id) => {
-      queryClient.setQueryData<CalendarNoteFolder[]>(
-        DELETED_NOTE_FOLDERS_QUERY_KEY,
-        (prev) => (prev ? prev.filter((f) => f.id !== id) : prev)
-      );
-
-      if (restoredFolder) {
-        queryClient.setQueryData<CalendarNoteFolder[]>(
-          NOTE_FOLDERS_QUERY_KEY,
-          (prev) => {
-            if (!prev) return [restoredFolder];
-            if (prev.some((f) => f.id === restoredFolder.id)) return prev;
-            return [restoredFolder, ...prev];
-          }
-        );
-
-        queryClient.setQueriesData<CalendarDayData>(
-          { queryKey: CALENDAR_DAY_QUERY_KEY },
-          (prev) => {
-            if (!prev) return prev;
-            if (prev.noteFolders.some((f) => f.id === restoredFolder.id)) {
-              return prev;
-            }
-            return {
-              ...prev,
-              noteFolders: [restoredFolder, ...prev.noteFolders],
-            };
-          }
-        );
-      }
-
-      queryClient.invalidateQueries({ queryKey: NOTE_FOLDERS_QUERY_KEY });
-      queryClient.invalidateQueries({
-        queryKey: DELETED_NOTE_FOLDERS_QUERY_KEY,
-      });
       queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
     },
   });

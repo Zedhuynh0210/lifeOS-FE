@@ -8,7 +8,6 @@ import type {
   CreateNoteFolderResponse,
   DeleteNoteFolderResponse,
   GetNoteFoldersResponse,
-  RestoreNoteFolderResponse,
   UpdateNoteFolderPayload,
   UpdateNoteFolderResponse,
 } from "@/types/note";
@@ -49,7 +48,6 @@ function extractSingleFolder(
     | CreateNoteFolderResponse
     | UpdateNoteFolderResponse
     | DeleteNoteFolderResponse
-    | RestoreNoteFolderResponse
     | ApiCalendarNoteFolder,
   fallbackError: string
 ): CalendarNoteFolder | null {
@@ -78,32 +76,15 @@ export const noteFolderService = {
     );
 
     return rawList
-      .filter(
-        (f) =>
+      .filter((f) => {
+        const status = (f?.status || "ACTIVE").toUpperCase();
+        return (
           Boolean(f?._id) &&
-          (f.status || "ACTIVE").toUpperCase() !== "DELETED" &&
+          status !== "DELETED" &&
+          status !== "PURGED" &&
           !f.deletedAt
-      )
-      .map(mapApiNoteFolder);
-  },
-
-  async getDeletedNoteFolders(): Promise<CalendarNoteFolder[]> {
-    const response = await apiClient.get<
-      GetNoteFoldersResponse | ApiCalendarNoteFolder[]
-    >("note-folders", {
-      params: { status: "DELETED" },
-    });
-    const rawList = extractFolderList(
-      response.data,
-      "Failed to fetch deleted note folders"
-    );
-
-    return rawList
-      .filter(
-        (f) =>
-          Boolean(f?._id) &&
-          ((f.status || "").toUpperCase() === "DELETED" || Boolean(f.deletedAt))
-      )
+        );
+      })
       .map(mapApiNoteFolder);
   },
 
@@ -138,19 +119,13 @@ export const noteFolderService = {
     return extractSingleFolder(response.data, "Failed to update note folder");
   },
 
-  async deleteNoteFolder(id: string): Promise<CalendarNoteFolder | null> {
-    const response = await apiClient.delete<
-      DeleteNoteFolderResponse | ApiCalendarNoteFolder
-    >(`note-folders/${id}`);
-
-    return extractSingleFolder(response.data, "Failed to delete note folder");
-  },
-
-  async restoreNoteFolder(id: string): Promise<CalendarNoteFolder | null> {
-    const response = await apiClient.patch<
-      RestoreNoteFolderResponse | ApiCalendarNoteFolder
-    >(`note-folders/${id}/restore`);
-
-    return extractSingleFolder(response.data, "Failed to restore note folder");
+  async deleteNoteFolder(id: string): Promise<void> {
+    const response = await apiClient.delete<DeleteNoteFolderResponse>(
+      `note-folders/${encodeURIComponent(id)}`
+    );
+    const resData = response.data;
+    if (resData && typeof resData === "object" && resData.success === false) {
+      throw new Error(resData.message || "Failed to delete note folder");
+    }
   },
 };

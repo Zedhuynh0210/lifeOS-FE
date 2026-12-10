@@ -1,4 +1,5 @@
 import apiClient from "@/lib/axios";
+import { getRefreshToken } from "@/lib/auth-tokens";
 import {
   ChangePasswordRequest,
   LoginCredentials,
@@ -67,8 +68,12 @@ export const authService = {
     return response.data;
   },
 
-  async logout() {
-    const response = await apiClient.post("users/logout");
+  async logout(refreshToken?: string | null) {
+    const tokenToRevoke = refreshToken ?? getRefreshToken();
+    const response = await apiClient.post(
+      "users/logout",
+      tokenToRevoke ? { refreshToken: tokenToRevoke } : {}
+    );
     return response.data;
   },
 

@@ -60,10 +60,15 @@ export const noteService = {
       response.data,
       page,
       limit,
-      (n) =>
-        Boolean(n?._id) &&
-        (n.status || "ACTIVE").toUpperCase() !== "DELETED" &&
-        !n.deletedAt,
+      (n) => {
+        const status = (n.status || "ACTIVE").toUpperCase();
+        return (
+          Boolean(n?._id) &&
+          status !== "DELETED" &&
+          status !== "PURGED" &&
+          !n.deletedAt
+        );
+      },
       "Failed to fetch notes"
     );
   },
@@ -234,9 +239,14 @@ export const noteService = {
       response.data,
       page,
       limit,
-      (n) =>
-        Boolean(n?._id) &&
-        ((n.status || "").toUpperCase() === "DELETED" || Boolean(n.deletedAt)),
+      (n) => {
+        const status = (n.status || "").toUpperCase();
+        return (
+          Boolean(n?._id) &&
+          status !== "PURGED" &&
+          (status === "DELETED" || Boolean(n.deletedAt))
+        );
+      },
       "Failed to fetch deleted notes"
     );
   },
@@ -255,5 +265,15 @@ export const noteService = {
     >(`notes/${encodeURIComponent(id)}/restore`);
 
     return extractSingleNote(response.data, "Failed to restore note");
+  },
+
+  async purgeNote(id: string): Promise<void> {
+    const response = await apiClient.delete<NoteMutationResponse>(
+      `notes/${encodeURIComponent(id)}/purge`
+    );
+    const resData = response.data;
+    if (resData && typeof resData === "object" && resData.success === false) {
+      throw new Error(resData.message || "Failed to permanently delete note");
+    }
   },
 };

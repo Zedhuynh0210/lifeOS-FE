@@ -129,3 +129,45 @@ export function useRestoreNoteMutation() {
     },
   });
 }
+
+export function usePurgeNoteMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => noteService.purgeNote(id),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: DELETED_NOTES_QUERY_KEY });
+      const previousDeleted = queryClient.getQueriesData<PaginatedNotesResult>({
+        queryKey: DELETED_NOTES_QUERY_KEY,
+      });
+
+      queryClient.setQueriesData<PaginatedNotesResult>(
+        { queryKey: DELETED_NOTES_QUERY_KEY },
+        (prev) => {
+          if (!prev) return prev;
+          const nextItems = prev.items.filter((n) => n.id !== id);
+          if (nextItems.length === prev.items.length) return prev;
+          const total = Math.max(0, prev.pagination.total - 1);
+          return {
+            items: nextItems,
+            pagination: {
+              ...prev.pagination,
+              total,
+              pages: Math.max(1, Math.ceil(total / prev.pagination.limit)),
+            },
+          };
+        }
+      );
+
+      return { previousDeleted };
+    },
+    onError: (_err, _id, context) => {
+      context?.previousDeleted?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: DELETED_NOTES_QUERY_KEY });
+    },
+  });
+}

@@ -84,22 +84,18 @@ export default function RestoreItemModal({
                         ? "Task"
                         : item.type === "notification"
                           ? "Notification"
-                          : item.type === "note-folder"
-                            ? "Note Folder"
-                            : item.type === "note"
-                              ? "Note"
-                              : "Item"}
+                          : item.type === "note"
+                            ? "Note"
+                            : "Item"}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
                       {item.type === "task"
                         ? "Are you sure you want to restore this task? It will be moved back to To Do on your board."
                         : item.type === "notification"
                           ? "Are you sure you want to restore this notification? It will be moved back to your active notifications."
-                          : item.type === "note-folder"
-                            ? "Are you sure you want to restore this note folder? It will be moved back to your Notes workspace."
-                            : item.type === "note"
-                              ? "Are you sure you want to restore this note? It will be moved back to your Notes workspace."
-                              : "Are you sure you want to restore this item from Trash?"}
+                          : item.type === "note"
+                            ? "Are you sure you want to restore this note? It will be moved back to your Notes workspace."
+                            : "Are you sure you want to restore this item from Trash?"}
                     </p>
                   </div>
                 </div>

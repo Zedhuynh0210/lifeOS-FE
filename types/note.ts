@@ -40,12 +40,6 @@ export interface DeleteNoteFolderResponse {
   data?: ApiCalendarNoteFolder;
 }
 
-export interface RestoreNoteFolderResponse {
-  success?: boolean;
-  message?: string;
-  data?: ApiCalendarNoteFolder;
-}
-
 export interface GetNotesParams {
   page?: number;
   limit?: number;

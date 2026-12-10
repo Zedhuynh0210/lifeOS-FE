@@ -157,10 +157,7 @@ export function useNotesPage() {
     if (!deleteTarget) return;
     if (deleteTarget.kind === "folder") {
       try {
-        await folderActions.deleteFolderWithUndo(
-          deleteTarget.id,
-          deleteTarget.title
-        );
+        await folderActions.deleteFolder(deleteTarget.id, deleteTarget.title);
         if (scope.type === "folder" && scope.folderId === deleteTarget.id) {
           setScope({ type: "folders" });
         }

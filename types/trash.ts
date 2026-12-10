@@ -4,7 +4,6 @@ export type TrashItemType =
   | "task"
   | "notification"
   | "note"
-  | "note-folder"
   | "habit"
   | "expense";
 

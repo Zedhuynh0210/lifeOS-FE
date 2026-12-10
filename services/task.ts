@@ -1,9 +1,7 @@
 import apiClient from "@/lib/axios";
+import { DEFAULT_PAGE_LIMIT } from "@/components/ui/pagination";
 import {
-  DEFAULT_PAGE_LIMIT,
-  normalizePagination,
-} from "@/components/ui/pagination";
-import {
+  extractPaginatedTasks,
   extractSingleTaskResponse,
   mapApiTaskToKanban,
   normalizeTaskPriority,
@@ -167,26 +165,15 @@ export const taskService = {
       "tasks",
       { params: queryParams }
     );
-    const payload = response.data;
-    const rawList = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payload?.data)
-        ? payload.data
-        : [];
-    const items = rawList
-      .filter(
-        (t) => (t.status || "").toUpperCase() !== "DELETED" && !t.deletedAt
-      )
-      .map(mapApiTaskToKanban);
-    const rawPagination =
-      !Array.isArray(payload) && payload?.pagination
-        ? payload.pagination
-        : undefined;
-
-    return {
-      items,
-      pagination: normalizePagination(rawPagination, items.length, page, limit),
-    };
+    return extractPaginatedTasks(
+      response.data,
+      page,
+      limit,
+      (t) => {
+        const status = (t.status || "").toUpperCase();
+        return status !== "DELETED" && status !== "PURGED" && !t.deletedAt;
+      }
+    );
   },
 
   async getDeletedTasks(params?: {
@@ -199,27 +186,12 @@ export const taskService = {
       "tasks",
       { params: { status: "DELETED", page, limit } }
     );
-    const payload = response.data;
-    const rawList = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payload?.data)
-        ? payload.data
-        : [];
-    const items = rawList
-      .filter(
-        (t) =>
-          (t.status || "").toUpperCase() === "DELETED" || Boolean(t.deletedAt)
-      )
-      .map(mapApiTaskToKanban);
-    const rawPagination =
-      !Array.isArray(payload) && payload?.pagination
-        ? payload.pagination
-        : undefined;
-
-    return {
-      items,
-      pagination: normalizePagination(rawPagination, items.length, page, limit),
-    };
+    return extractPaginatedTasks(response.data, page, limit, (t) => {
+      const status = (t.status || "").toUpperCase();
+      return (
+        status !== "PURGED" && (status === "DELETED" || Boolean(t.deletedAt))
+      );
+    });
   },
 
   async createTask(payload: CreateTaskPayload): Promise<KanbanTask | null> {
@@ -288,6 +260,16 @@ export const taskService = {
       `tasks/${encodeURIComponent(id)}/restore`
     );
     return extractSingleTaskResponse(response.data, "Failed to restore task");
+  },
+
+  async purgeTask(id: string): Promise<void> {
+    const response = await apiClient.delete<DeleteTaskResponse>(
+      `tasks/${encodeURIComponent(id)}/purge`
+    );
+    const resData = response.data;
+    if (resData && typeof resData === "object" && resData.success === false) {
+      throw new Error(resData.message || "Failed to permanently delete task");
+    }
   },
 
   ...taskSubtaskService,

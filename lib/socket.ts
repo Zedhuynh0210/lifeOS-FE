@@ -1,5 +1,5 @@
 import { io, type Socket } from "socket.io-client";
-import { getCookie } from "@/lib/cookies";
+import { getAccessToken } from "@/lib/auth-tokens";
 
 const SOCKET_URL = (
   process.env.NEXT_PUBLIC_API_URL || "https://lifeos-be-mmx9.onrender.com"
@@ -9,8 +9,7 @@ let socketInstance: Socket | null = null;
 let currentToken: string | null = null;
 
 export function getAuthToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return getCookie("token") || localStorage.getItem("token");
+  return getAccessToken();
 }
 
 export function connectNotificationSocket(token: string): Socket {
@@ -37,6 +36,13 @@ export function connectNotificationSocket(token: string): Socket {
   });
 
   return socketInstance;
+}
+
+export function updateNotificationSocketToken(newToken: string) {
+  currentToken = newToken;
+  if (socketInstance) {
+    socketInstance.auth = { token: newToken };
+  }
 }
 
 export function getNotificationSocket(): Socket | null {

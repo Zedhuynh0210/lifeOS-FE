@@ -8,6 +8,7 @@ import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import { Tooltip } from "@/components/ui/tooltip";
 import Pagination from "@/components/ui/pagination";
+import PurgeItemModal from "@/components/trash/purge-item-modal";
 import RestoreItemModal from "@/components/trash/restore-item-modal";
 import TrashCategoryTabs from "@/components/trash/trash-category-tabs";
 import TrashItemList from "@/components/trash/trash-item-list";
@@ -31,11 +32,17 @@ export default function TrashView({
   restoringId,
   restoringTarget,
   isRestoring,
+  purgingId,
+  purgingTarget,
+  isPurging,
   handleRefetch,
   handlePageChange,
   requestRestoreItem,
   cancelRestoreItem,
   confirmRestoreItem,
+  requestPurgeItem,
+  cancelPurgeItem,
+  confirmPurgeItem,
 }: TrashViewProps) {
   return (
     <UserOnlyGuard>
@@ -117,8 +124,10 @@ export default function TrashView({
                 isError={isError}
                 errorMessage={errorMessage}
                 restoringId={restoringId}
+                purgingId={purgingId}
                 onRetry={handleRefetch}
                 onRestore={requestRestoreItem}
+                onPurge={requestPurgeItem}
               />
 
               {!isInitialLoading && (
@@ -138,6 +147,13 @@ export default function TrashView({
           isRestoring={isRestoring}
           onCancel={cancelRestoreItem}
           onConfirm={confirmRestoreItem}
+        />
+
+        <PurgeItemModal
+          item={purgingTarget}
+          isPurging={isPurging}
+          onCancel={cancelPurgeItem}
+          onConfirm={confirmPurgeItem}
         />
 
         <FooterSection />

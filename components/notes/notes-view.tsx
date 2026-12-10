@@ -236,6 +236,13 @@ export default function NotesView(props: NotesViewProps) {
           isDeleting={props.isDeletingTarget}
           onCancel={props.cancelDelete}
           onConfirm={props.confirmDelete}
+          onMoveFolderNotes={(folderId, count) => {
+            const folder = folderMap.get(folderId);
+            props.cancelDelete();
+            if (folder) {
+              props.openMoveFolderNotes(folder, count);
+            }
+          }}
         />
       </div>
     </UserOnlyGuard>
