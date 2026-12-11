@@ -17,6 +17,7 @@ export interface ApiCalendarHabit {
   createdAt?: string;
   updatedAt?: string;
   isCheckedIn?: boolean;
+  checkinCount?: number;
   checkinLogId?: string | null;
   checkedInAt?: string | null;
 }
@@ -35,8 +36,11 @@ export interface CalendarHabitItem {
   isActive: boolean;
   status: string;
   isCheckedIn: boolean;
+  checkinCount: number;
   checkinLogId?: string | null;
   checkedInAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface CalendarNoteAttachment {
@@ -184,5 +188,45 @@ export interface CalendarDayData {
 export interface CalendarDayResponse {
   success?: boolean;
   data?: ApiCalendarDayData;
+  message?: string;
+}
+
+export interface CalendarDayHabitsStat {
+  completed: number;
+  totalDaily: number;
+}
+
+export interface ApiCalendarMonthDayEntry {
+  habits?: Partial<CalendarDayHabitsStat>;
+}
+
+export interface ApiCalendarMonthData {
+  month?: number;
+  year?: number;
+  noDeadlineTasksCount?: number;
+  activeHabitsCount?: number;
+  activeDailyHabitsCount?: number;
+  totalNoteFolders?: number;
+  days?: Record<string, ApiCalendarMonthDayEntry>;
+}
+
+export interface CalendarMonthData {
+  month: number;
+  year: number;
+  noDeadlineTasksCount: number;
+  activeHabitsCount: number;
+  activeDailyHabitsCount: number;
+  totalNoteFolders: number;
+  days: Record<
+    string,
+    {
+      habits: CalendarDayHabitsStat;
+    }
+  >;
+}
+
+export interface CalendarMonthResponse {
+  success?: boolean;
+  data?: ApiCalendarMonthData;
   message?: string;
 }

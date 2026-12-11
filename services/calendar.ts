@@ -5,6 +5,7 @@ import type {
   ApiCalendarExpense,
   ApiCalendarExpenseCategory,
   ApiCalendarHabit,
+  ApiCalendarMonthData,
   ApiCalendarNote,
   ApiCalendarNoteFolder,
   CalendarDayData,
@@ -12,11 +13,22 @@ import type {
   CalendarExpenseCategory,
   CalendarExpenseItem,
   CalendarHabitItem,
+  CalendarMonthData,
+  CalendarMonthResponse,
   CalendarNoteFolder,
   CalendarNoteItem,
 } from "@/types/calendar";
 
 function mapCalendarHabit(h: ApiCalendarHabit): CalendarHabitItem {
+  const targetCount = Math.max(1, Number(h.targetCount) || 1);
+  const isCheckedIn = Boolean(h.isCheckedIn);
+  const checkinCount =
+    typeof h.checkinCount === "number"
+      ? Math.max(0, h.checkinCount)
+      : isCheckedIn
+        ? targetCount
+        : 0;
+
   return {
     id: h._id,
     userId: h.userId,
@@ -25,14 +37,17 @@ function mapCalendarHabit(h: ApiCalendarHabit): CalendarHabitItem {
     icon: h.icon || undefined,
     color: h.color || undefined,
     frequency: (h.frequency || "DAILY").toUpperCase(),
-    targetCount: Number(h.targetCount) || 1,
+    targetCount,
     currentStreak: Number(h.currentStreak) || 0,
     longestStreak: Number(h.longestStreak) || 0,
     isActive: h.isActive !== false,
     status: (h.status || "ACTIVE").toUpperCase(),
-    isCheckedIn: Boolean(h.isCheckedIn),
+    isCheckedIn,
+    checkinCount,
     checkinLogId: h.checkinLogId ?? null,
     checkedInAt: h.checkedInAt ?? null,
+    createdAt: h.createdAt,
+    updatedAt: h.updatedAt,
   };
 }
 
@@ -94,6 +109,50 @@ function mapCalendarExpenseCategory(
 }
 
 export const calendarService = {
+  async getCalendarMonth(
+    month: number,
+    year: number
+  ): Promise<CalendarMonthData> {
+    const response = await apiClient.get<
+      CalendarMonthResponse | ApiCalendarMonthData
+    >("calendar", {
+      params: { month, year },
+    });
+    const resData = response.data;
+
+    let raw: ApiCalendarMonthData = {};
+    if (resData && typeof resData === "object" && "success" in resData) {
+      if (resData.success === false) {
+        throw new Error(resData.message || "Failed to load monthly calendar");
+      }
+      raw = resData.data ?? {};
+    } else if (resData && typeof resData === "object") {
+      raw = resData as ApiCalendarMonthData;
+    }
+
+    const days: CalendarMonthData["days"] = {};
+    if (raw.days && typeof raw.days === "object") {
+      Object.entries(raw.days).forEach(([dateKey, entry]) => {
+        days[dateKey] = {
+          habits: {
+            completed: Math.max(0, Number(entry?.habits?.completed) || 0),
+            totalDaily: Math.max(0, Number(entry?.habits?.totalDaily) || 0),
+          },
+        };
+      });
+    }
+
+    return {
+      month: Number(raw.month) || month,
+      year: Number(raw.year) || year,
+      noDeadlineTasksCount: Number(raw.noDeadlineTasksCount) || 0,
+      activeHabitsCount: Number(raw.activeHabitsCount) || 0,
+      activeDailyHabitsCount: Number(raw.activeDailyHabitsCount) || 0,
+      totalNoteFolders: Number(raw.totalNoteFolders) || 0,
+      days,
+    };
+  },
+
   async getCalendarDay(date: string): Promise<CalendarDayData> {
     const response = await apiClient.get<
       CalendarDayResponse | ApiCalendarDayData
@@ -123,10 +182,12 @@ export const calendarService = {
 
     const habits = Array.isArray(raw.habits)
       ? raw.habits
-          .filter(
-            (h) =>
-              (h.status || "").toUpperCase() !== "DELETED" && !h.deletedAt
-          )
+          .filter((h) => {
+            const status = (h.status || "").toUpperCase();
+            return (
+              status !== "DELETED" && status !== "PURGED" && !h.deletedAt
+            );
+          })
           .map(mapCalendarHabit)
       : [];
 
