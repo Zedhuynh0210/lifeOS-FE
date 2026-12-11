@@ -2,29 +2,31 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { HabitItem } from "@/types/habit";
 
 interface HabitDeleteModalProps {
   habit: HabitItem | null;
+  isDeleting?: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void> | void;
 }
 
 export default function HabitDeleteModal({
   habit,
+  isDeleting = false,
   onCancel,
   onConfirm,
 }: HabitDeleteModalProps) {
   useEffect(() => {
     if (!habit) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
+      if (e.key === "Escape" && !isDeleting) onCancel();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [habit, onCancel]);
+  }, [habit, isDeleting, onCancel]);
 
   return (
     <AnimatePresence>
@@ -40,7 +42,7 @@ export default function HabitDeleteModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            onClick={onCancel}
+            onClick={!isDeleting ? onCancel : undefined}
             className="fixed inset-0 bg-zinc-950/50 dark:bg-black/75 backdrop-blur-xs"
           />
 
@@ -73,6 +75,7 @@ export default function HabitDeleteModal({
               <Button
                 type="button"
                 variant="outline"
+                disabled={isDeleting}
                 onClick={onCancel}
                 className="h-9 px-4 rounded-xl text-xs font-semibold cursor-pointer"
               >
@@ -80,11 +83,21 @@ export default function HabitDeleteModal({
               </Button>
               <Button
                 type="button"
+                disabled={isDeleting}
                 onClick={onConfirm}
                 className="h-9 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Delete</span>
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete</span>
+                  </>
+                )}
               </Button>
             </div>
           </motion.div>

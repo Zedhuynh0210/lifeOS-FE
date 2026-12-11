@@ -18,20 +18,52 @@ import type {
   RestoreNotificationResponse,
 } from "@/types/notification";
 
+export function isHabitStreakBrokenType(type?: string): boolean {
+  const normalized = (type || "").toUpperCase();
+  return normalized.includes("STREAK") || normalized.includes("BROKEN");
+}
+
+export function isHabitReminderType(type?: string): boolean {
+  const normalized = (type || "").toUpperCase();
+  return (
+    (normalized.includes("HABIT") && !isHabitStreakBrokenType(normalized)) ||
+    normalized === "REMINDER"
+  );
+}
+
+export function isHabitNotification(item: {
+  habitId?: string;
+  type?: string;
+}): boolean {
+  const normalized = (item.type || "").toUpperCase();
+  return (
+    Boolean(item.habitId) ||
+    normalized.includes("HABIT") ||
+    normalized.includes("STREAK")
+  );
+}
+
 export function mapApiNotification(item: ApiNotification): NotificationItem {
+  const normalizedType = (item.type || "SYSTEM").toUpperCase();
+  const isHabit = isHabitNotification({
+    habitId: item.habitId,
+    type: normalizedType,
+  });
+
   return {
     id: item._id,
     userId: item.userId,
     taskId: item.taskId,
+    habitId: item.habitId,
     title: item.title,
     message: item.message,
-    type: (item.type || "SYSTEM").toUpperCase(),
+    type: normalizedType,
     isRead: Boolean(item.isRead),
     status: item.status || "ACTIVE",
     deletedAt: item.deletedAt ?? null,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
-    href: item.taskId ? "/tasks" : "/dashboard",
+    href: isHabit ? "/habits" : item.taskId ? "/tasks" : "/dashboard",
   };
 }
 

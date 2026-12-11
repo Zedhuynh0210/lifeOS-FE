@@ -9,6 +9,10 @@ import {
   useCreateHabitMutation,
   useUpdateHabitMutation,
 } from "@/hooks/queries/use-habits-query";
+import {
+  useDeleteHabitMutation,
+  useRestoreHabitMutation,
+} from "@/hooks/queries/use-habit-trash-query";
 import type { HabitFormPayload, HabitItem } from "@/types/habit";
 
 interface UseHabitActionsParams {
@@ -29,6 +33,8 @@ export function useHabitActions({
   const checkInMutation = useCheckInHabitMutation();
   const createHabitMutation = useCreateHabitMutation();
   const updateHabitMutation = useUpdateHabitMutation();
+  const deleteHabitMutation = useDeleteHabitMutation();
+  const restoreHabitMutation = useRestoreHabitMutation();
 
   const [checkingInIds, setCheckingInIds] = useState<string[]>([]);
   const [recordedCheckInDates, setRecordedCheckInDates] = useState<
@@ -199,10 +205,36 @@ export function useHabitActions({
     }
   };
 
-  const confirmDeleteHabit = () => {
-    if (!deletingHabit) return;
-    toast.info("Delete Habit API will be connected in the next step.");
-    setDeletingHabit(null);
+  const confirmDeleteHabit = async () => {
+    if (!deletingHabit || deleteHabitMutation.isPending) return;
+    const removed = deletingHabit;
+    try {
+      await deleteHabitMutation.mutateAsync(removed.id);
+      onClearViewingHabit();
+      setDeletingHabit(null);
+
+      toast.success(`"${removed.name}" moved to Trash`, {
+        duration: 6000,
+        classNames: { actionButton: "toast-restore-btn" },
+        action: {
+          label: "Restore",
+          onClick: () => {
+            restoreHabitMutation
+              .mutateAsync(removed.id)
+              .then(() => {
+                toast.success(`Restored "${removed.name}"`);
+              })
+              .catch((err: unknown) => {
+                toast.error(
+                  getApiErrorMessage(err, "Failed to restore habit")
+                );
+              });
+          },
+        },
+      });
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to delete habit"));
+    }
   };
 
   return {
@@ -211,13 +243,16 @@ export function useHabitActions({
     editorOpen,
     editingHabit,
     isSavingHabit,
+    isDeletingHabit: deleteHabitMutation.isPending,
     openCreateModal,
     openEditModal,
     closeEditorModal,
     handleSaveHabit,
     deletingHabit,
     requestDeleteHabit: (habit: HabitItem) => setDeletingHabit(habit),
-    cancelDeleteHabit: () => setDeletingHabit(null),
+    cancelDeleteHabit: () => {
+      if (!deleteHabitMutation.isPending) setDeletingHabit(null);
+    },
     confirmDeleteHabit,
     handleToggleCheckIn,
     handleToggleCheckInForDate,

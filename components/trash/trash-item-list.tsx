@@ -131,8 +131,7 @@ export default function TrashItemList({
   }
 
   if (items.length === 0) {
-    const isUpcomingModule =
-      activeCategory === "habit" || activeCategory === "expense";
+    const isUpcomingModule = activeCategory === "expense";
 
     return (
       <div className="rounded-2xl border border-dashed border-zinc-300/80 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 py-16 px-4 flex flex-col items-center justify-center text-center gap-3">
@@ -167,7 +166,10 @@ export default function TrashItemList({
         const isRestoring = restoringId === item.id;
         const isPurging = purgingId === item.id;
         const isBusy = isRestoring || isPurging;
-        const canPurge = item.type === "task" || item.type === "note";
+        const canPurge =
+          item.type === "task" ||
+          item.type === "note" ||
+          item.type === "habit";
 
         return (
           <motion.div

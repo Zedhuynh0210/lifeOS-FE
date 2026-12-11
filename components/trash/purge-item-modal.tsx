@@ -32,7 +32,12 @@ export default function PurgeItemModal({
     };
   }, [item, isPurging, onCancel]);
 
-  const itemLabel = item?.type === "note" ? "Note" : "Task";
+  const itemLabel =
+    item?.type === "note"
+      ? "Note"
+      : item?.type === "habit"
+        ? "Habit"
+        : "Task";
 
   return (
     <AnimatePresence>

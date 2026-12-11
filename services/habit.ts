@@ -219,4 +219,74 @@ export const habitService = {
       message: resData?.message,
     };
   },
+
+  async getDeletedHabits(
+    page = 1,
+    limit = DEFAULT_PAGE_LIMIT
+  ): Promise<PaginatedHabitsResult> {
+    const response = await apiClient.get<
+      GetHabitsResponse | ApiCalendarHabit[]
+    >("habits", { params: { status: "DELETED", page, limit } });
+    const payload = response.data;
+
+    if (
+      payload &&
+      !Array.isArray(payload) &&
+      typeof payload === "object" &&
+      payload.success === false
+    ) {
+      throw new Error(payload.message || "Failed to fetch deleted habits");
+    }
+
+    const rawList = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+    const items = rawList
+      .filter((h) => {
+        const status = (h?.status || "").toUpperCase();
+        return (
+          Boolean(h?._id) &&
+          status !== "PURGED" &&
+          (status === "DELETED" || Boolean(h.deletedAt))
+        );
+      })
+      .map(mapApiHabit);
+
+    const rawPagination =
+      !Array.isArray(payload) && payload?.pagination
+        ? payload.pagination
+        : undefined;
+
+    return {
+      items,
+      pagination: normalizePagination(rawPagination, items.length, page, limit),
+    };
+  },
+
+  async deleteHabit(id: string): Promise<CalendarHabitItem | null> {
+    const response = await apiClient.delete<
+      RawHabitMutationResponse | ApiCalendarHabit
+    >(`habits/${encodeURIComponent(id)}`);
+    return extractHabitResponse(response.data, "Failed to delete habit");
+  },
+
+  async restoreHabit(id: string): Promise<CalendarHabitItem | null> {
+    const response = await apiClient.patch<
+      RawHabitMutationResponse | ApiCalendarHabit
+    >(`habits/${encodeURIComponent(id)}/restore`);
+    return extractHabitResponse(response.data, "Failed to restore habit");
+  },
+
+  async purgeHabit(id: string): Promise<void> {
+    const response = await apiClient.delete<RawHabitMutationResponse>(
+      `habits/${encodeURIComponent(id)}/purge`
+    );
+    const resData = response.data;
+    if (resData && typeof resData === "object" && resData.success === false) {
+      throw new Error(resData.message || "Failed to permanently delete habit");
+    }
+  },
 };

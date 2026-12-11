@@ -5,6 +5,9 @@ export type ApiNotificationType =
   | "APPROACHING"
   | "OVERDUE"
   | "REMINDER"
+  | "HABIT_REMINDER"
+  | "HABIT_STREAK_BROKEN"
+  | "STREAK_BROKEN"
   | "SYSTEM"
   | string;
 
@@ -12,6 +15,7 @@ export interface ApiNotification {
   _id: string;
   userId: string;
   taskId?: string;
+  habitId?: string;
   title: string;
   message: string;
   type: ApiNotificationType;
@@ -39,6 +43,7 @@ export interface NotificationItem {
   id: string;
   userId: string;
   taskId?: string;
+  habitId?: string;
   title: string;
   message: string;
   type: ApiNotificationType;

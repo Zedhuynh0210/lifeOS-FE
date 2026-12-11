@@ -21,7 +21,7 @@ import type {
   UpdateHabitPayload,
 } from "@/types/habit";
 
-export const HABITS_QUERY_KEY = ["habits"] as const;
+export const HABITS_QUERY_KEY = ["api-habits"] as const;
 
 export function useHabitsQuery(params?: GetHabitsParams, enabled = true) {
   const page = params?.page ?? 1;

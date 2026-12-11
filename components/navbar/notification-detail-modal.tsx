@@ -9,66 +9,33 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
+  Flame,
   Loader2,
   Mail,
   Trash2,
   X,
 } from "lucide-react";
+import {
+  getNotificationDetailTheme,
+  getNotificationIconKind,
+} from "@/components/navbar/notification-alert-styles";
 import { Button } from "@/components/ui/button";
 import { formatVnDateTime } from "@/lib/date";
 import type { ApiNotificationType, NotificationItem } from "@/types/notification";
 
-interface DetailTheme {
-  label: string;
-  topBar: string;
-  iconBox: string;
-  badge: string;
-  messageBox: string;
-}
-
-function getDetailTheme(type: ApiNotificationType): DetailTheme {
-  const normalized = (type || "").toUpperCase();
-
-  if (normalized === "OVERDUE") {
-    return {
-      label: "Overdue",
-      topBar: "from-red-500 via-rose-500 to-orange-500",
-      iconBox: "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/25",
-      badge: "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/25",
-      messageBox:
-        "bg-red-50/70 dark:bg-red-500/10 border-red-200/80 dark:border-red-500/25",
-    };
+function DetailIcon({
+  type,
+  habitId,
+}: {
+  type: ApiNotificationType;
+  habitId?: string;
+}) {
+  const kind = getNotificationIconKind(type, habitId);
+  if (kind === "overdue") return <AlertTriangle className="h-5 w-5" />;
+  if (kind === "approaching") return <Clock className="h-5 w-5" />;
+  if (kind === "streak-broken" || kind === "habit-reminder") {
+    return <Flame className="h-5 w-5" />;
   }
-
-  if (normalized === "APPROACHING") {
-    return {
-      label: "Approaching",
-      topBar: "from-amber-500 via-yellow-500 to-orange-500",
-      iconBox:
-        "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25",
-      badge:
-        "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25",
-      messageBox:
-        "bg-amber-50/70 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/25",
-    };
-  }
-
-  return {
-    label: normalized || "Notification",
-    topBar: "from-indigo-500 via-violet-500 to-emerald-500",
-    iconBox:
-      "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/25",
-    badge:
-      "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/25",
-    messageBox:
-      "bg-zinc-50 dark:bg-zinc-950/60 border-zinc-200/80 dark:border-zinc-800/80",
-  };
-}
-
-function DetailIcon({ type }: { type: ApiNotificationType }) {
-  const normalized = (type || "").toUpperCase();
-  if (normalized === "OVERDUE") return <AlertTriangle className="h-5 w-5" />;
-  if (normalized === "APPROACHING") return <Clock className="h-5 w-5" />;
   return <BellRing className="h-5 w-5" />;
 }
 
@@ -110,8 +77,16 @@ export default function NotificationDetailModal({
 
   if (typeof document === "undefined") return null;
 
-  const theme = item ? getDetailTheme(item.type) : null;
+  const theme = item
+    ? getNotificationDetailTheme(item.type, item.habitId)
+    : null;
   const createdAtLabel = item ? formatVnDateTime(item.createdAt) : null;
+  const destinationLabel =
+    item?.href === "/habits"
+      ? "Go to Habits"
+      : item?.href === "/tasks"
+        ? "Go to Tasks"
+        : "Go to Dashboard";
 
   return createPortal(
     <AnimatePresence>
@@ -151,7 +126,7 @@ export default function NotificationDetailModal({
                   <div
                     className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${theme.iconBox}`}
                   >
-                    <DetailIcon type={item.type} />
+                    <DetailIcon type={item.type} habitId={item.habitId} />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap mb-1">
@@ -261,7 +236,7 @@ export default function NotificationDetailModal({
                     onClick={onNavigate}
                     className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>{item.taskId ? "Go to Tasks" : "Go to Dashboard"}</span>
+                    <span>{destinationLabel}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </Button>
                 </div>

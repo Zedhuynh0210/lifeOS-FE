@@ -39,6 +39,7 @@ export interface CalendarHabitItem {
   checkinCount: number;
   checkinLogId?: string | null;
   checkedInAt?: string | null;
+  deletedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

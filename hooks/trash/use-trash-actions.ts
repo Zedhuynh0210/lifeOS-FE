@@ -12,6 +12,10 @@ import {
   usePurgeNoteMutation,
   useRestoreNoteMutation,
 } from "@/hooks/queries/use-note-trash-query";
+import {
+  usePurgeHabitMutation,
+  useRestoreHabitMutation,
+} from "@/hooks/queries/use-habit-trash-query";
 import type { TrashItem } from "@/types/trash";
 
 interface UseTrashActionsParams {
@@ -30,6 +34,8 @@ export function useTrashActions({
   const restoreNotificationMutation = useRestoreNotificationMutation();
   const restoreNoteMutation = useRestoreNoteMutation();
   const purgeNoteMutation = usePurgeNoteMutation();
+  const restoreHabitMutation = useRestoreHabitMutation();
+  const purgeHabitMutation = usePurgeHabitMutation();
 
   const [restoringTarget, setRestoringTarget] = useState<TrashItem | null>(
     null
@@ -41,9 +47,13 @@ export function useTrashActions({
   const isRestoring =
     restoreTaskMutation.isPending ||
     restoreNotificationMutation.isPending ||
-    restoreNoteMutation.isPending;
+    restoreNoteMutation.isPending ||
+    restoreHabitMutation.isPending;
 
-  const isPurging = purgeTaskMutation.isPending || purgeNoteMutation.isPending;
+  const isPurging =
+    purgeTaskMutation.isPending ||
+    purgeNoteMutation.isPending ||
+    purgeHabitMutation.isPending;
 
   const confirmRestoreItem = async () => {
     if (!restoringTarget) return;
@@ -60,6 +70,9 @@ export function useTrashActions({
       } else if (restoringTarget.type === "note") {
         await restoreNoteMutation.mutateAsync(restoringTarget.id);
         toast.success("Note restored");
+      } else if (restoringTarget.type === "habit") {
+        await restoreHabitMutation.mutateAsync(restoringTarget.id);
+        toast.success("Habit restored");
       }
 
       setRestoringTarget(null);
@@ -70,7 +83,9 @@ export function useTrashActions({
           ? "Failed to restore notification"
           : restoringTarget.type === "note"
             ? "Failed to restore note"
-            : "Failed to restore task";
+            : restoringTarget.type === "habit"
+              ? "Failed to restore habit"
+              : "Failed to restore task";
       toast.error(getApiErrorMessage(err, fallbackMsg));
     } finally {
       setRestoringId(null);
@@ -89,6 +104,9 @@ export function useTrashActions({
       } else if (purgingTarget.type === "note") {
         await purgeNoteMutation.mutateAsync(purgingTarget.id);
         toast.success("Note permanently removed from Trash");
+      } else if (purgingTarget.type === "habit") {
+        await purgeHabitMutation.mutateAsync(purgingTarget.id);
+        toast.success("Habit permanently removed from Trash");
       }
 
       setPurgingTarget(null);
@@ -97,7 +115,9 @@ export function useTrashActions({
       const fallbackMsg =
         purgingTarget.type === "note"
           ? "Failed to permanently delete note"
-          : "Failed to permanently delete task";
+          : purgingTarget.type === "habit"
+            ? "Failed to permanently delete habit"
+            : "Failed to permanently delete task";
       toast.error(getApiErrorMessage(err, fallbackMsg));
     } finally {
       setPurgingId(null);
@@ -112,7 +132,8 @@ export function useTrashActions({
       if (
         item.type !== "task" &&
         item.type !== "notification" &&
-        item.type !== "note"
+        item.type !== "note" &&
+        item.type !== "habit"
       ) {
         toast.info(
           `Restore for ${item.type} items will be enabled once its API is ready.`
@@ -129,7 +150,13 @@ export function useTrashActions({
     purgingTarget,
     isPurging,
     requestPurgeItem: (item: TrashItem) => {
-      if (item.type !== "task" && item.type !== "note") return;
+      if (
+        item.type !== "task" &&
+        item.type !== "note" &&
+        item.type !== "habit"
+      ) {
+        return;
+      }
       setPurgingTarget(item);
     },
     cancelPurgeItem: () => {

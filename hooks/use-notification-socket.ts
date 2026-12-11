@@ -9,8 +9,18 @@ import {
   disconnectNotificationSocket,
   getAuthToken,
 } from "@/lib/socket";
-import { mapApiNotification } from "@/services/notification";
+import {
+  isHabitNotification,
+  isHabitReminderType,
+  isHabitStreakBrokenType,
+  mapApiNotification,
+} from "@/services/notification";
 import { mapApiTaskToKanban } from "@/services/task";
+import {
+  CALENDAR_DAY_QUERY_KEY,
+  CALENDAR_MONTH_QUERY_KEY,
+} from "@/hooks/queries/use-calendar-query";
+import { HABITS_QUERY_KEY } from "@/hooks/queries/use-habits-query";
 import {
   MARK_NOTIFICATION_UNREAD_MUTATION_KEY,
   NOTIFICATIONS_QUERY_KEY,
@@ -81,12 +91,21 @@ export function useNotificationSocket() {
       if (!raw || !raw._id) return;
       const item = mapApiNotification(raw);
 
-      if (item.type === "OVERDUE") {
+      if (item.type === "OVERDUE" || isHabitStreakBrokenType(item.type)) {
         toast.error(item.title, { description: item.message });
-      } else if (item.type === "APPROACHING") {
+      } else if (
+        item.type === "APPROACHING" ||
+        isHabitReminderType(item.type)
+      ) {
         toast.warning(item.title, { description: item.message });
       } else {
         toast.info(item.title, { description: item.message });
+      }
+
+      if (isHabitNotification(item)) {
+        queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
       }
 
       // Prepend into page 1 of cached notifications queries

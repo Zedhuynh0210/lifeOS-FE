@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { buildClientPagination } from "@/components/ui/pagination";
 import { getApiErrorMessage } from "@/lib/axios";
+import {
+  isHabitReminderType,
+  isHabitStreakBrokenType,
+} from "@/services/notification";
 import { useDeadlinesStore } from "@/hooks/use-deadlines-store";
 import {
   useDeleteNotificationMutation,
@@ -198,12 +202,20 @@ export function useNotificationsDropdown({
   const highestSeverity = useMemo<"overdue" | "approaching" | "normal">(() => {
     const hasUnreadOverdue =
       (deadlineSummary?.overdueCount ?? 0) > 0 ||
-      rawItems.some((n) => !n.isRead && n.type === "OVERDUE");
+      rawItems.some(
+        (n) =>
+          !n.isRead &&
+          (n.type === "OVERDUE" || isHabitStreakBrokenType(n.type))
+      );
     if (hasUnreadOverdue) return "overdue";
 
     const hasUnreadApproaching =
       (deadlineSummary?.approachingCount ?? 0) > 0 ||
-      rawItems.some((n) => !n.isRead && n.type === "APPROACHING");
+      rawItems.some(
+        (n) =>
+          !n.isRead &&
+          (n.type === "APPROACHING" || isHabitReminderType(n.type))
+      );
     if (hasUnreadApproaching) return "approaching";
 
     return "normal";

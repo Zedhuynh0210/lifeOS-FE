@@ -56,6 +56,7 @@ export default function HabitsView(props: HabitsViewProps) {
     openDetailModal,
     closeDetailModal,
     deletingHabit,
+    isDeletingHabit,
     requestDeleteHabit,
     cancelDeleteHabit,
     confirmDeleteHabit,
@@ -197,6 +198,7 @@ export default function HabitsView(props: HabitsViewProps) {
 
         <HabitDeleteModal
           habit={deletingHabit}
+          isDeleting={isDeletingHabit}
           onCancel={cancelDeleteHabit}
           onConfirm={confirmDeleteHabit}
         />

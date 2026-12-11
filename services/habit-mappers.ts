@@ -57,6 +57,7 @@ export function mapApiHabit(h: ApiCalendarHabit): CalendarHabitItem {
     checkinCount,
     checkinLogId: h.checkinLogId ?? null,
     checkedInAt: h.checkedInAt ?? null,
+    deletedAt: h.deletedAt ?? null,
     createdAt: h.createdAt,
     updatedAt: h.updatedAt,
   };

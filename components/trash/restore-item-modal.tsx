@@ -86,7 +86,9 @@ export default function RestoreItemModal({
                           ? "Notification"
                           : item.type === "note"
                             ? "Note"
-                            : "Item"}
+                            : item.type === "habit"
+                              ? "Habit"
+                              : "Item"}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
                       {item.type === "task"
@@ -95,7 +97,9 @@ export default function RestoreItemModal({
                           ? "Are you sure you want to restore this notification? It will be moved back to your active notifications."
                           : item.type === "note"
                             ? "Are you sure you want to restore this note? It will be moved back to your Notes workspace."
-                            : "Are you sure you want to restore this item from Trash?"}
+                            : item.type === "habit"
+                              ? "Are you sure you want to restore this habit? It will become active again in your Habits workspace."
+                              : "Are you sure you want to restore this item from Trash?"}
                     </p>
                   </div>
                 </div>
