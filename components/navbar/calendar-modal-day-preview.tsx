@@ -171,35 +171,49 @@ export default function CalendarModalDayPreview({
             </p>
           ) : (
             <ul className="flex flex-col gap-1.5">
-              {dayHabits.map((habit) => (
-                <li key={habit.id} className={ROW_CLASS}>
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    {habit.isCheckedIn ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                    ) : (
-                      <Circle className="h-3.5 w-3.5 text-zinc-300 dark:text-zinc-600 shrink-0" />
-                    )}
-                    <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 truncate">
-                      {habit.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                      <Flame className="h-3 w-3" />
-                      {habit.currentStreak}d
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                        habit.isCheckedIn
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          : "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
-                      }`}
-                    >
-                      {habit.isCheckedIn ? "Done" : "Pending"}
-                    </span>
-                  </div>
-                </li>
-              ))}
+              {dayHabits.map((habit) => {
+                const isWeekly = habit.frequency.toUpperCase() === "WEEKLY";
+                const streakUnit = isWeekly ? "w" : "d";
+                const badgeText = isWeekly
+                  ? habit.isWeeklyCompleted
+                    ? "Done this week"
+                    : habit.isCheckedInToday
+                      ? "Done today"
+                      : `${habit.checkinCount}/${habit.targetCount} wk`
+                  : habit.isCheckedIn
+                    ? "Done"
+                    : "Pending";
+                return (
+                  <li key={habit.id} className={ROW_CLASS}>
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      {habit.isCheckedIn ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                      ) : (
+                        <Circle className="h-3.5 w-3.5 text-zinc-300 dark:text-zinc-600 shrink-0" />
+                      )}
+                      <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 truncate">
+                        {habit.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                        <Flame className="h-3 w-3" />
+                        {habit.currentStreak}
+                        {streakUnit}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                          habit.isCheckedIn
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
+                        }`}
+                      >
+                        {badgeText}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )
         ) : activeTab === "expenses" ? (

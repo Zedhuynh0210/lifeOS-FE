@@ -2,6 +2,7 @@ import {
   formatVnDateKeyToDisplay,
   formatVnDeadlineBadge,
 } from "@/lib/date";
+import type { HabitDashboardData } from "@/types/habit";
 import type {
   DashboardRecentTask,
   DashboardUpcomingTask,
@@ -47,6 +48,8 @@ export interface WeeklyCompletionBar {
   dayName: string;
   shortDay: string;
   completedCount: number;
+  dailyCompletedCount?: number;
+  weeklyCompletedCount?: number;
   heightPercent: number;
   isPeak: boolean;
 }
@@ -175,21 +178,57 @@ export function computeWeeklyCompletions(
   }));
 }
 
+export function computeHabitWeeklyCompletions(
+  dashboard?: HabitDashboardData
+): WeeklyCompletionBar[] {
+  const points = dashboard?.weeklyCompletions ?? [];
+  const maxCount = points.reduce(
+    (max, item) => Math.max(max, item.completedCount),
+    0
+  );
+
+  return points.map((item) => ({
+    date: item.date,
+    formattedDate: formatVnDateKeyToDisplay(item.date) || item.date,
+    dayName: item.dayName,
+    shortDay: abbreviateDayName(item.dayName),
+    completedCount: item.completedCount,
+    dailyCompletedCount: item.dailyCompletedCount,
+    weeklyCompletedCount: item.weeklyCompletedCount,
+    heightPercent:
+      maxCount > 0 ? Math.round((item.completedCount / maxCount) * 100) : 0,
+    isPeak: maxCount > 0 && item.completedCount === maxCount,
+  }));
+}
+
 export function computeDashboardStats(
   taskOverview: TaskOverviewSummary,
-  habits: Array<{ done: boolean; streak: number }>
+  habitDashboard?: HabitDashboardData
 ): DashboardStatItem[] {
-  const completedHabits = habits.filter((h) => h.done).length;
-  const totalHabits = habits.length;
-  const habitPercent = totalHabits
-    ? Math.round((completedHabits / totalHabits) * 100)
-    : 0;
-  const bestStreak = habits.reduce((max, h) => Math.max(max, h.streak), 0);
+  const completedHabits = habitDashboard?.dailyProgress.completed ?? 0;
+  const totalHabits = habitDashboard?.dailyProgress.total ?? 0;
+  const habitPercent = habitDashboard?.dailyProgress.percentage ?? 0;
+  const bestStreak = habitDashboard?.streaks.bestCurrentStreak ?? 0;
+  const bestHabitName = habitDashboard?.streaks.habitWithBestStreak;
+  const streakUnit = habitDashboard?.streaks.streakUnit ?? "days";
+  const streakShort = streakUnit === "weeks" ? "w" : "d";
+  const streakUnitLabel =
+    streakUnit === "weeks"
+      ? bestStreak === 1
+        ? "week"
+        : "weeks"
+      : bestStreak === 1
+        ? "day"
+        : "days";
 
   const taskSubtext =
     taskOverview.overdueCount > 0
       ? `${taskOverview.completionRateDisplay} completed • ${taskOverview.overdueCount} overdue`
       : `${taskOverview.completionRateDisplay} completed`;
+
+  const habitSubtext = bestHabitName
+    ? `Best: ${bestHabitName} (${bestStreak}${streakShort})`
+    : `Top streak: ${bestStreak} ${streakUnitLabel}`;
 
   return [
     {
@@ -204,7 +243,7 @@ export function computeDashboardStats(
       id: "habits",
       label: "Daily Habits",
       value: `${completedHabits}/${totalHabits}`,
-      subtext: `Top streak: ${bestStreak} days`,
+      subtext: habitSubtext,
       progress: habitPercent,
       href: "/habits",
     },

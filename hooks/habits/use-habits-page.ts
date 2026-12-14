@@ -2,13 +2,27 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  buildClientPagination,
+  DEFAULT_PAGE_LIMIT,
+} from "@/components/ui/pagination";
 import { getCookie } from "@/lib/cookies";
+import { toVnDateInputValue } from "@/lib/date";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
 import { useCalendarDayQuery } from "@/hooks/queries/use-calendar-query";
+import {
+  useHabitDashboardQuery,
+  useHabitLogsQuery,
+} from "@/hooks/queries/use-habit-logs-query";
 import { useHabitsQuery } from "@/hooks/queries/use-habits-query";
 import { useHabitActions } from "@/hooks/habits/use-habit-actions";
+import { useHabitDetailState } from "@/hooks/habits/use-habit-detail-state";
 import { useHabitMonthlyCalendar } from "@/hooks/habits/use-habit-monthly-calendar";
+import {
+  getCompletedDateKeysForHabit,
+  groupHabitLogsByHabitAndDate,
+} from "@/services/habit-logs";
 import {
   buildLastNDays,
   computeHabitStats,
@@ -16,6 +30,7 @@ import {
   mapCalendarHabitToHabitItem,
 } from "@/hooks/habits/habit-mock-data";
 import type {
+  GetHabitsParams,
   HabitDateMode,
   HabitFrequencyFilter,
   HabitItem,
@@ -37,7 +52,37 @@ export function useHabitsPage() {
         ? "past"
         : "today";
 
-  const habitsQuery = useHabitsQuery({ page: 1, limit: 100 }, hasToken);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [frequencyFilter, setFrequencyFilter] =
+    useState<HabitFrequencyFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<HabitStatusFilter>("all");
+  const [displayMode, setDisplayMode] = useState<HabitsDisplayMode>("grid");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const habitListParams = useMemo<GetHabitsParams>(() => {
+    const params: GetHabitsParams = { page, limit: DEFAULT_PAGE_LIMIT };
+    if (frequencyFilter === "DAILY" || frequencyFilter === "WEEKLY") {
+      params.frequency = frequencyFilter;
+      params.isActive = true;
+    } else if (frequencyFilter === "paused") {
+      params.isActive = false;
+    }
+    if (debouncedSearch) {
+      params.search = debouncedSearch;
+    }
+    return params;
+  }, [page, frequencyFilter, debouncedSearch]);
+
+  const habitsQuery = useHabitsQuery(habitListParams, hasToken);
+  const dashboardQuery = useHabitDashboardQuery(hasToken);
   const dayQuery = useCalendarDayQuery(selectedDate, hasToken);
   const monthlyCalendar = useHabitMonthlyCalendar({
     selectedDate,
@@ -45,12 +90,18 @@ export function useHabitsPage() {
     enabled: hasToken,
   });
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [frequencyFilter, setFrequencyFilter] =
-    useState<HabitFrequencyFilter>("all");
-  const [statusFilter, setStatusFilter] = useState<HabitStatusFilter>("all");
-  const [displayMode, setDisplayMode] = useState<HabitsDisplayMode>("grid");
-  const [viewingHabitId, setViewingHabitId] = useState<string | null>(null);
+  const last7DateKeys = useMemo(
+    () => buildLastNDays(selectedDate, 7),
+    [selectedDate]
+  );
+
+  const recentLogsQuery = useHabitLogsQuery(
+    {
+      startDate: last7DateKeys[0],
+      endDate: last7DateKeys[last7DateKeys.length - 1],
+    },
+    hasToken && last7DateKeys.length > 0
+  );
 
   useEffect(() => {
     if (isMounted && !hasToken) {
@@ -58,66 +109,107 @@ export function useHabitsPage() {
     }
   }, [isMounted, hasToken, router]);
 
+  const recentCountsByHabit = useMemo(
+    () => groupHabitLogsByHabitAndDate(recentLogsQuery.data ?? []),
+    [recentLogsQuery.data]
+  );
+
   const habits = useMemo<HabitItem[]>(() => {
     const dayHabits = dayQuery.data?.habits ?? [];
+    const dayMap = new Map(dayHabits.map((h) => [h.id, h]));
     const listHabits = habitsQuery.data?.items ?? [];
 
-    const mergedMap = new Map<string, HabitItem>();
-    dayHabits.forEach((raw) => {
-      mergedMap.set(raw.id, mapCalendarHabitToHabitItem(raw, selectedDate));
+    const sourceList = listHabits.length > 0 || habitsQuery.data
+      ? listHabits.map((raw) => dayMap.get(raw.id) ?? raw)
+      : dayHabits;
+
+    const filteredForDate =
+      dateMode === "past"
+        ? sourceList.filter((raw) => {
+            if (dayMap.has(raw.id)) return true;
+            const createdKey = toVnDateInputValue(raw.createdAt);
+            return !createdKey || createdKey <= selectedDate;
+          })
+        : sourceList;
+
+    return filteredForDate.map((raw) => {
+      const base = mapCalendarHabitToHabitItem(raw, selectedDate);
+      const logDates = getCompletedDateKeysForHabit(
+        recentCountsByHabit[base.id],
+        base.frequency,
+        base.targetCount
+      );
+      if (logDates.length === 0) return base;
+      return {
+        ...base,
+        checkedDates: Array.from(new Set([...base.checkedDates, ...logDates])),
+      };
     });
+  }, [dayQuery.data, habitsQuery.data, dateMode, selectedDate, recentCountsByHabit]);
 
-    // Include paused habits from GET /habits so users can view & resume them,
-    // and fallback active habits when calendar/day has not loaded yet.
-    listHabits.forEach((raw) => {
-      if (mergedMap.has(raw.id)) return;
-      if (!raw.isActive || !dayQuery.data) {
-        mergedMap.set(raw.id, mapCalendarHabitToHabitItem(raw, selectedDate));
-      }
-    });
-
-    return Array.from(mergedMap.values());
-  }, [dayQuery.data, habitsQuery.data, selectedDate]);
-
-  const last7DateKeys = useMemo(
-    () => buildLastNDays(selectedDate, 7),
-    [selectedDate]
+  const dayHabitsForStats = useMemo<HabitItem[]>(
+    () =>
+      (dayQuery.data?.habits ?? []).map((raw) =>
+        mapCalendarHabitToHabitItem(raw, selectedDate)
+      ),
+    [dayQuery.data, selectedDate]
   );
 
   const stats = useMemo(
     () =>
       computeHabitStats(
-        habits,
+        dayHabitsForStats.length > 0 ? dayHabitsForStats : habits,
         selectedDate,
         dayQuery.data?.summary ?? null,
-        monthlyCalendar.calendarMonthData
+        monthlyCalendar.calendarMonthData,
+        dashboardQuery.data ?? null,
+        dateMode === "today"
       ),
-    [habits, selectedDate, dayQuery.data, monthlyCalendar.calendarMonthData]
+    [
+      dayHabitsForStats,
+      habits,
+      selectedDate,
+      dayQuery.data,
+      monthlyCalendar.calendarMonthData,
+      dashboardQuery.data,
+      dateMode,
+    ]
   );
 
+  const detailRef = { close: () => {} };
   const actions = useHabitActions({
     selectedDate,
     todayKey,
     remainingCount: stats.remainingCount,
     totalActiveCount: stats.totalActiveCount,
-    onClearViewingHabit: () => setViewingHabitId(null),
+    onClearViewingHabit: () => detailRef.close(),
   });
+
+  const allKnownHabits = useMemo(() => {
+    const map = new Map<string, HabitItem>();
+    dayHabitsForStats.forEach((h) => map.set(h.id, h));
+    habits.forEach((h) => map.set(h.id, h));
+    return Array.from(map.values());
+  }, [dayHabitsForStats, habits]);
+
+  const detail = useHabitDetailState({
+    habits: allKnownHabits,
+    recordedCheckInDates: actions.recordedCheckInDates,
+    enabled: hasToken,
+  });
+  detailRef.close = detail.closeDetailModal;
 
   const filteredHabits = useMemo(
     () => filterHabits(habits, searchQuery, frequencyFilter, statusFilter),
     [habits, searchQuery, frequencyFilter, statusFilter]
   );
 
-  const viewingHabit = useMemo(() => {
-    const base = habits.find((h) => h.id === viewingHabitId) ?? null;
-    if (!base) return null;
-    const extra = actions.recordedCheckInDates[base.id] ?? [];
-    if (extra.length === 0) return base;
-    return {
-      ...base,
-      checkedDates: Array.from(new Set([...base.checkedDates, ...extra])),
-    };
-  }, [habits, viewingHabitId, actions.recordedCheckInDates]);
+  const pagination = useMemo(
+    () =>
+      habitsQuery.data?.pagination ??
+      buildClientPagination(filteredHabits.length, page, DEFAULT_PAGE_LIMIT),
+    [habitsQuery.data, filteredHabits.length, page]
+  );
 
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
@@ -128,12 +220,16 @@ export function useHabitsPage() {
     setSearchQuery("");
     setFrequencyFilter("all");
     setStatusFilter("all");
+    setPage(1);
   };
 
   const handleRefresh = () => {
     habitsQuery.refetch();
+    dashboardQuery.refetch();
     dayQuery.refetch();
+    recentLogsQuery.refetch();
     monthlyCalendar.refetchCalendarMonth();
+    detail.refetchDetail();
   };
 
   return {
@@ -146,26 +242,40 @@ export function useHabitsPage() {
       (habitsQuery.isLoading && habitsQuery.fetchStatus !== "idle"),
     isFetchingAny:
       habitsQuery.isFetching ||
+      dashboardQuery.isFetching ||
       dayQuery.isFetching ||
+      recentLogsQuery.isFetching ||
       monthlyCalendar.isCalendarMonthFetching,
+    isFetchingHabits: habitsQuery.isFetching,
     ...monthlyCalendar,
     habits,
     filteredHabits,
+    pagination,
+    handlePageChange: (nextPage: number) =>
+      setPage(Math.min(Math.max(1, nextPage), pagination.pages)),
     stats,
+    recentDashboardLogs: dashboardQuery.data?.recentLogs ?? [],
     last7DateKeys,
     searchQuery,
-    setSearchQuery,
+    setSearchQuery: (val: string) => {
+      setSearchQuery(val);
+      setPage(1);
+    },
     frequencyFilter,
-    setFrequencyFilter,
+    setFrequencyFilter: (val: HabitFrequencyFilter) => {
+      setFrequencyFilter(val);
+      setPage(1);
+    },
     statusFilter,
-    setStatusFilter,
+    setStatusFilter: (val: HabitStatusFilter) => {
+      setStatusFilter(val);
+      setPage(1);
+    },
     displayMode,
     setDisplayMode,
     hasActiveFilters,
     clearFilters,
-    viewingHabit,
-    openDetailModal: (habit: HabitItem) => setViewingHabitId(habit.id),
-    closeDetailModal: () => setViewingHabitId(null),
+    ...detail,
     ...actions,
     handleRefresh,
   };

@@ -40,6 +40,9 @@ export const habitService = {
     if (typeof params?.isActive === "boolean") {
       queryParams.isActive = params.isActive;
     }
+    if (params?.search?.trim()) {
+      queryParams.search = params.search.trim();
+    }
 
     const response = await apiClient.get<
       GetHabitsResponse | ApiCalendarHabit[]

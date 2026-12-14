@@ -65,12 +65,18 @@ export function useHabitActions({
       return;
     }
     const recorded = recordedCheckInDates[habit.id] ?? [];
+    const isWeekly = habit.frequency === "WEEKLY";
     const alreadyChecked =
-      (targetDate === selectedDate && habit.isCheckedIn) ||
+      (targetDate === selectedDate &&
+        (habit.isCheckedIn || habit.isWeeklyCompleted || habit.isCheckedInToday)) ||
       habit.checkedDates.includes(targetDate) ||
       recorded.includes(targetDate);
     if (alreadyChecked) {
-      toast.info(`"${habit.name}" is already checked in for ${targetDate}.`);
+      toast.info(
+        isWeekly && habit.isWeeklyCompleted
+          ? `"${habit.name}" is already completed for this week.`
+          : `"${habit.name}" is already checked in for ${targetDate}.`
+      );
       return;
     }
     if (checkingInIds.includes(habit.id)) return;
@@ -85,7 +91,7 @@ export function useHabitActions({
       const isCompleted =
         result.progress !== undefined ? result.progress.isCompleted : true;
 
-      if (isCompleted) {
+      if (isCompleted || isWeekly) {
         setRecordedCheckInDates((prev) => {
           const list = prev[habit.id] ?? [];
           if (list.includes(targetDate)) return prev;
@@ -93,9 +99,12 @@ export function useHabitActions({
         });
       }
 
+      const unitShort = isWeekly ? "w" : "d";
       if (result.progress && !result.progress.isCompleted) {
         toast.success(
-          `"${habit.name}" · ${result.progress.count}/${result.progress.targetCount}`
+          isWeekly
+            ? `Checked in "${habit.name}" · ${result.progress.count}/${result.progress.targetCount} this week`
+            : `"${habit.name}" · ${result.progress.count}/${result.progress.targetCount}`
         );
       } else {
         const nextStreak = result.currentStreak ?? habit.currentStreak + 1;
@@ -106,10 +115,14 @@ export function useHabitActions({
 
         if (willCompleteAll) {
           toast.success(
-            `All habits completed! "${habit.name}" 🔥 ${nextStreak}d`
+            `All habits completed! "${habit.name}" 🔥 ${nextStreak}${unitShort}`
           );
         } else {
-          toast.success(`Checked in "${habit.name}" · 🔥 ${nextStreak}d`);
+          toast.success(
+            isWeekly
+              ? `Completed "${habit.name}" for this week · 🔥 ${nextStreak}${unitShort}`
+              : `Checked in "${habit.name}" · 🔥 ${nextStreak}${unitShort}`
+          );
         }
       }
     } catch (err: unknown) {

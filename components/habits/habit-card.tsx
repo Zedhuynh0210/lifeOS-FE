@@ -63,19 +63,32 @@ export default function HabitCard(props: HabitCardProps) {
   const color = habit.color || "#6366f1";
   const isFuture = dateMode === "future";
   const isPast = dateMode === "past";
-  const isChecked = !isFuture && habit.isCheckedIn;
-  const isMultiDaily = habit.frequency === "DAILY" && habit.targetCount > 1;
+  const isWeekly = habit.frequency === "WEEKLY";
+  const isWeeklyDone = isWeekly && !isFuture && habit.isWeeklyCompleted;
+  const isDoneTodayOnly =
+    isWeekly && !isFuture && !habit.isWeeklyCompleted && habit.isCheckedInToday;
+  const isChecked =
+    !isFuture &&
+    (habit.isCheckedIn || habit.isWeeklyCompleted || habit.isCheckedInToday);
+  const isMultiDaily = !isWeekly && habit.targetCount > 1;
+  const showProgress = isMultiDaily || isWeekly;
   const displayCount = isFuture ? 0 : habit.checkinCount;
-  const progressPct = isMultiDaily
+  const progressPct = showProgress
     ? Math.min(100, Math.round((displayCount / habit.targetCount) * 100))
     : 0;
+  const isTargetMet = isWeekly ? isWeeklyDone : isChecked;
+  const streakUnit = isWeekly ? "w" : "d";
   const checkedTimeLabel = isChecked ? formatVnDateTime(habit.checkedInAt) : null;
-  const freqLabel =
-    habit.frequency === "WEEKLY"
-      ? `${habit.targetCount}x / week`
-      : habit.targetCount > 1
-        ? `${habit.targetCount}x / day`
-        : "Daily";
+  const completedTooltip = isWeeklyDone
+    ? "Completed this week"
+    : isDoneTodayOnly
+      ? "Checked in today — come back tomorrow for your next session"
+      : "Completed for this day";
+  const freqLabel = isWeekly
+    ? `${habit.targetCount}x / week`
+    : habit.targetCount > 1
+      ? `${habit.targetCount}x / day`
+      : "Daily";
 
   return (
     <motion.article
@@ -142,12 +155,22 @@ export default function HabitCard(props: HabitCardProps) {
                   Upcoming
                 </span>
               )}
-              {habit.isActive && isPast && !isChecked && (
+              {habit.isActive && isPast && !isChecked && !isWeekly && (
                 <span className="px-2 py-0.5 rounded-md bg-rose-500/12 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
                   Missed
                 </span>
               )}
-              {isChecked && habit.isActive && (
+              {isWeeklyDone && habit.isActive && (
+                <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                  Completed this week
+                </span>
+              )}
+              {isDoneTodayOnly && habit.isActive && (
+                <span className="px-2 py-0.5 rounded-md bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold">
+                  Done today
+                </span>
+              )}
+              {!isWeekly && isChecked && habit.isActive && (
                 <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
                   Completed
                 </span>
@@ -167,6 +190,7 @@ export default function HabitCard(props: HabitCardProps) {
           isMultiDaily={isMultiDaily}
           displayCount={displayCount}
           targetCount={habit.targetCount}
+          completedTooltip={completedTooltip}
           isCheckingIn={isCheckingIn}
           onClick={() => onToggleCheckIn(habit)}
         />
@@ -178,12 +202,15 @@ export default function HabitCard(props: HabitCardProps) {
         </p>
       )}
 
-      {isMultiDaily && (
+      {showProgress && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-bold">
-            <span className="text-zinc-500 dark:text-zinc-400">Progress</span>
-            <span style={{ color: isChecked ? "#10b981" : color }}>
+            <span className="text-zinc-500 dark:text-zinc-400">
+              {isWeekly ? "This week" : "Progress"}
+            </span>
+            <span style={{ color: isTargetMet ? "#10b981" : color }}>
               {displayCount} / {habit.targetCount}
+              {isWeekly ? " this week" : ""}
             </span>
           </div>
           <div className="h-2 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
@@ -191,7 +218,7 @@ export default function HabitCard(props: HabitCardProps) {
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${progressPct}%`,
-                backgroundColor: isChecked ? "#10b981" : color,
+                backgroundColor: isTargetMet ? "#10b981" : color,
               }}
             />
           </div>
@@ -246,10 +273,12 @@ export default function HabitCard(props: HabitCardProps) {
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400 text-xs font-extrabold">
             <Flame className="h-3.5 w-3.5" />
-            {habit.currentStreak}d
+            {habit.currentStreak}
+            {streakUnit}
           </span>
           <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
-            Best {habit.longestStreak}d
+            Best {habit.longestStreak}
+            {streakUnit}
           </span>
         </div>
 

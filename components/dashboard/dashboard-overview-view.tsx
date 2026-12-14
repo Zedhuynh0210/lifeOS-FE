@@ -16,7 +16,7 @@ import DashboardStatsGrid from "@/components/dashboard/dashboard-stats-grid";
 import DeadlineAlertBanner from "@/components/dashboard/deadline-alert-banner";
 import TaskAnalyticsSection from "@/components/dashboard/task-analytics-section";
 import TaskActivityWidgets from "@/components/dashboard/task-activity-widgets";
-import { DailyHabitsWidget } from "@/components/dashboard/dashboard-focus-widgets";
+import HabitDashboardSection from "@/components/dashboard/habit-dashboard-section";
 import type { UseDashboardOverviewReturn } from "@/hooks/dashboard/use-dashboard-overview";
 
 function DashboardHeader({ userName }: { userName?: string }) {
@@ -76,11 +76,14 @@ export default function DashboardOverviewView({
   isTaskOverviewLoading,
   isTaskOverviewFetching,
   isTaskOverviewError,
-  habits,
+  habitDashboard,
+  habitWeeklyCompletions,
+  isHabitDashboardLoading,
+  isHabitDashboardFetching,
   overdueTasks,
   approachingTasks,
   handleQuickToggleTaskStatus,
-  handleToggleHabit,
+  handleRefreshHabitDashboard,
   handleRefreshTaskOverview,
 }: DashboardOverviewViewProps) {
   return (
@@ -125,7 +128,13 @@ export default function DashboardOverviewView({
                 isLoading={isTaskOverviewLoading}
                 onQuickToggleTask={handleQuickToggleTaskStatus}
               />
-              <DailyHabitsWidget habits={habits} onToggleHabit={handleToggleHabit} />
+              <HabitDashboardSection
+                dashboard={habitDashboard}
+                weeklyCompletions={habitWeeklyCompletions}
+                isLoading={isHabitDashboardLoading}
+                isFetching={isHabitDashboardFetching}
+                onRefresh={handleRefreshHabitDashboard}
+              />
             </motion.div>
           )}
         </main>

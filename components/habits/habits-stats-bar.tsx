@@ -16,6 +16,16 @@ export default function HabitsStatsBar({ stats }: HabitsStatsBarProps) {
   const isAllDone =
     stats.totalActiveCount > 0 &&
     stats.completedCount === stats.totalActiveCount;
+  const streakUnitLabel =
+    stats.streakUnit === "weeks"
+      ? stats.bestCurrentStreak === 1
+        ? "week"
+        : "weeks"
+      : stats.bestCurrentStreak === 1
+        ? "day"
+        : "days";
+  const streakShort = stats.streakUnit === "weeks" ? "w" : "d";
+  const hasBreakdown = stats.dailyTotalCount > 0 || stats.weeklyTotalCount > 0;
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 h-full">
@@ -64,7 +74,7 @@ export default function HabitsStatsBar({ stats }: HabitsStatsBarProps) {
 
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Daily Progress
+            Habit Progress
           </p>
           <p className="text-xl font-extrabold text-zinc-900 dark:text-white mt-0.5">
             {stats.completedCount}{" "}
@@ -73,9 +83,11 @@ export default function HabitsStatsBar({ stats }: HabitsStatsBarProps) {
             </span>
           </p>
           <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
-            {isAllDone
-              ? "Perfect day achieved!"
-              : `${stats.remainingCount} left to check in`}
+            {hasBreakdown
+              ? `Daily: ${stats.dailyCompletedCount}/${stats.dailyTotalCount} · Weekly: ${stats.weeklyCompletedCount}/${stats.weeklyTotalCount}`
+              : isAllDone
+                ? "Perfect day achieved!"
+                : `${stats.remainingCount} left to check in`}
           </p>
         </div>
       </div>
@@ -92,12 +104,16 @@ export default function HabitsStatsBar({ stats }: HabitsStatsBarProps) {
           <p className="text-xl font-extrabold text-zinc-900 dark:text-white mt-0.5">
             {stats.bestCurrentStreak}{" "}
             <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              {stats.bestCurrentStreak === 1 ? "day" : "days"}
+              {streakUnitLabel}
             </span>
           </p>
-          <p className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">
-            <Award className="h-3 w-3 text-amber-500" />
-            Best record: {stats.bestLongestStreak}d
+          <p className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 truncate max-w-full">
+            <Award className="h-3 w-3 text-amber-500 shrink-0" />
+            <span className="truncate">
+              {stats.habitWithBestStreak
+                ? `${stats.habitWithBestStreak} · Best ${stats.bestLongestStreak}${streakShort}`
+                : `Best record: ${stats.bestLongestStreak}${streakShort}`}
+            </span>
           </p>
         </div>
       </div>
@@ -114,12 +130,19 @@ export default function HabitsStatsBar({ stats }: HabitsStatsBarProps) {
         </div>
 
         <div className="grid grid-cols-7 gap-1.5 items-end h-12 pt-1">
-          {stats.weeklyPoints.map((pt) => (
-            <div
-              key={pt.dateKey}
-              title={`${pt.dayLabel} (${pt.dateKey}): ${pt.completed}/${pt.total} (${pt.percent}%)`}
-              className="flex flex-col items-center gap-1 h-full justify-end"
-            >
+          {stats.weeklyPoints.map((pt) => {
+            const hasSplit =
+              typeof pt.dailyCompleted === "number" ||
+              typeof pt.weeklyCompleted === "number";
+            const tooltip = hasSplit
+              ? `${pt.dayLabel} (${pt.dateKey}): ${pt.completed} completed (Daily: ${pt.dailyCompleted ?? 0} · Weekly: ${pt.weeklyCompleted ?? 0})`
+              : `${pt.dayLabel} (${pt.dateKey}): ${pt.completed}/${pt.total} (${pt.percent}%)`;
+            return (
+              <div
+                key={pt.dateKey}
+                title={tooltip}
+                className="flex flex-col items-center gap-1 h-full justify-end"
+              >
               <div className="w-full h-8 rounded-md bg-zinc-100 dark:bg-zinc-800/80 overflow-hidden flex items-end">
                 <motion.div
                   initial={false}
@@ -144,7 +167,8 @@ export default function HabitsStatsBar({ stats }: HabitsStatsBarProps) {
                 {pt.dayLabel.slice(0, 2)}
               </span>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -175,8 +199,8 @@ export default function HabitsStatsBar({ stats }: HabitsStatsBarProps) {
           </p>
           <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">
             {stats.pausedCount > 0
-              ? `${stats.pausedCount} paused`
-              : "All habits active"}
+              ? `${stats.pausedCount} paused of ${stats.totalHabitsCount ?? stats.totalActiveCount + stats.pausedCount}`
+              : `${stats.totalHabitsCount ?? stats.totalActiveCount} total · All active`}
           </p>
         </div>
       </div>

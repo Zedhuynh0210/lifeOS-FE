@@ -14,6 +14,7 @@ interface HabitCheckInButtonProps {
   isMultiDaily: boolean;
   displayCount: number;
   targetCount: number;
+  completedTooltip?: string;
   isCheckingIn: boolean;
   onClick: () => void;
 }
@@ -29,6 +30,7 @@ export default function HabitCheckInButton({
   isMultiDaily,
   displayCount,
   targetCount,
+  completedTooltip,
   isCheckingIn,
   onClick,
 }: HabitCheckInButtonProps) {
@@ -56,7 +58,7 @@ export default function HabitCheckInButton({
         isFuture
           ? "Future date — check-in locked"
           : isChecked
-            ? "Completed for this day"
+            ? completedTooltip || "Completed for this day"
             : isMultiDaily
               ? `Log +1 (${displayCount}/${targetCount})`
               : isPast

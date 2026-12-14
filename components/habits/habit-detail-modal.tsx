@@ -2,23 +2,26 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  Award,
-  Calendar,
-  Check,
-  Flame,
-  Loader2,
-  Lock,
-  Pencil,
-  X,
-} from "lucide-react";
+import { Check, Loader2, Lock, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import HabitIcon from "@/components/habits/habit-icon";
+import HabitLogHistoryList from "@/components/habits/habit-log-history-list";
 import HabitMiniCalendar from "@/components/habits/habit-mini-calendar";
-import type { HabitDateMode, HabitItem } from "@/types/habit";
+import HabitStatisticsCard from "@/components/habits/habit-statistics-card";
+import type {
+  HabitDateMode,
+  HabitItem,
+  HabitLogItem,
+  HabitStatistics,
+} from "@/types/habit";
 
 interface HabitDetailModalProps {
   habit: HabitItem | null;
+  logs: HabitLogItem[];
+  dailyCountsByDate: Record<string, number>;
+  statistics: HabitStatistics | null;
+  isLoadingLogs: boolean;
+  isLoadingStats: boolean;
   selectedDate: string;
   todayKey: string;
   dateMode: HabitDateMode;
@@ -31,6 +34,11 @@ interface HabitDetailModalProps {
 
 export default function HabitDetailModal({
   habit,
+  logs,
+  dailyCountsByDate,
+  statistics,
+  isLoadingLogs,
+  isLoadingStats,
   selectedDate,
   todayKey,
   dateMode,
@@ -56,15 +64,31 @@ export default function HabitDetailModal({
   const color = habit?.color || "#6366f1";
   const isFuture = dateMode === "future";
   const isPast = dateMode === "past";
-  const isChecked = Boolean(habit) && !isFuture && habit!.isCheckedIn;
+  const isWeekly = habit?.frequency === "WEEKLY";
+  const isWeeklyDone = Boolean(habit) && isWeekly && !isFuture && habit!.isWeeklyCompleted;
+  const isDoneTodayOnly =
+    Boolean(habit) &&
+    isWeekly &&
+    !isFuture &&
+    !habit!.isWeeklyCompleted &&
+    habit!.isCheckedInToday;
+  const isChecked =
+    Boolean(habit) &&
+    !isFuture &&
+    (habit!.isCheckedIn || habit!.isWeeklyCompleted || habit!.isCheckedInToday);
   const isMultiDaily =
     Boolean(habit) && habit!.frequency === "DAILY" && habit!.targetCount > 1;
+  const showFallbackPeriodBar =
+    !statistics?.currentPeriodProgress && (isMultiDaily || isWeekly);
   const displayCount = !habit || isFuture ? 0 : habit.checkinCount;
   const progressPct =
-    habit && isMultiDaily
+    habit && showFallbackPeriodBar
       ? Math.min(100, Math.round((displayCount / habit.targetCount) * 100))
       : 0;
-  const totalCheckIns = habit ? habit.checkedDates.length : 0;
+  const isTargetMet = isWeekly ? isWeeklyDone : isChecked;
+  const totalCheckIns = habit
+    ? Math.max(logs.length, habit.checkedDates.length)
+    : 0;
 
   return (
     <AnimatePresence>
@@ -129,44 +153,21 @@ export default function HabitDetailModal({
 
             {/* Body */}
             <div className="p-6 overflow-y-auto custom-scrollbar flex flex-col gap-5">
-              {/* 3 Metric Cards */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3.5 text-center">
-                  <Flame className="h-4 w-4 text-amber-500 mx-auto mb-1" />
-                  <p className="text-lg font-extrabold text-zinc-900 dark:text-white">
-                    {habit.currentStreak}d
-                  </p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                    Current Streak
-                  </p>
-                </div>
-                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3.5 text-center">
-                  <Award className="h-4 w-4 text-indigo-500 mx-auto mb-1" />
-                  <p className="text-lg font-extrabold text-zinc-900 dark:text-white">
-                    {habit.longestStreak}d
-                  </p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                    Longest Streak
-                  </p>
-                </div>
-                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3.5 text-center">
-                  <Calendar className="h-4 w-4 text-emerald-500 mx-auto mb-1" />
-                  <p className="text-lg font-extrabold text-zinc-900 dark:text-white">
-                    {totalCheckIns}
-                  </p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                    Total Check-ins
-                  </p>
-                </div>
-              </div>
+              <HabitStatisticsCard
+                habit={habit}
+                statistics={statistics}
+                totalCheckIns={totalCheckIns}
+                isLoading={isLoadingStats}
+                color={color}
+              />
 
-              {isMultiDaily && (
+              {showFallbackPeriodBar && (
                 <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3.5 space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="text-zinc-600 dark:text-zinc-300">
-                      Daily Target Progress
+                      {isWeekly ? "This Week's Progress" : "Daily Target Progress"}
                     </span>
-                    <span style={{ color: isChecked ? "#10b981" : color }}>
+                    <span style={{ color: isTargetMet ? "#10b981" : color }}>
                       {displayCount} / {habit.targetCount} ({progressPct}%)
                     </span>
                   </div>
@@ -175,7 +176,7 @@ export default function HabitDetailModal({
                       className="h-full rounded-full transition-all duration-300"
                       style={{
                         width: `${progressPct}%`,
-                        backgroundColor: isChecked ? "#10b981" : color,
+                        backgroundColor: isTargetMet ? "#10b981" : color,
                       }}
                     />
                   </div>
@@ -188,8 +189,17 @@ export default function HabitDetailModal({
                 habit={habit}
                 selectedDate={selectedDate}
                 todayKey={todayKey}
+                dailyCountsByDate={dailyCountsByDate}
+                isLoadingLogs={isLoadingLogs}
                 isCheckingIn={isCheckingIn}
                 onToggleDate={onToggleCheckInForDate}
+              />
+
+              {/* Check-in History Logs */}
+              <HabitLogHistoryList
+                logs={logs}
+                isLoading={isLoadingLogs}
+                color={color}
               />
             </div>
 
@@ -232,13 +242,17 @@ export default function HabitDetailModal({
                     ) : (
                       <>
                         <Check className="h-3.5 w-3.5 stroke-[2.8]" />
-                        {isChecked
-                          ? "Checked In"
-                          : isMultiDaily
-                            ? `+1 (${displayCount}/${habit.targetCount})`
-                            : isPast
-                              ? "Log Retroactively"
-                              : "Check In"}
+                        {isWeeklyDone
+                          ? "Completed This Week"
+                          : isDoneTodayOnly
+                            ? "Done Today"
+                            : isChecked
+                              ? "Checked In"
+                              : isMultiDaily
+                                ? `+1 (${displayCount}/${habit.targetCount})`
+                                : isPast
+                                  ? "Log Retroactively"
+                                  : "Check In"}
                       </>
                     )}
                   </Button>

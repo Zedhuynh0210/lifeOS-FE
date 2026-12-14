@@ -4,10 +4,12 @@ import { History, Loader2, Lock } from "lucide-react";
 import Navbar from "@/components/navbar";
 import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
+import Pagination from "@/components/ui/pagination";
 import HabitDeleteModal from "@/components/habits/habit-delete-modal";
 import HabitDetailModal from "@/components/habits/habit-detail-modal";
 import HabitEditorModal from "@/components/habits/habit-editor-modal";
 import HabitMonthlyHeatmap from "@/components/habits/habit-monthly-heatmap";
+import HabitRecentActivity from "@/components/habits/habit-recent-activity";
 import HabitsGrid from "@/components/habits/habits-grid";
 import HabitsHeader from "@/components/habits/habits-header";
 import HabitsStatsBar from "@/components/habits/habits-stats-bar";
@@ -24,6 +26,7 @@ export default function HabitsView(props: HabitsViewProps) {
     dateMode,
     isLoadingDay,
     isFetchingAny,
+    isFetchingHabits,
     checkingInIds,
     calendarViewYear,
     calendarViewMonth,
@@ -33,7 +36,10 @@ export default function HabitsView(props: HabitsViewProps) {
     handleShiftCalendarMonth,
     handleJumpCalendarToday,
     filteredHabits,
+    pagination,
+    handlePageChange,
     stats,
+    recentDashboardLogs,
     last7DateKeys,
     searchQuery,
     setSearchQuery,
@@ -53,7 +59,13 @@ export default function HabitsView(props: HabitsViewProps) {
     closeEditorModal,
     handleSaveHabit,
     viewingHabit,
+    viewingHabitLogs,
+    viewingHabitCountsByDate,
+    viewingHabitStats,
+    isLoadingViewingLogs,
+    isLoadingViewingStats,
     openDetailModal,
+    openDetailModalById,
     closeDetailModal,
     deletingHabit,
     isDeletingHabit,
@@ -168,6 +180,18 @@ export default function HabitsView(props: HabitsViewProps) {
                 onToggleActive={handleToggleActive}
                 onDeleteHabit={requestDeleteHabit}
               />
+
+              <Pagination
+                pagination={pagination}
+                onPageChange={handlePageChange}
+                isLoading={isFetchingHabits}
+                itemLabel="habits"
+              />
+
+              <HabitRecentActivity
+                logs={recentDashboardLogs}
+                onSelectHabitById={openDetailModalById}
+              />
             </div>
           )}
         </main>
@@ -184,6 +208,11 @@ export default function HabitsView(props: HabitsViewProps) {
 
         <HabitDetailModal
           habit={viewingHabit}
+          logs={viewingHabitLogs}
+          dailyCountsByDate={viewingHabitCountsByDate}
+          statistics={viewingHabitStats}
+          isLoadingLogs={isLoadingViewingLogs}
+          isLoadingStats={isLoadingViewingStats}
           selectedDate={selectedDate}
           todayKey={todayKey}
           dateMode={dateMode}

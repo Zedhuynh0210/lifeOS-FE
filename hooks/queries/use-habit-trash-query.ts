@@ -12,6 +12,11 @@ import {
   CALENDAR_DAY_QUERY_KEY,
   CALENDAR_MONTH_QUERY_KEY,
 } from "@/hooks/queries/use-calendar-query";
+import {
+  HABIT_DASHBOARD_QUERY_KEY,
+  HABIT_LOGS_QUERY_KEY,
+  HABIT_STATISTICS_QUERY_KEY,
+} from "@/hooks/queries/use-habit-logs-query";
 import { HABITS_QUERY_KEY } from "@/hooks/queries/use-habits-query";
 import { habitService } from "@/services/habit";
 import type { CalendarDayData } from "@/types/calendar";
@@ -45,6 +50,9 @@ function invalidateAllHabitTrashQueries(
 ) {
   queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: DELETED_HABITS_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: HABIT_LOGS_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: HABIT_STATISTICS_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: HABIT_DASHBOARD_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
 }

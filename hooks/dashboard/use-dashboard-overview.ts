@@ -14,12 +14,10 @@ import {
   useTaskDashboardQuery,
   useUpdateTaskStatusMutation,
 } from "@/hooks/queries/use-kanban-tasks-query";
-import {
-  useHabitsQuery,
-  useToggleHabitMutation,
-} from "@/hooks/queries/use-habits-queries";
+import { useHabitDashboardQuery } from "@/hooks/queries/use-habit-logs-query";
 import {
   computeDashboardStats,
+  computeHabitWeeklyCompletions,
   computePriorityBreakdown,
   computeStatusBreakdown,
   computeTaskOverview,
@@ -50,9 +48,8 @@ export function useDashboardOverview() {
   const { data: profile } = useProfileQuery();
   const analyticsQuery = useTaskAnalyticsQuery();
   const dashboardQuery = useTaskDashboardQuery();
+  const habitDashboardQuery = useHabitDashboardQuery(hasToken);
   const updateTaskStatusMutation = useUpdateTaskStatusMutation();
-  const { data: habits = [] } = useHabitsQuery();
-  const toggleHabitMutation = useToggleHabitMutation();
   const { overdue: overdueTasks, approaching: approachingTasks } =
     useDeadlinesStore();
 
@@ -109,9 +106,16 @@ export function useDashboardOverview() {
     [dashboard]
   );
 
+  const habitDashboard = habitDashboardQuery.data;
+
+  const habitWeeklyCompletions = useMemo(
+    () => computeHabitWeeklyCompletions(habitDashboard),
+    [habitDashboard]
+  );
+
   const stats = useMemo(
-    () => computeDashboardStats(taskOverview, habits),
-    [taskOverview, habits]
+    () => computeDashboardStats(taskOverview, habitDashboard),
+    [taskOverview, habitDashboard]
   );
 
   const handleQuickToggleTaskStatus = async (task: UpcomingTaskItem) => {
@@ -153,11 +157,18 @@ export function useDashboardOverview() {
     isTaskOverviewFetching:
       analyticsQuery.isFetching || dashboardQuery.isFetching,
     isTaskOverviewError: analyticsQuery.isError && dashboardQuery.isError,
-    habits,
+    habitDashboard,
+    habitWeeklyCompletions,
+    isHabitDashboardLoading:
+      habitDashboardQuery.isLoading &&
+      habitDashboardQuery.fetchStatus !== "idle",
+    isHabitDashboardFetching: habitDashboardQuery.isFetching,
     overdueTasks,
     approachingTasks,
     handleQuickToggleTaskStatus,
-    handleToggleHabit: (habitId: number) => toggleHabitMutation.mutate(habitId),
+    handleRefreshHabitDashboard: () => {
+      habitDashboardQuery.refetch();
+    },
     handleRefreshTaskOverview: () => {
       analyticsQuery.refetch();
       dashboardQuery.refetch();

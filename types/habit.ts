@@ -2,6 +2,24 @@ import type { PaginationMeta } from "@/components/ui/pagination";
 import type { ApiCalendarHabit, CalendarHabitItem } from "@/types/calendar";
 
 export type HabitFrequency = "DAILY" | "WEEKLY";
+export type HabitStreakUnit = "days" | "weeks";
+
+export type {
+  GetHabitDashboardResponse,
+  GetHabitStatisticsResponse,
+  HabitCurrentPeriodProgress,
+  HabitDashboardDailyProgress,
+  HabitDashboardData,
+  HabitDashboardGroupProgress,
+  HabitDashboardRecentLog,
+  HabitDashboardStreaks,
+  HabitDashboardStreakSlice,
+  HabitDashboardWeeklyItem,
+  HabitOverviewStats,
+  HabitStatistics,
+  HabitStatisticsWindow,
+  HabitWeeklyPoint,
+} from "@/types/habit-analytics";
 
 export type HabitIconKey =
   | "flame"
@@ -35,6 +53,8 @@ export interface HabitItem {
   isActive: boolean;
   status: string;
   isCheckedIn: boolean;
+  isCheckedInToday: boolean;
+  isWeeklyCompleted: boolean;
   checkinCount: number;
   checkinLogId?: string | null;
   checkedDates: string[];
@@ -74,10 +94,37 @@ export interface UpdateHabitPayload {
 export interface ApiHabitLog {
   _id?: string;
   id?: string;
-  habitId?: string;
+  userId?: string;
+  habitId?: string | { _id?: string; id?: string };
+  checkinDate?: string;
+  completedAt?: string;
   date?: string;
   checkedInAt?: string;
   createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface HabitLogItem {
+  id: string;
+  userId: string;
+  habitId: string;
+  checkinDate: string;
+  dateKey: string;
+  completedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface GetHabitLogsParams {
+  habitId?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface GetHabitLogsResponse {
+  success?: boolean;
+  message?: string;
+  data?: ApiHabitLog[];
 }
 
 export interface CheckInHabitPayload {
@@ -90,6 +137,7 @@ export interface GetHabitsParams {
   status?: string;
   frequency?: HabitFrequency;
   isActive?: boolean;
+  search?: string;
 }
 
 export interface GetHabitsResponse {
@@ -118,26 +166,6 @@ export interface CheckInHabitResult {
   checkedInAt?: string | null;
   progress?: HabitCheckInProgress;
   message?: string;
-}
-
-export interface HabitWeeklyPoint {
-  dateKey: string;
-  dayLabel: string;
-  completed: number;
-  total: number;
-  percent: number;
-  isSelected: boolean;
-}
-
-export interface HabitOverviewStats {
-  completedCount: number;
-  totalActiveCount: number;
-  pausedCount: number;
-  remainingCount: number;
-  completionRate: number;
-  bestCurrentStreak: number;
-  bestLongestStreak: number;
-  weeklyPoints: HabitWeeklyPoint[];
 }
 
 export const HABIT_COLOR_PALETTE = [

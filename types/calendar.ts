@@ -17,6 +17,8 @@ export interface ApiCalendarHabit {
   createdAt?: string;
   updatedAt?: string;
   isCheckedIn?: boolean;
+  isCheckedInToday?: boolean;
+  isWeeklyCompleted?: boolean;
   checkinCount?: number;
   checkinLogId?: string | null;
   checkedInAt?: string | null;
@@ -36,6 +38,8 @@ export interface CalendarHabitItem {
   isActive: boolean;
   status: string;
   isCheckedIn: boolean;
+  isCheckedInToday: boolean;
+  isWeeklyCompleted: boolean;
   checkinCount: number;
   checkinLogId?: string | null;
   checkedInAt?: string | null;
@@ -194,6 +198,7 @@ export interface CalendarDayResponse {
 
 export interface CalendarDayHabitsStat {
   completed: number;
+  total: number;
   totalDaily: number;
 }
 

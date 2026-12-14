@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Loader2, Lock } from "lucide-react";
 import {
   buildMonthGridCells,
   formatMonthYear,
@@ -16,6 +16,8 @@ interface HabitMiniCalendarProps {
   habit: HabitItem;
   selectedDate: string;
   todayKey: string;
+  dailyCountsByDate?: Record<string, number>;
+  isLoadingLogs?: boolean;
   isCheckingIn?: boolean;
   onToggleDate: (habit: HabitItem, dateKey: string) => void;
 }
@@ -24,6 +26,8 @@ export default function HabitMiniCalendar({
   habit,
   selectedDate,
   todayKey,
+  dailyCountsByDate,
+  isLoadingLogs = false,
   isCheckingIn = false,
   onToggleDate,
 }: HabitMiniCalendarProps) {
@@ -33,12 +37,23 @@ export default function HabitMiniCalendar({
 
   const color = habit.color || "#6366f1";
   const createdDateKey = toVnDateInputValue(habit.createdAt);
+  const isMultiDaily = habit.frequency === "DAILY" && habit.targetCount > 1;
 
   const checkedSet = useMemo(() => {
     const set = new Set(habit.checkedDates);
-    if (habit.isCheckedIn) set.add(selectedDate);
+    if (
+      habit.frequency === "WEEKLY" ? habit.isCheckedInToday : habit.isCheckedIn
+    ) {
+      set.add(selectedDate);
+    }
     return set;
-  }, [habit.checkedDates, habit.isCheckedIn, selectedDate]);
+  }, [
+    habit.checkedDates,
+    habit.frequency,
+    habit.isCheckedIn,
+    habit.isCheckedInToday,
+    selectedDate,
+  ]);
 
   const cells = useMemo(
     () => buildMonthGridCells(viewYear, viewMonth, todayKey),
@@ -61,9 +76,14 @@ export default function HabitMiniCalendar({
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
-            Habit Calendar
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+              Habit Calendar
+            </span>
+            {isLoadingLogs && (
+              <Loader2 className="h-3 w-3 animate-spin text-indigo-500" />
+            )}
+          </div>
           <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
             {checkedInMonth} {checkedInMonth === 1 ? "day" : "days"} checked in{" "}
             {formatMonthYear(viewYear, viewMonth)}
@@ -107,14 +127,33 @@ export default function HabitMiniCalendar({
 
         <div className="grid grid-cols-7 gap-1.5">
           {cells.map((cell) => {
+            const countForDay =
+              cell.dateKey === selectedDate
+                ? Math.max(
+                    habit.checkinCount,
+                    dailyCountsByDate?.[cell.dateKey] ?? 0
+                  )
+                : (dailyCountsByDate?.[cell.dateKey] ?? 0);
             const done = !cell.isFuture && checkedSet.has(cell.dateKey);
+            const isPartial =
+              !cell.isFuture &&
+              !done &&
+              isMultiDaily &&
+              countForDay > 0 &&
+              countForDay < habit.targetCount;
             const isBeforeCreated =
               Boolean(createdDateKey) && cell.dateKey < createdDateKey;
             const isSelected = cell.dateKey === selectedDate;
+            const lockedByWeeklyGoal =
+              isSelected &&
+              habit.frequency === "WEEKLY" &&
+              habit.isWeeklyCompleted &&
+              !done;
             const disabled =
               cell.isFuture ||
               isBeforeCreated ||
               done ||
+              lockedByWeeklyGoal ||
               !habit.isActive ||
               isCheckingIn;
 
@@ -131,7 +170,11 @@ export default function HabitMiniCalendar({
                       ? `${cell.dateKey} — Before habit was created`
                       : done
                         ? `${cell.dateKey} — Already checked in`
-                        : `${cell.dateKey} — Click to check in`
+                        : lockedByWeeklyGoal
+                          ? `${cell.dateKey} — Weekly goal already completed`
+                          : isPartial
+                            ? `${cell.dateKey} — ${countForDay}/${habit.targetCount} completed (click for +1)`
+                            : `${cell.dateKey} — Click to check in`
                 }
                 className={`relative h-9 rounded-lg border text-xs font-bold flex items-center justify-center transition-all ${
                   !cell.inCurrentMonth ? "opacity-35" : ""
@@ -144,11 +187,19 @@ export default function HabitMiniCalendar({
                     ? "border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-400/70 dark:text-zinc-600 cursor-not-allowed"
                     : done
                       ? "border-transparent text-white shadow-xs cursor-default"
-                      : isBeforeCreated
-                        ? "border-zinc-200/50 dark:border-zinc-800/50 bg-zinc-100/40 dark:bg-zinc-900/30 text-zinc-400/60 dark:text-zinc-600 cursor-not-allowed"
-                        : "border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 text-zinc-600 dark:text-zinc-300 hover:border-indigo-500/40 cursor-pointer disabled:opacity-60"
+                      : isPartial
+                        ? "border-transparent text-zinc-900 dark:text-white cursor-pointer"
+                        : isBeforeCreated
+                          ? "border-zinc-200/50 dark:border-zinc-800/50 bg-zinc-100/40 dark:bg-zinc-900/30 text-zinc-400/60 dark:text-zinc-600 cursor-not-allowed"
+                          : "border-zinc-200/70 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 text-zinc-600 dark:text-zinc-300 hover:border-indigo-500/40 cursor-pointer disabled:opacity-60"
                 }`}
-                style={done ? { backgroundColor: color } : undefined}
+                style={
+                  done
+                    ? { backgroundColor: color }
+                    : isPartial
+                      ? { backgroundColor: `${color}28`, borderColor: `${color}60` }
+                      : undefined
+                }
               >
                 <span
                   className={
@@ -161,6 +212,14 @@ export default function HabitMiniCalendar({
                 </span>
                 {done && (
                   <Check className="h-2.5 w-2.5 stroke-[3] absolute top-1 right-1 opacity-85" />
+                )}
+                {isPartial && (
+                  <span
+                    className="text-[8px] font-extrabold leading-none absolute bottom-0.5 right-1"
+                    style={{ color }}
+                  >
+                    {countForDay}/{habit.targetCount}
+                  </span>
                 )}
                 {cell.isFuture && cell.inCurrentMonth && (
                   <Lock className="h-2.5 w-2.5 absolute top-1 right-1 opacity-40" />

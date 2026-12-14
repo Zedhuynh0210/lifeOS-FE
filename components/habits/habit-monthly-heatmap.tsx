@@ -133,11 +133,13 @@ export default function HabitMonthlyHeatmap({
           {cells.map((cell) => {
             const dayStat = daysMap[cell.dateKey]?.habits;
             const completed = cell.isFuture ? 0 : (dayStat?.completed ?? 0);
-            const totalDaily = cell.isFuture ? 0 : (dayStat?.totalDaily ?? 0);
-            const hasDailyTarget = !cell.isFuture && totalDaily > 0;
-            const isAllDone = hasDailyTarget && completed >= totalDaily;
+            const total = cell.isFuture
+              ? 0
+              : (dayStat?.total ?? dayStat?.totalDaily ?? 0);
+            const hasTarget = !cell.isFuture && total > 0;
+            const isAllDone = hasTarget && completed >= total;
             const isPartial =
-              hasDailyTarget && completed > 0 && completed < totalDaily;
+              hasTarget && completed > 0 && completed < total;
             const isSelected = cell.dateKey === selectedDate;
 
             let toneClass =
@@ -162,9 +164,9 @@ export default function HabitMonthlyHeatmap({
                 title={
                   cell.isFuture
                     ? `${cell.dateKey} — Upcoming`
-                    : hasDailyTarget
-                      ? `${cell.dateKey} — ${completed}/${totalDaily} daily habits completed`
-                      : `${cell.dateKey} — No daily habits tracked`
+                    : hasTarget
+                      ? `${cell.dateKey} — ${completed}/${total} habits completed`
+                      : `${cell.dateKey} — No habits tracked`
                 }
                 className={`relative h-11 rounded-xl border px-1 py-1 flex flex-col items-center justify-between transition-all cursor-pointer ${toneClass} ${
                   !cell.inCurrentMonth ? "opacity-35" : ""
@@ -184,12 +186,12 @@ export default function HabitMonthlyHeatmap({
                   {cell.dayNumber}
                 </span>
 
-                {hasDailyTarget ? (
+                {hasTarget ? (
                   <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold leading-none">
                     {isAllDone && (
                       <Flame className="h-2.5 w-2.5 text-amber-200" />
                     )}
-                    {completed}/{totalDaily}
+                    {completed}/{total}
                   </span>
                 ) : (
                   <span className="text-[9px] leading-none opacity-60">·</span>

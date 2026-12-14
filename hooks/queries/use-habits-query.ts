@@ -12,6 +12,11 @@ import {
   CALENDAR_DAY_QUERY_KEY,
   CALENDAR_MONTH_QUERY_KEY,
 } from "@/hooks/queries/use-calendar-query";
+import {
+  HABIT_DASHBOARD_QUERY_KEY,
+  HABIT_LOGS_QUERY_KEY,
+  HABIT_STATISTICS_QUERY_KEY,
+} from "@/hooks/queries/use-habit-logs-query";
 import { habitService } from "@/services/habit";
 import type { CalendarDayData, CalendarMonthData } from "@/types/calendar";
 import type {
@@ -34,6 +39,7 @@ export function useHabitsQuery(params?: GetHabitsParams, enabled = true) {
     ...(typeof params?.isActive === "boolean"
       ? { isActive: params.isActive }
       : {}),
+    ...(params?.search?.trim() ? { search: params.search.trim() } : {}),
   };
 
   return useQuery<PaginatedHabitsResult>({
@@ -49,6 +55,9 @@ function invalidateHabitRelatedQueries(
   queryClient: ReturnType<typeof useQueryClient>
 ) {
   queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: HABIT_LOGS_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: HABIT_STATISTICS_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: HABIT_DASHBOARD_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
 }
@@ -133,7 +142,7 @@ export function useCheckInHabitMutation() {
       });
 
       const nowIso = new Date().toISOString();
-      let didCompleteDailyNow = false;
+      let didCompleteHabitNow = false;
 
       queryClient.setQueriesData<CalendarDayData>(
         { queryKey: CALENDAR_DAY_QUERY_KEY },
@@ -143,25 +152,20 @@ export function useCheckInHabitMutation() {
           const nextHabits = prev.habits.map((h) => {
             if (h.id !== id || h.isCheckedIn) return h;
             changed = true;
-            const isMultiDaily =
-              h.frequency.toUpperCase() === "DAILY" && h.targetCount > 1;
-            const nextCount = isMultiDaily
-              ? Math.min(h.targetCount, h.checkinCount + 1)
-              : 1;
-            const nextCompleted = isMultiDaily
-              ? nextCount >= h.targetCount
-              : true;
-
-            if (nextCompleted && h.frequency.toUpperCase() === "DAILY") {
-              didCompleteDailyNow = true;
-            }
-            const nextStreak = nextCompleted
+            const isWeekly = h.frequency.toUpperCase() === "WEEKLY";
+            const nextCount = Math.min(h.targetCount, h.checkinCount + 1);
+            const targetReached = nextCount >= h.targetCount;
+            const nextCheckedIn = isWeekly ? true : targetReached;
+            if (nextCheckedIn) didCompleteHabitNow = true;
+            const nextStreak = targetReached
               ? h.currentStreak + 1
               : h.currentStreak;
             return {
               ...h,
               checkinCount: nextCount,
-              isCheckedIn: nextCompleted,
+              isCheckedIn: nextCheckedIn,
+              isCheckedInToday: isWeekly ? true : targetReached,
+              isWeeklyCompleted: isWeekly ? targetReached : false,
               checkedInAt: nowIso,
               currentStreak: nextStreak,
               longestStreak: Math.max(h.longestStreak, nextStreak),
@@ -172,32 +176,30 @@ export function useCheckInHabitMutation() {
           return {
             ...prev,
             habits: nextHabits,
-            summary: {
-              ...prev.summary,
-              habitsCompleted: completed,
-            },
+            summary: { ...prev.summary, habitsCompleted: completed },
           };
         }
       );
 
-      if (didCompleteDailyNow) {
+      if (didCompleteHabitNow) {
         queryClient.setQueriesData<CalendarMonthData>(
           { queryKey: CALENDAR_MONTH_QUERY_KEY },
           (prev) => {
             if (!prev) return prev;
             const existing = prev.days[date]?.habits;
             const currentCompleted = existing?.completed ?? 0;
-            const totalDaily =
-              existing?.totalDaily ?? prev.activeDailyHabitsCount;
-            if (totalDaily <= 0) return prev;
+            const total =
+              existing?.total ?? existing?.totalDaily ?? prev.activeHabitsCount;
+            if (total <= 0) return prev;
             return {
               ...prev,
               days: {
                 ...prev.days,
                 [date]: {
                   habits: {
-                    completed: Math.min(totalDaily, currentCompleted + 1),
-                    totalDaily,
+                    completed: Math.min(total, currentCompleted + 1),
+                    total,
+                    totalDaily: total,
                   },
                 },
               },
@@ -223,6 +225,7 @@ export function useCheckInHabitMutation() {
           if (!prev || prev.date.slice(0, 10) !== date) return prev;
           const nextHabits = prev.habits.map((h) => {
             if (h.id !== id) return h;
+            const isWeekly = h.frequency.toUpperCase() === "WEEKLY";
             const nextCount =
               result.progress !== undefined
                 ? result.progress.count
@@ -231,7 +234,7 @@ export function useCheckInHabitMutation() {
               result.progress !== undefined
                 ? result.progress.targetCount
                 : h.targetCount;
-            const nextCompleted =
+            const targetCompleted =
               result.progress !== undefined
                 ? result.progress.isCompleted
                 : true;
@@ -247,7 +250,9 @@ export function useCheckInHabitMutation() {
               ...h,
               checkinCount: nextCount,
               targetCount: nextTarget,
-              isCheckedIn: nextCompleted,
+              isCheckedIn: isWeekly ? true : targetCompleted,
+              isCheckedInToday: isWeekly ? true : targetCompleted,
+              isWeeklyCompleted: isWeekly ? targetCompleted : false,
               currentStreak,
               longestStreak,
               checkinLogId: result.checkinLogId ?? h.checkinLogId,
@@ -269,6 +274,9 @@ export function useCheckInHabitMutation() {
       queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: HABIT_LOGS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: HABIT_STATISTICS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: HABIT_DASHBOARD_QUERY_KEY });
     },
   });
 }

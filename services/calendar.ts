@@ -20,8 +20,17 @@ import type {
 } from "@/types/calendar";
 
 function mapCalendarHabit(h: ApiCalendarHabit): CalendarHabitItem {
+  const frequency = (h.frequency || "DAILY").toUpperCase();
   const targetCount = Math.max(1, Number(h.targetCount) || 1);
-  const isCheckedIn = Boolean(h.isCheckedIn);
+  const isWeeklyCompleted = Boolean(h.isWeeklyCompleted);
+  const isCheckedInToday =
+    typeof h.isCheckedInToday === "boolean"
+      ? h.isCheckedInToday
+      : Boolean(h.isCheckedIn && !isWeeklyCompleted);
+  const isCheckedIn =
+    frequency === "WEEKLY"
+      ? Boolean(h.isCheckedIn || isWeeklyCompleted || isCheckedInToday)
+      : Boolean(h.isCheckedIn);
   const checkinCount =
     typeof h.checkinCount === "number"
       ? Math.max(0, h.checkinCount)
@@ -36,13 +45,15 @@ function mapCalendarHabit(h: ApiCalendarHabit): CalendarHabitItem {
     description: h.description || undefined,
     icon: h.icon || undefined,
     color: h.color || undefined,
-    frequency: (h.frequency || "DAILY").toUpperCase(),
+    frequency,
     targetCount,
     currentStreak: Number(h.currentStreak) || 0,
     longestStreak: Number(h.longestStreak) || 0,
     isActive: h.isActive !== false,
     status: (h.status || "ACTIVE").toUpperCase(),
     isCheckedIn,
+    isCheckedInToday,
+    isWeeklyCompleted,
     checkinCount,
     checkinLogId: h.checkinLogId ?? null,
     checkedInAt: h.checkedInAt ?? null,
@@ -133,10 +144,15 @@ export const calendarService = {
     const days: CalendarMonthData["days"] = {};
     if (raw.days && typeof raw.days === "object") {
       Object.entries(raw.days).forEach(([dateKey, entry]) => {
+        const total = Math.max(
+          0,
+          Number(entry?.habits?.total ?? entry?.habits?.totalDaily) || 0
+        );
         days[dateKey] = {
           habits: {
             completed: Math.max(0, Number(entry?.habits?.completed) || 0),
-            totalDaily: Math.max(0, Number(entry?.habits?.totalDaily) || 0),
+            total,
+            totalDaily: total,
           },
         };
       });

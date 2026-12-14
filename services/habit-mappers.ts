@@ -31,8 +31,17 @@ export interface RawCheckInResponse {
 }
 
 export function mapApiHabit(h: ApiCalendarHabit): CalendarHabitItem {
+  const frequency = (h.frequency || "DAILY").toUpperCase();
   const targetCount = Math.max(1, Number(h.targetCount) || 1);
-  const isCheckedIn = Boolean(h.isCheckedIn);
+  const isWeeklyCompleted = Boolean(h.isWeeklyCompleted);
+  const isCheckedInToday =
+    typeof h.isCheckedInToday === "boolean"
+      ? h.isCheckedInToday
+      : Boolean(h.isCheckedIn && !isWeeklyCompleted);
+  const isCheckedIn =
+    frequency === "WEEKLY"
+      ? Boolean(h.isCheckedIn || isWeeklyCompleted || isCheckedInToday)
+      : Boolean(h.isCheckedIn);
   const checkinCount =
     typeof h.checkinCount === "number"
       ? Math.max(0, h.checkinCount)
@@ -47,13 +56,15 @@ export function mapApiHabit(h: ApiCalendarHabit): CalendarHabitItem {
     description: h.description || undefined,
     icon: h.icon || undefined,
     color: h.color || undefined,
-    frequency: (h.frequency || "DAILY").toUpperCase(),
+    frequency,
     targetCount,
     currentStreak: Math.max(0, Number(h.currentStreak) || 0),
     longestStreak: Math.max(0, Number(h.longestStreak) || 0),
     isActive: h.isActive !== false,
     status: (h.status || "ACTIVE").toUpperCase(),
     isCheckedIn,
+    isCheckedInToday,
+    isWeeklyCompleted,
     checkinCount,
     checkinLogId: h.checkinLogId ?? null,
     checkedInAt: h.checkedInAt ?? null,

@@ -84,6 +84,17 @@ export default function CalendarDayHabitsTab({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {habits.map((habit) => {
             const checkedTime = formatVnDateTime(habit.checkedInAt);
+            const isWeekly = habit.frequency.toUpperCase() === "WEEKLY";
+            const streakUnit = isWeekly ? "w" : "d";
+            const statusLabel = isWeekly
+              ? habit.isWeeklyCompleted
+                ? "Completed this week"
+                : habit.isCheckedInToday
+                  ? "Done today"
+                  : `${habit.checkinCount}/${habit.targetCount} this week`
+              : habit.isCheckedIn
+                ? "Done"
+                : "Pending";
             return (
               <div
                 key={habit.id}
@@ -119,7 +130,7 @@ export default function CalendarDayHabitsTab({
                         : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
                     }`}
                   >
-                    {habit.isCheckedIn ? "Done" : "Pending"}
+                    {statusLabel}
                   </span>
                 </div>
 
@@ -127,11 +138,13 @@ export default function CalendarDayHabitsTab({
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400">
                       <Flame className="h-3 w-3" />
-                      {habit.currentStreak}d
+                      {habit.currentStreak}
+                      {streakUnit}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Trophy className="h-3 w-3 text-zinc-400" />
-                      Best {habit.longestStreak}d
+                      Best {habit.longestStreak}
+                      {streakUnit}
                     </span>
                     <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px] font-semibold">
                       {habit.frequency}
