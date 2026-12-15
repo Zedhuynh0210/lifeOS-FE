@@ -109,12 +109,20 @@ export interface CalendarNoteFolder {
 
 export type CalendarExpenseType = "INCOME" | "EXPENSE" | string;
 
+export interface PopulatedExpenseCategory {
+  _id: string;
+  name?: string;
+  icon?: string;
+  color?: string;
+  type?: CalendarExpenseType;
+}
+
 export interface ApiCalendarExpense {
   _id: string;
   userId?: string;
   amount?: number;
   type?: CalendarExpenseType;
-  categoryId?: string | null;
+  categoryId?: string | PopulatedExpenseCategory | null;
   note?: string;
   paymentMethod?: string;
   transactionDate?: string;
@@ -128,11 +136,19 @@ export interface CalendarExpenseItem {
   userId?: string;
   amount: number;
   type: CalendarExpenseType;
-  categoryId?: string | null;
+  categoryId: string | null;
+  category?: {
+    id: string;
+    name: string;
+    icon?: string;
+    color?: string;
+    type: CalendarExpenseType;
+  } | null;
   note: string;
   paymentMethod?: string;
   transactionDate?: string;
   status: string;
+  deletedAt?: string | null;
   createdAt?: string;
 }
 
@@ -145,6 +161,7 @@ export interface ApiCalendarExpenseCategory {
   type?: CalendarExpenseType;
   status?: string;
   deletedAt?: string | null;
+  purgedAt?: string | null;
   createdAt?: string;
 }
 
@@ -155,6 +172,7 @@ export interface CalendarExpenseCategory {
   color?: string;
   type: CalendarExpenseType;
   status: string;
+  createdAt?: string;
 }
 
 export interface CalendarDaySummaryCounts {
@@ -202,8 +220,15 @@ export interface CalendarDayHabitsStat {
   totalDaily: number;
 }
 
+export interface CalendarDayExpensesStat {
+  count: number;
+  totalIncome: number;
+  totalExpense: number;
+}
+
 export interface ApiCalendarMonthDayEntry {
   habits?: Partial<CalendarDayHabitsStat>;
+  expenses?: Partial<CalendarDayExpensesStat>;
 }
 
 export interface ApiCalendarMonthData {
@@ -227,6 +252,7 @@ export interface CalendarMonthData {
     string,
     {
       habits: CalendarDayHabitsStat;
+      expenses: CalendarDayExpensesStat;
     }
   >;
 }

@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PRIORITY_CONFIG } from "@/components/tasks/kanban-data";
 import { formatVnDateTime } from "@/lib/date";
-import type { TrashCategory, TrashItem, TrashItemType } from "@/types/trash";
+import type { TrashItem, TrashItemType } from "@/types/trash";
 
 const ITEM_TYPE_META: Record<
   TrashItemType,
@@ -56,7 +56,6 @@ function formatDeletedAt(dateStr?: string | null): string | null {
 
 interface TrashItemListProps {
   items: TrashItem[];
-  activeCategory: TrashCategory;
   searchQuery: string;
   isInitialLoading: boolean;
   isError: boolean;
@@ -70,7 +69,6 @@ interface TrashItemListProps {
 
 export default function TrashItemList({
   items,
-  activeCategory,
   searchQuery,
   isInitialLoading,
   isError,
@@ -131,8 +129,6 @@ export default function TrashItemList({
   }
 
   if (items.length === 0) {
-    const isUpcomingModule = activeCategory === "expense";
-
     return (
       <div className="rounded-2xl border border-dashed border-zinc-300/80 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 py-16 px-4 flex flex-col items-center justify-center text-center gap-3">
         <div className="h-12 w-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800/80 text-zinc-400 flex items-center justify-center">
@@ -147,9 +143,7 @@ export default function TrashItemList({
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-md mx-auto">
             {searchQuery.trim()
               ? "Try adjusting your search query or switching category tabs."
-              : isUpcomingModule
-                ? `Soft-deleted ${activeCategory} items with status DELETED will automatically appear here once connected.`
-                : "Items you soft-delete with status DELETED will appear here so you can review or restore them."}
+              : "Items you soft-delete with status DELETED will appear here so you can review or restore them."}
           </p>
         </div>
       </div>
@@ -169,7 +163,8 @@ export default function TrashItemList({
         const canPurge =
           item.type === "task" ||
           item.type === "note" ||
-          item.type === "habit";
+          item.type === "habit" ||
+          item.type === "expense";
 
         return (
           <motion.div

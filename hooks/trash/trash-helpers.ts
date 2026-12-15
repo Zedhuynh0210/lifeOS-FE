@@ -1,16 +1,23 @@
 import type {
+  CalendarExpenseItem,
   CalendarHabitItem,
   CalendarNoteItem,
 } from "@/types/calendar";
+import { formatPaymentMethodLabel } from "@/types/expense";
 import type { NotificationItem } from "@/types/notification";
 import type { KanbanTask } from "@/types/task";
 import type { TrashCategory, TrashItem } from "@/types/trash";
+
+function formatExpenseAmount(value: number): string {
+  return new Intl.NumberFormat("vi-VN").format(Math.abs(value));
+}
 
 export function buildTrashItems(
   deletedTasks: KanbanTask[],
   deletedNotifications: NotificationItem[],
   deletedNotes: CalendarNoteItem[],
-  deletedHabits: CalendarHabitItem[]
+  deletedHabits: CalendarHabitItem[],
+  deletedExpenses: CalendarExpenseItem[]
 ): TrashItem[] {
   const taskItems: TrashItem[] = deletedTasks.map((task) => ({
     id: task.id,
@@ -54,13 +61,39 @@ export function buildTrashItems(
     tags: [habit.frequency],
   }));
 
-  return [...taskItems, ...notifItems, ...noteItems, ...habitItems].sort(
-    (a, b) => {
-      const timeA = a.deletedAt ? new Date(a.deletedAt).getTime() : 0;
-      const timeB = b.deletedAt ? new Date(b.deletedAt).getTime() : 0;
-      return timeB - timeA;
-    }
-  );
+  const expenseItems: TrashItem[] = deletedExpenses.map((exp) => {
+    const sign = exp.type === "INCOME" ? "+" : "-";
+    const amountLabel = `${sign}${formatExpenseAmount(exp.amount)}`;
+    const subtitleParts = [
+      exp.category?.name,
+      formatPaymentMethodLabel(exp.paymentMethod),
+    ].filter(Boolean);
+    const titleSuffix = exp.note?.trim() || exp.category?.name;
+    const tags = [exp.type, ...(exp.category?.name ? [exp.category.name] : [])];
+
+    return {
+      id: exp.id,
+      type: "expense",
+      title: titleSuffix ? `${amountLabel} · ${titleSuffix}` : amountLabel,
+      description: subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined,
+      status: "DELETED",
+      deletedAt: exp.deletedAt ?? exp.transactionDate ?? exp.createdAt,
+      color: exp.category?.color,
+      tags,
+    };
+  });
+
+  return [
+    ...taskItems,
+    ...notifItems,
+    ...noteItems,
+    ...habitItems,
+    ...expenseItems,
+  ].sort((a, b) => {
+    const timeA = a.deletedAt ? new Date(a.deletedAt).getTime() : 0;
+    const timeB = b.deletedAt ? new Date(b.deletedAt).getTime() : 0;
+    return timeB - timeA;
+  });
 }
 
 export function filterTrashItems(

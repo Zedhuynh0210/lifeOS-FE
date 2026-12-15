@@ -196,6 +196,11 @@ export function useCheckInHabitMutation() {
               days: {
                 ...prev.days,
                 [date]: {
+                  expenses: prev.days[date]?.expenses ?? {
+                    count: 0,
+                    totalIncome: 0,
+                    totalExpense: 0,
+                  },
                   habits: {
                     completed: Math.min(total, currentCompleted + 1),
                     total,

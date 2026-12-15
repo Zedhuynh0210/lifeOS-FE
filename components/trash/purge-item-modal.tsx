@@ -37,7 +37,9 @@ export default function PurgeItemModal({
       ? "Note"
       : item?.type === "habit"
         ? "Habit"
-        : "Task";
+        : item?.type === "expense"
+          ? "Transaction"
+          : "Task";
 
   return (
     <AnimatePresence>

@@ -88,7 +88,9 @@ export default function RestoreItemModal({
                             ? "Note"
                             : item.type === "habit"
                               ? "Habit"
-                              : "Item"}
+                              : item.type === "expense"
+                                ? "Transaction"
+                                : "Item"}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
                       {item.type === "task"
@@ -99,7 +101,9 @@ export default function RestoreItemModal({
                             ? "Are you sure you want to restore this note? It will be moved back to your Notes workspace."
                             : item.type === "habit"
                               ? "Are you sure you want to restore this habit? It will become active again in your Habits workspace."
-                              : "Are you sure you want to restore this item from Trash?"}
+                              : item.type === "expense"
+                                ? "Are you sure you want to restore this transaction? It will be moved back to your Expenses workspace."
+                                : "Are you sure you want to restore this item from Trash?"}
                     </p>
                   </div>
                 </div>

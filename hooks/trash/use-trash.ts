@@ -12,6 +12,7 @@ import { useDeletedTasksQuery } from "@/hooks/queries/use-kanban-tasks-query";
 import { useDeletedNotificationsQuery } from "@/hooks/queries/use-notifications-query";
 import { useDeletedNotesQuery } from "@/hooks/queries/use-note-trash-query";
 import { useDeletedHabitsQuery } from "@/hooks/queries/use-habit-trash-query";
+import { useDeletedExpensesQuery } from "@/hooks/queries/use-expense-trash-query";
 import { buildTrashItems, filterTrashItems } from "@/hooks/trash/trash-helpers";
 import { useTrashActions } from "@/hooks/trash/use-trash-actions";
 import type { TrashCategory } from "@/types/trash";
@@ -30,6 +31,7 @@ export function useTrash() {
   const notificationPage = activeCategory === "notification" ? page : 1;
   const notePage = activeCategory === "note" ? page : 1;
   const habitPage = activeCategory === "habit" ? page : 1;
+  const expensePage = activeCategory === "expense" ? page : 1;
 
   const tasksQuery = useDeletedTasksQuery(taskPage, DEFAULT_PAGE_LIMIT);
   const notifsQuery = useDeletedNotificationsQuery(
@@ -43,6 +45,11 @@ export function useTrash() {
   );
   const deletedHabitsQuery = useDeletedHabitsQuery(
     habitPage,
+    DEFAULT_PAGE_LIMIT,
+    hasToken
+  );
+  const deletedExpensesQuery = useDeletedExpensesQuery(
+    expensePage,
     DEFAULT_PAGE_LIMIT,
     hasToken
   );
@@ -63,6 +70,10 @@ export function useTrash() {
     () => deletedHabitsQuery.data?.items ?? [],
     [deletedHabitsQuery.data]
   );
+  const deletedExpenses = useMemo(
+    () => deletedExpensesQuery.data?.items ?? [],
+    [deletedExpensesQuery.data]
+  );
 
   useEffect(() => {
     if (isMounted && !hasToken) {
@@ -76,9 +87,10 @@ export function useTrash() {
         deletedTasks,
         deletedNotifications,
         deletedNotes,
-        deletedHabits
+        deletedHabits,
+        deletedExpenses
       ),
-    [deletedTasks, deletedNotifications, deletedNotes, deletedHabits]
+    [deletedTasks, deletedNotifications, deletedNotes, deletedHabits, deletedExpenses]
   );
 
   const counts = useMemo<Record<TrashCategory, number>>(() => {
@@ -89,13 +101,15 @@ export function useTrash() {
       deletedNotesQuery.data?.pagination.total ?? deletedNotes.length;
     const habitTotal =
       deletedHabitsQuery.data?.pagination.total ?? deletedHabits.length;
+    const expenseTotal =
+      deletedExpensesQuery.data?.pagination.total ?? deletedExpenses.length;
     return {
-      all: taskTotal + notifTotal + noteTotal + habitTotal,
+      all: taskTotal + notifTotal + noteTotal + habitTotal + expenseTotal,
       task: taskTotal,
       notification: notifTotal,
       note: noteTotal,
       habit: habitTotal,
-      expense: 0,
+      expense: expenseTotal,
     };
   }, [
     tasksQuery.data,
@@ -106,6 +120,8 @@ export function useTrash() {
     deletedNotes.length,
     deletedHabitsQuery.data,
     deletedHabits.length,
+    deletedExpensesQuery.data,
+    deletedExpenses.length,
   ]);
 
   const filteredItems = useMemo(
@@ -140,6 +156,13 @@ export function useTrash() {
     ) {
       return deletedHabitsQuery.data.pagination;
     }
+    if (
+      !hasSearch &&
+      activeCategory === "expense" &&
+      deletedExpensesQuery.data?.pagination
+    ) {
+      return deletedExpensesQuery.data.pagination;
+    }
     return buildClientPagination(filteredItems.length, page, DEFAULT_PAGE_LIMIT);
   }, [
     hasSearch,
@@ -148,6 +171,7 @@ export function useTrash() {
     notifsQuery.data,
     deletedNotesQuery.data,
     deletedHabitsQuery.data,
+    deletedExpensesQuery.data,
     filteredItems.length,
     page,
   ]);
@@ -158,7 +182,8 @@ export function useTrash() {
       (activeCategory === "task" ||
         activeCategory === "notification" ||
         activeCategory === "note" ||
-        activeCategory === "habit");
+        activeCategory === "habit" ||
+        activeCategory === "expense");
     if (isServerPaginated) return filteredItems;
     const start = (pagination.page - 1) * pagination.limit;
     return filteredItems.slice(start, start + pagination.limit);
@@ -177,10 +202,13 @@ export function useTrash() {
         ? deletedNotesQuery.error
         : activeCategory === "habit"
           ? deletedHabitsQuery.error
-          : tasksQuery.error ||
-            notifsQuery.error ||
-            deletedNotesQuery.error ||
-            deletedHabitsQuery.error;
+          : activeCategory === "expense"
+            ? deletedExpensesQuery.error
+            : tasksQuery.error ||
+              notifsQuery.error ||
+              deletedNotesQuery.error ||
+              deletedHabitsQuery.error ||
+              deletedExpensesQuery.error;
 
   return {
     isCheckingAuth,
@@ -188,22 +216,26 @@ export function useTrash() {
       (tasksQuery.isLoading && tasksQuery.fetchStatus !== "idle") ||
       (notifsQuery.isLoading && notifsQuery.fetchStatus !== "idle") ||
       (deletedNotesQuery.isLoading && deletedNotesQuery.fetchStatus !== "idle") ||
-      (deletedHabitsQuery.isLoading && deletedHabitsQuery.fetchStatus !== "idle"),
+      (deletedHabitsQuery.isLoading && deletedHabitsQuery.fetchStatus !== "idle") ||
+      (deletedExpensesQuery.isLoading && deletedExpensesQuery.fetchStatus !== "idle"),
     isFetching:
       tasksQuery.isFetching ||
       notifsQuery.isFetching ||
       deletedNotesQuery.isFetching ||
-      deletedHabitsQuery.isFetching,
+      deletedHabitsQuery.isFetching ||
+      deletedExpensesQuery.isFetching,
     isError:
       (activeCategory === "task" && tasksQuery.isError) ||
       (activeCategory === "notification" && notifsQuery.isError) ||
       (activeCategory === "note" && deletedNotesQuery.isError) ||
       (activeCategory === "habit" && deletedHabitsQuery.isError) ||
+      (activeCategory === "expense" && deletedExpensesQuery.isError) ||
       (activeCategory === "all" &&
         tasksQuery.isError &&
         notifsQuery.isError &&
         deletedNotesQuery.isError &&
-        deletedHabitsQuery.isError),
+        deletedHabitsQuery.isError &&
+        deletedExpensesQuery.isError),
     errorMessage:
       activeError instanceof Error
         ? activeError.message
@@ -226,6 +258,7 @@ export function useTrash() {
       notifsQuery.refetch();
       deletedNotesQuery.refetch();
       deletedHabitsQuery.refetch();
+      deletedExpensesQuery.refetch();
     },
     handlePageChange: (nextPage: number) => {
       setPage(Math.min(Math.max(1, nextPage), pagination.pages));

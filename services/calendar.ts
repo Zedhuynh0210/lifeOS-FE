@@ -1,123 +1,20 @@
 import apiClient from "@/lib/axios";
+import {
+  mapCalendarExpense,
+  mapCalendarExpenseCategory,
+  mapCalendarHabit,
+  mapCalendarNote,
+  mapCalendarNoteFolder,
+} from "@/services/calendar-mappers";
 import { mapApiTaskToKanban } from "@/services/task";
 import type {
   ApiCalendarDayData,
-  ApiCalendarExpense,
-  ApiCalendarExpenseCategory,
-  ApiCalendarHabit,
   ApiCalendarMonthData,
-  ApiCalendarNote,
-  ApiCalendarNoteFolder,
   CalendarDayData,
   CalendarDayResponse,
-  CalendarExpenseCategory,
-  CalendarExpenseItem,
-  CalendarHabitItem,
   CalendarMonthData,
   CalendarMonthResponse,
-  CalendarNoteFolder,
-  CalendarNoteItem,
 } from "@/types/calendar";
-
-function mapCalendarHabit(h: ApiCalendarHabit): CalendarHabitItem {
-  const frequency = (h.frequency || "DAILY").toUpperCase();
-  const targetCount = Math.max(1, Number(h.targetCount) || 1);
-  const isWeeklyCompleted = Boolean(h.isWeeklyCompleted);
-  const isCheckedInToday =
-    typeof h.isCheckedInToday === "boolean"
-      ? h.isCheckedInToday
-      : Boolean(h.isCheckedIn && !isWeeklyCompleted);
-  const isCheckedIn =
-    frequency === "WEEKLY"
-      ? Boolean(h.isCheckedIn || isWeeklyCompleted || isCheckedInToday)
-      : Boolean(h.isCheckedIn);
-  const checkinCount =
-    typeof h.checkinCount === "number"
-      ? Math.max(0, h.checkinCount)
-      : isCheckedIn
-        ? targetCount
-        : 0;
-
-  return {
-    id: h._id,
-    userId: h.userId,
-    name: h.name,
-    description: h.description || undefined,
-    icon: h.icon || undefined,
-    color: h.color || undefined,
-    frequency,
-    targetCount,
-    currentStreak: Number(h.currentStreak) || 0,
-    longestStreak: Number(h.longestStreak) || 0,
-    isActive: h.isActive !== false,
-    status: (h.status || "ACTIVE").toUpperCase(),
-    isCheckedIn,
-    isCheckedInToday,
-    isWeeklyCompleted,
-    checkinCount,
-    checkinLogId: h.checkinLogId ?? null,
-    checkedInAt: h.checkedInAt ?? null,
-    createdAt: h.createdAt,
-    updatedAt: h.updatedAt,
-  };
-}
-
-function mapCalendarNote(n: ApiCalendarNote): CalendarNoteItem {
-  return {
-    id: n._id,
-    userId: n.userId,
-    title: n.title,
-    content: n.content || "",
-    folderId: n.folderId ?? null,
-    date: n.date,
-    tags: Array.isArray(n.tags) ? n.tags.filter(Boolean) : [],
-    attachments: Array.isArray(n.attachments) ? n.attachments : [],
-    isPinned: Boolean(n.isPinned),
-    isArchived: Boolean(n.isArchived),
-    status: (n.status || "ACTIVE").toUpperCase(),
-    createdAt: n.createdAt,
-    updatedAt: n.updatedAt,
-  };
-}
-
-function mapCalendarNoteFolder(f: ApiCalendarNoteFolder): CalendarNoteFolder {
-  return {
-    id: f._id,
-    name: f.name,
-    color: f.color || undefined,
-    status: (f.status || "ACTIVE").toUpperCase(),
-    deletedAt: f.deletedAt ?? null,
-    createdAt: f.createdAt,
-  };
-}
-
-function mapCalendarExpense(e: ApiCalendarExpense): CalendarExpenseItem {
-  return {
-    id: e._id,
-    userId: e.userId,
-    amount: Number(e.amount) || 0,
-    type: (e.type || "EXPENSE").toUpperCase(),
-    categoryId: e.categoryId ?? null,
-    note: e.note || "",
-    paymentMethod: e.paymentMethod || undefined,
-    transactionDate: e.transactionDate,
-    status: (e.status || "ACTIVE").toUpperCase(),
-    createdAt: e.createdAt,
-  };
-}
-
-function mapCalendarExpenseCategory(
-  c: ApiCalendarExpenseCategory
-): CalendarExpenseCategory {
-  return {
-    id: c._id,
-    name: c.name,
-    icon: c.icon || undefined,
-    color: c.color || undefined,
-    type: (c.type || "EXPENSE").toUpperCase(),
-    status: (c.status || "ACTIVE").toUpperCase(),
-  };
-}
 
 export const calendarService = {
   async getCalendarMonth(
@@ -153,6 +50,14 @@ export const calendarService = {
             completed: Math.max(0, Number(entry?.habits?.completed) || 0),
             total,
             totalDaily: total,
+          },
+          expenses: {
+            count: Math.max(0, Number(entry?.expenses?.count) || 0),
+            totalIncome: Math.max(0, Number(entry?.expenses?.totalIncome) || 0),
+            totalExpense: Math.max(
+              0,
+              Number(entry?.expenses?.totalExpense) || 0
+            ),
           },
         };
       });
@@ -236,10 +141,15 @@ export const calendarService = {
 
     const categories = Array.isArray(raw.categories)
       ? raw.categories
-          .filter(
-            (c) =>
-              (c.status || "").toUpperCase() !== "DELETED" && !c.deletedAt
-          )
+          .filter((c) => {
+            const status = (c.status || "").toUpperCase();
+            return (
+              status !== "DELETED" &&
+              status !== "PURGED" &&
+              !c.deletedAt &&
+              !c.purgedAt
+            );
+          })
           .map(mapCalendarExpenseCategory)
       : [];
 

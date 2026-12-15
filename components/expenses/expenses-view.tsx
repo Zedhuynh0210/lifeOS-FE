@@ -1,34 +1,84 @@
 "use client";
 
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Clock,
-  Loader2,
-  Scale,
-  Wallet,
-} from "lucide-react";
+import { Loader2, Plus, ReceiptText, RefreshCw, Tag, Wallet } from "lucide-react";
 import Navbar from "@/components/navbar";
 import FooterSection from "@/components/landing/footer-section";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import ActiveDateBadge from "@/components/calendar/active-date-badge";
-import { formatCurrencyAmount } from "@/components/navbar/calendar-modal-expenses-tab";
-import { formatVnDateTime } from "@/lib/date";
+import { Button } from "@/components/ui/button";
+import CategoriesPanel from "@/components/expenses/categories-panel";
+import CategoryDeleteModal from "@/components/expenses/category-delete-modal";
+import CategoryEditorModal from "@/components/expenses/category-editor-modal";
+import ExpenseDeleteModal from "@/components/expenses/expense-delete-modal";
+import ExpenseDetailModal from "@/components/expenses/expense-detail-modal";
+import ExpenseEditorModal from "@/components/expenses/expense-editor-modal";
+import ExpensesTransactionsSection from "@/components/expenses/expenses-transactions-section";
 import type { UseExpensesPageReturn } from "@/hooks/expenses/use-expenses-page";
 
 export type ExpensesViewProps = UseExpensesPageReturn;
 
 export default function ExpensesView({
   isCheckingAuth,
+  selectedDate,
+  activeTab,
+  setActiveTab,
+  scopeMode,
+  setScopeMode,
+  expenseTypeFilter,
+  setExpenseTypeFilter,
+  expenseSearch,
+  setExpenseSearch,
   expenses,
+  expensePagination,
+  handleExpensePageChange,
+  isFetchingExpenses,
   categories,
+  visibleCategories,
+  categoryCounts,
+  categoryTypeFilter,
+  setCategoryTypeFilter,
+  categorySearch,
+  setCategorySearch,
+  isCategoryModalOpen,
+  editingCategory,
+  isSavingCategory,
+  openCreateCategoryModal,
+  openEditCategoryModal,
+  closeCategoryModal,
+  handleSaveCategory,
+  deletingCategory,
+  deleteCategoryError,
+  isDeletingCategory,
+  requestDeleteCategory,
+  cancelDeleteCategory,
+  confirmDeleteCategory,
+  isExpenseModalOpen,
+  editingExpense,
+  isSavingExpense,
+  deletingExpense,
+  isDeletingExpense,
+  requestDeleteExpense,
+  cancelDeleteExpense,
+  confirmDeleteExpense,
+  viewingExpense,
+  isLoadingExpenseDetail,
+  openExpenseDetailModal,
+  closeExpenseDetailModal,
+  openCreateExpenseModal,
+  openEditExpenseModal,
+  closeExpenseModal,
+  handleQuickCreateCategoryFromExpense,
+  handleSaveExpense,
   summary,
   selectedCategoryId,
   setSelectedCategoryId,
   isLoading,
+  isLoadingCategories,
+  isCategoriesError,
+  categoriesErrorMessage,
+  isFetchingAny,
+  handleRefresh,
 }: ExpensesViewProps) {
-  const categoryMap = new Map(categories.map((c) => [c.id, c]));
-
   return (
     <UserOnlyGuard>
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex flex-col justify-between transition-colors duration-300">
@@ -43,208 +93,189 @@ export default function ExpensesView({
           ) : (
             <div className="flex flex-col gap-5">
               {/* Header */}
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl border bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-                  <Wallet className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
-                      My Expenses
-                    </h1>
-                    <ActiveDateBadge />
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-xl border bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 shrink-0">
+                    <Wallet className="h-5 w-5" />
                   </div>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                    Track income, expenses, and transactions for the selected calendar date.
-                  </p>
-                </div>
-              </div>
-
-              {/* Summary Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-500/25 bg-white dark:bg-zinc-900/60 p-4 flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                      Total Income
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+                        My Expenses
+                      </h1>
+                      <ActiveDateBadge />
+                    </div>
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      Track income, expenses, and categories linked to your calendar.
                     </p>
-                    <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
-                      +{formatCurrencyAmount(summary.totalIncome)}
-                    </p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                    <ArrowDownLeft className="h-5 w-5" />
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-red-200/80 dark:border-red-500/25 bg-white dark:bg-zinc-900/60 p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                      Total Expense
-                    </p>
-                    <p className="text-xl font-extrabold text-red-600 dark:text-red-400 mt-1">
-                      -{formatCurrencyAmount(summary.totalExpense)}
-                    </p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
-                    <ArrowUpRight className="h-5 w-5" />
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/60 p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                      Daily Balance
-                    </p>
-                    <p
-                      className={`text-xl font-extrabold mt-1 ${
-                        summary.balance >= 0
-                          ? "text-zinc-900 dark:text-white"
-                          : "text-red-600 dark:text-red-400"
+                <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("transactions")}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        activeTab === "transactions"
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
                       }`}
                     >
-                      {summary.balance < 0 ? "-" : ""}
-                      {formatCurrencyAmount(summary.balance)}
-                    </p>
+                      <ReceiptText className="h-3.5 w-3.5" />
+                      <span>Transactions</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("categories")}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        activeTab === "categories"
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                      }`}
+                    >
+                      <Tag className="h-3.5 w-3.5" />
+                      <span>Categories</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                          activeTab === "categories"
+                            ? "bg-white/20 text-white"
+                            : "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+                        }`}
+                      >
+                        {categoryCounts.total}
+                      </span>
+                    </button>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                    <Scale className="h-5 w-5" />
-                  </div>
-                </div>
-              </div>
 
-              {/* Category Filters */}
-              {categories.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 p-3 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/60">
                   <button
                     type="button"
-                    onClick={() => setSelectedCategoryId("all")}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                      selectedCategoryId === "all"
-                        ? "bg-indigo-600 text-white"
-                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-                    }`}
+                    onClick={handleRefresh}
+                    disabled={isFetchingAny}
+                    aria-label="Refresh expenses and categories"
+                    title="Refresh"
+                    className="h-10 w-10 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    All ({summary.expensesCount})
-                  </button>
-                  {categories.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSelectedCategoryId(cat.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                        selectedCategoryId === cat.id
-                          ? "bg-indigo-600 text-white"
-                          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-                      }`}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: cat.color || "#6366f1" }}
-                      />
-                      <span>{cat.name}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Transactions List */}
-              {isLoading ? (
-                <div className="space-y-2.5 animate-pulse">
-                  {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="h-16 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/60"
+                    <RefreshCw
+                      className={`h-4 w-4 ${isFetchingAny ? "animate-spin" : ""}`}
                     />
-                  ))}
+                  </button>
+
+                  {activeTab === "transactions" ? (
+                    <Button
+                      type="button"
+                      onClick={openCreateExpenseModal}
+                      className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>New Transaction</span>
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      onClick={openCreateCategoryModal}
+                      className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>New Category</span>
+                    </Button>
+                  )}
                 </div>
-              ) : expenses.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/40 py-12 text-center">
-                  <p className="text-sm font-semibold text-zinc-600 dark:text-zinc-300">
-                    No transactions for this day.
-                  </p>
-                </div>
+              </div>
+
+              {activeTab === "transactions" ? (
+                <ExpensesTransactionsSection
+                  scopeMode={scopeMode}
+                  onScopeModeChange={setScopeMode}
+                  typeFilter={expenseTypeFilter}
+                  onTypeFilterChange={setExpenseTypeFilter}
+                  searchQuery={expenseSearch}
+                  onSearchChange={setExpenseSearch}
+                  expenses={expenses}
+                  pagination={expensePagination}
+                  onPageChange={handleExpensePageChange}
+                  isFetching={isFetchingExpenses}
+                  categories={categories}
+                  summary={summary}
+                  selectedCategoryId={selectedCategoryId}
+                  onSelectCategoryId={setSelectedCategoryId}
+                  isLoading={isLoading}
+                  onCreateExpense={openCreateExpenseModal}
+                  onViewExpense={openExpenseDetailModal}
+                  onEditExpense={openEditExpenseModal}
+                  onDeleteExpense={requestDeleteExpense}
+                />
               ) : (
-                <ul className="flex flex-col gap-2.5">
-                  {expenses.map((item) => {
-                    const isIncome = item.type === "INCOME";
-                    const category = item.categoryId
-                      ? categoryMap.get(item.categoryId)
-                      : null;
-                    const timeLabel = formatVnDateTime(
-                      item.transactionDate || item.createdAt
-                    );
-
-                    return (
-                      <li
-                        key={item.id}
-                        className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 p-4 flex items-center justify-between gap-4"
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div
-                            className={`p-2.5 rounded-xl shrink-0 ${
-                              isIncome
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                : "bg-red-500/10 text-red-600 dark:text-red-400"
-                            }`}
-                          >
-                            {isIncome ? (
-                              <ArrowDownLeft className="h-4.5 w-4.5" />
-                            ) : (
-                              <ArrowUpRight className="h-4.5 w-4.5" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
-                              {item.note || category?.name || "Transaction"}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                              {category && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 font-semibold">
-                                  <span
-                                    className="h-2 w-2 rounded-full"
-                                    style={{
-                                      backgroundColor:
-                                        category.color || "#6366f1",
-                                    }}
-                                  />
-                                  {category.name}
-                                </span>
-                              )}
-                              {item.paymentMethod && (
-                                <span className="px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 font-medium">
-                                  {item.paymentMethod}
-                                </span>
-                              )}
-                              {timeLabel && (
-                                <span className="inline-flex items-center gap-1 text-zinc-400">
-                                  <Clock className="h-3 w-3" />
-                                  {timeLabel}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <span
-                          className={`text-base font-extrabold shrink-0 ${
-                            isIncome
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-red-600 dark:text-red-400"
-                          }`}
-                        >
-                          {isIncome ? "+" : "-"}
-                          {formatCurrencyAmount(item.amount)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <CategoriesPanel
+                  categories={visibleCategories}
+                  totalCategoriesCount={categoryCounts.total}
+                  incomeCategoriesCount={categoryCounts.income}
+                  expenseCategoriesCount={categoryCounts.expense}
+                  typeFilter={categoryTypeFilter}
+                  onTypeFilterChange={setCategoryTypeFilter}
+                  searchQuery={categorySearch}
+                  onSearchChange={setCategorySearch}
+                  isLoading={isLoadingCategories}
+                  isError={isCategoriesError}
+                  errorMessage={categoriesErrorMessage}
+                  onRetry={handleRefresh}
+                  onCreateCategory={openCreateCategoryModal}
+                  onEditCategory={openEditCategoryModal}
+                  onDeleteCategory={requestDeleteCategory}
+                />
               )}
             </div>
           )}
         </main>
 
         <FooterSection />
+
+        <ExpenseDetailModal
+          expense={viewingExpense}
+          categories={categories}
+          isLoading={isLoadingExpenseDetail}
+          onClose={closeExpenseDetailModal}
+          onEdit={openEditExpenseModal}
+          onDelete={requestDeleteExpense}
+        />
+
+        <ExpenseDeleteModal
+          expense={deletingExpense}
+          isDeleting={isDeletingExpense}
+          onCancel={cancelDeleteExpense}
+          onConfirm={confirmDeleteExpense}
+        />
+
+        <ExpenseEditorModal
+          open={isExpenseModalOpen}
+          expense={editingExpense}
+          defaultDate={selectedDate}
+          categories={categories}
+          isSubmitting={isSavingExpense}
+          onClose={closeExpenseModal}
+          onQuickCreateCategory={handleQuickCreateCategoryFromExpense}
+          onSubmit={handleSaveExpense}
+        />
+
+        <CategoryEditorModal
+          open={isCategoryModalOpen}
+          category={editingCategory}
+          defaultType={
+            categoryTypeFilter === "INCOME" ? "INCOME" : "EXPENSE"
+          }
+          existingCategories={categories}
+          isSubmitting={isSavingCategory}
+          onClose={closeCategoryModal}
+          onSubmit={handleSaveCategory}
+        />
+
+        <CategoryDeleteModal
+          category={deletingCategory}
+          isDeleting={isDeletingCategory}
+          errorMessage={deleteCategoryError}
+          onCancel={cancelDeleteCategory}
+          onConfirm={confirmDeleteCategory}
+        />
       </div>
     </UserOnlyGuard>
   );

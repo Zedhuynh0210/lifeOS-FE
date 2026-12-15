@@ -118,7 +118,6 @@ export default function TrashView({
 
               <TrashItemList
                 items={filteredItems}
-                activeCategory={activeCategory}
                 searchQuery={searchQuery}
                 isInitialLoading={isInitialLoading}
                 isError={isError}

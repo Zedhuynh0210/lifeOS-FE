@@ -72,9 +72,9 @@ export default function CalendarModalExpensesTab({
         <ul className="flex flex-col gap-1.5">
           {expenses.map((item) => {
             const isIncome = item.type === "INCOME";
-            const category = item.categoryId
-              ? categoryMap.get(item.categoryId)
-              : null;
+            const category =
+              item.category ??
+              (item.categoryId ? categoryMap.get(item.categoryId) : null);
 
             return (
               <li
