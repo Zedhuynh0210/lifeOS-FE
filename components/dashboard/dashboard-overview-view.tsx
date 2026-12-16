@@ -17,6 +17,7 @@ import DeadlineAlertBanner from "@/components/dashboard/deadline-alert-banner";
 import TaskAnalyticsSection from "@/components/dashboard/task-analytics-section";
 import TaskActivityWidgets from "@/components/dashboard/task-activity-widgets";
 import HabitDashboardSection from "@/components/dashboard/habit-dashboard-section";
+import ExpenseDashboardSection from "@/components/dashboard/expense-dashboard-section";
 import type { UseDashboardOverviewReturn } from "@/hooks/dashboard/use-dashboard-overview";
 
 function DashboardHeader({ userName }: { userName?: string }) {
@@ -80,6 +81,22 @@ export default function DashboardOverviewView({
   habitWeeklyCompletions,
   isHabitDashboardLoading,
   isHabitDashboardFetching,
+  expenseDashboard,
+  dashboardMonth,
+  dashboardYear,
+  isCurrentMonth,
+  goPrevMonth,
+  goNextMonth,
+  goCurrentMonth,
+  isExpenseDashboardLoading,
+  isExpenseDashboardFetching,
+  categoryStats,
+  isCategoryStatsLoading,
+  isCategoryStatsFetching,
+  statsType,
+  setStatsType,
+  expenseCategories,
+  handleRefreshAnalytics,
   overdueTasks,
   approachingTasks,
   handleQuickToggleTaskStatus,
@@ -134,6 +151,24 @@ export default function DashboardOverviewView({
                 isLoading={isHabitDashboardLoading}
                 isFetching={isHabitDashboardFetching}
                 onRefresh={handleRefreshHabitDashboard}
+              />
+              <ExpenseDashboardSection
+                dashboard={expenseDashboard}
+                dashboardMonth={dashboardMonth}
+                dashboardYear={dashboardYear}
+                isCurrentMonth={isCurrentMonth}
+                onPrevMonth={goPrevMonth}
+                onNextMonth={goNextMonth}
+                onCurrentMonth={goCurrentMonth}
+                isDashboardLoading={isExpenseDashboardLoading}
+                isDashboardFetching={isExpenseDashboardFetching}
+                categoryStats={categoryStats}
+                isCategoryStatsLoading={isCategoryStatsLoading}
+                isCategoryStatsFetching={isCategoryStatsFetching}
+                statsType={statsType}
+                onStatsTypeChange={setStatsType}
+                categories={expenseCategories}
+                onRefresh={handleRefreshAnalytics}
               />
             </motion.div>
           )}

@@ -6,12 +6,12 @@ import {
   Clock,
   Pencil,
   Plus,
-  Scale,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Pagination, { type PaginationMeta } from "@/components/ui/pagination";
 import CategoryIcon from "@/components/expenses/category-icon";
+import ExpenseSummaryCards from "@/components/expenses/expense-summary-cards";
 import ExpensesTransactionsToolbar from "@/components/expenses/expenses-transactions-toolbar";
 import { formatCurrencyAmount } from "@/components/navbar/calendar-modal-expenses-tab";
 import { formatVnDateTime } from "@/lib/date";
@@ -19,6 +19,7 @@ import type { CalendarExpenseItem } from "@/types/calendar";
 import type { CategoryItem } from "@/types/category";
 import {
   formatPaymentMethodLabel,
+  type ExpenseDateRange,
   type ExpenseScopeMode,
   type ExpenseTypeFilter,
 } from "@/types/expense";
@@ -26,6 +27,8 @@ import {
 interface ExpensesTransactionsSectionProps {
   scopeMode: ExpenseScopeMode;
   onScopeModeChange: (mode: ExpenseScopeMode) => void;
+  dateRange: ExpenseDateRange;
+  onDateRangeChange: (range: ExpenseDateRange) => void;
   typeFilter: ExpenseTypeFilter;
   onTypeFilterChange: (type: ExpenseTypeFilter) => void;
   searchQuery: string;
@@ -53,6 +56,8 @@ interface ExpensesTransactionsSectionProps {
 export default function ExpensesTransactionsSection({
   scopeMode,
   onScopeModeChange,
+  dateRange,
+  onDateRangeChange,
   typeFilter,
   onTypeFilterChange,
   searchQuery,
@@ -76,62 +81,14 @@ export default function ExpensesTransactionsSection({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-500/25 bg-white dark:bg-zinc-900/60 p-4 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              {isDayScope ? "Daily Income" : "Page Income"}
-            </p>
-            <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
-              +{formatCurrencyAmount(summary.totalIncome)}
-            </p>
-          </div>
-          <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <ArrowDownLeft className="h-5 w-5" />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-red-200/80 dark:border-red-500/25 bg-white dark:bg-zinc-900/60 p-4 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              {isDayScope ? "Daily Expense" : "Page Expense"}
-            </p>
-            <p className="text-xl font-extrabold text-red-600 dark:text-red-400 mt-1">
-              -{formatCurrencyAmount(summary.totalExpense)}
-            </p>
-          </div>
-          <div className="p-2.5 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
-            <ArrowUpRight className="h-5 w-5" />
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/60 p-4 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              {isDayScope ? "Daily Balance" : "Net Balance"}
-            </p>
-            <p
-              className={`text-xl font-extrabold mt-1 ${
-                summary.balance >= 0
-                  ? "text-zinc-900 dark:text-white"
-                  : "text-red-600 dark:text-red-400"
-              }`}
-            >
-              {summary.balance < 0 ? "-" : ""}
-              {formatCurrencyAmount(summary.balance)}
-            </p>
-          </div>
-          <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-            <Scale className="h-5 w-5" />
-          </div>
-        </div>
-      </div>
+      <ExpenseSummaryCards scopeMode={scopeMode} summary={summary} />
 
       {/* Filters & Search Toolbar */}
       <ExpensesTransactionsToolbar
         scopeMode={scopeMode}
         onScopeModeChange={onScopeModeChange}
+        dateRange={dateRange}
+        onDateRangeChange={onDateRangeChange}
         typeFilter={typeFilter}
         onTypeFilterChange={onTypeFilterChange}
         searchQuery={searchQuery}

@@ -15,6 +15,8 @@ import {
   useUpdateTaskStatusMutation,
 } from "@/hooks/queries/use-kanban-tasks-query";
 import { useHabitDashboardQuery } from "@/hooks/queries/use-habit-logs-query";
+import { useCategoriesQuery } from "@/hooks/queries/use-categories-query";
+import { useExpenseAnalytics } from "@/hooks/expenses/use-expense-analytics";
 import {
   computeDashboardStats,
   computeHabitWeeklyCompletions,
@@ -49,6 +51,8 @@ export function useDashboardOverview() {
   const analyticsQuery = useTaskAnalyticsQuery();
   const dashboardQuery = useTaskDashboardQuery();
   const habitDashboardQuery = useHabitDashboardQuery(hasToken);
+  const categoriesQuery = useCategoriesQuery(undefined, hasToken);
+  const expenseAnalytics = useExpenseAnalytics(hasToken);
   const updateTaskStatusMutation = useUpdateTaskStatusMutation();
   const { overdue: overdueTasks, approaching: approachingTasks } =
     useDeadlinesStore();
@@ -114,8 +118,13 @@ export function useDashboardOverview() {
   );
 
   const stats = useMemo(
-    () => computeDashboardStats(taskOverview, habitDashboard),
-    [taskOverview, habitDashboard]
+    () =>
+      computeDashboardStats(
+        taskOverview,
+        habitDashboard,
+        expenseAnalytics.expenseDashboard
+      ),
+    [taskOverview, habitDashboard, expenseAnalytics.expenseDashboard]
   );
 
   const handleQuickToggleTaskStatus = async (task: UpcomingTaskItem) => {
@@ -163,6 +172,8 @@ export function useDashboardOverview() {
       habitDashboardQuery.isLoading &&
       habitDashboardQuery.fetchStatus !== "idle",
     isHabitDashboardFetching: habitDashboardQuery.isFetching,
+    expenseCategories: categoriesQuery.data ?? [],
+    ...expenseAnalytics,
     overdueTasks,
     approachingTasks,
     handleQuickToggleTaskStatus,

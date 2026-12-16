@@ -2,6 +2,7 @@ import {
   formatVnDateKeyToDisplay,
   formatVnDeadlineBadge,
 } from "@/lib/date";
+import type { ExpenseDashboardData } from "@/types/expense";
 import type { HabitDashboardData } from "@/types/habit";
 import type {
   DashboardRecentTask,
@@ -203,7 +204,8 @@ export function computeHabitWeeklyCompletions(
 
 export function computeDashboardStats(
   taskOverview: TaskOverviewSummary,
-  habitDashboard?: HabitDashboardData
+  habitDashboard?: HabitDashboardData,
+  expenseDashboard?: ExpenseDashboardData
 ): DashboardStatItem[] {
   const completedHabits = habitDashboard?.dailyProgress.completed ?? 0;
   const totalHabits = habitDashboard?.dailyProgress.total ?? 0;
@@ -229,6 +231,22 @@ export function computeDashboardStats(
   const habitSubtext = bestHabitName
     ? `Best: ${bestHabitName} (${bestStreak}${streakShort})`
     : `Top streak: ${bestStreak} ${streakUnitLabel}`;
+
+  const monthlyIncome = expenseDashboard?.summary.totalIncome ?? 0;
+  const monthlyExpense = expenseDashboard?.summary.totalExpense ?? 0;
+  const allTimeBalance = expenseDashboard?.summary.allTimeBalance ?? 0;
+  const formatAmount = (v: number) =>
+    new Intl.NumberFormat("vi-VN").format(Math.abs(v));
+  const spendRatio =
+    monthlyIncome > 0
+      ? Math.min(100, Math.round((monthlyExpense / monthlyIncome) * 100))
+      : monthlyExpense > 0
+        ? 100
+        : 0;
+  const expenseSubtext =
+    monthlyIncome > 0 || monthlyExpense > 0 || allTimeBalance !== 0
+      ? `Wallet: ${allTimeBalance < 0 ? "-" : ""}${formatAmount(allTimeBalance)}`
+      : "No transactions this month";
 
   return [
     {
@@ -258,9 +276,9 @@ export function computeDashboardStats(
     {
       id: "expenses",
       label: "Monthly Expenses",
-      value: "$107.50",
-      subtext: "Within personal budget",
-      progress: 38,
+      value: `-${formatAmount(monthlyExpense)}`,
+      subtext: expenseSubtext,
+      progress: spendRatio,
       href: "/expenses",
     },
   ];

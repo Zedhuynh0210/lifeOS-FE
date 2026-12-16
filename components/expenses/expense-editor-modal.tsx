@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDownLeft, ArrowUpRight, Loader2, Wallet, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import DateInput from "@/components/ui/date-input";
 import ExpenseEditorSelectors from "@/components/expenses/expense-editor-selectors";
 import { formatCurrencyAmount } from "@/components/navbar/calendar-modal-expenses-tab";
 import { useExpenseEditorModal } from "@/hooks/expenses/use-expense-editor-modal";
@@ -195,12 +196,12 @@ export default function ExpenseEditorModal({
                   >
                     Date *
                   </label>
-                  <input
+                  <DateInput
                     id="expense-date"
-                    type="date"
                     value={dateInput}
-                    onChange={(e) => setDateInput(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    onChange={setDateInput}
+                    className="w-full"
+                    inputClassName="h-10 pl-3.5 pr-9 rounded-xl font-semibold text-zinc-900 dark:text-white"
                   />
                 </div>
               </div>

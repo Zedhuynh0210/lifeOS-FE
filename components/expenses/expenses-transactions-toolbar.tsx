@@ -1,12 +1,19 @@
 "use client";
 
-import { Calendar, History, Search, X } from "lucide-react";
+import { Calendar, CalendarRange, History, Search, X } from "lucide-react";
+import DateInput from "@/components/ui/date-input";
 import type { CategoryItem } from "@/types/category";
-import type { ExpenseScopeMode, ExpenseTypeFilter } from "@/types/expense";
+import type {
+  ExpenseDateRange,
+  ExpenseScopeMode,
+  ExpenseTypeFilter,
+} from "@/types/expense";
 
 interface ExpensesTransactionsToolbarProps {
   scopeMode: ExpenseScopeMode;
   onScopeModeChange: (mode: ExpenseScopeMode) => void;
+  dateRange: ExpenseDateRange;
+  onDateRangeChange: (range: ExpenseDateRange) => void;
   typeFilter: ExpenseTypeFilter;
   onTypeFilterChange: (type: ExpenseTypeFilter) => void;
   searchQuery: string;
@@ -26,6 +33,8 @@ const TYPE_PILLS: Array<{ id: ExpenseTypeFilter; label: string }> = [
 export default function ExpensesTransactionsToolbar({
   scopeMode,
   onScopeModeChange,
+  dateRange,
+  onDateRangeChange,
   typeFilter,
   onTypeFilterChange,
   searchQuery,
@@ -39,6 +48,10 @@ export default function ExpensesTransactionsToolbar({
     typeFilter === "ALL"
       ? categories
       : categories.filter((c) => c.type === typeFilter);
+  const isInvalidRange =
+    Boolean(dateRange.startDate) &&
+    Boolean(dateRange.endDate) &&
+    dateRange.startDate > dateRange.endDate;
 
   return (
     <div className="flex flex-col gap-2.5 p-3 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-900/70 shadow-xs">
@@ -57,6 +70,18 @@ export default function ExpensesTransactionsToolbar({
             >
               <Calendar className="h-3.5 w-3.5" />
               Selected Day
+            </button>
+            <button
+              type="button"
+              onClick={() => onScopeModeChange("range")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                scopeMode === "range"
+                  ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs"
+                  : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
+              }`}
+            >
+              <CalendarRange className="h-3.5 w-3.5" />
+              Date Range
             </button>
             <button
               type="button"
@@ -120,6 +145,50 @@ export default function ExpensesTransactionsToolbar({
           )}
         </div>
       </div>
+
+      {/* Date Range Pickers */}
+      {scopeMode === "range" && (
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            <span>From</span>
+            <DateInput
+              ariaLabel="Filter transactions start date"
+              value={dateRange.startDate}
+              max={dateRange.endDate || undefined}
+              onChange={(val) =>
+                onDateRangeChange({ ...dateRange, startDate: val })
+              }
+              className="w-[144px]"
+            />
+          </div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            <span>To</span>
+            <DateInput
+              ariaLabel="Filter transactions end date"
+              value={dateRange.endDate}
+              min={dateRange.startDate || undefined}
+              onChange={(val) =>
+                onDateRangeChange({ ...dateRange, endDate: val })
+              }
+              className="w-[144px]"
+            />
+          </div>
+          {(dateRange.startDate || dateRange.endDate) && (
+            <button
+              type="button"
+              onClick={() => onDateRangeChange({ startDate: "", endDate: "" })}
+              className="h-8 px-2.5 rounded-lg text-xs font-semibold text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              Clear dates
+            </button>
+          )}
+          {isInvalidRange && (
+            <span className="text-[11px] font-medium text-red-500">
+              Start date should be on or before end date.
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Category Filter Pills */}
       {visibleCategoryPills.length > 0 && (

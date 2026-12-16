@@ -4,6 +4,11 @@ import {
   normalizePagination,
 } from "@/components/ui/pagination";
 import { mapCalendarExpense } from "@/services/calendar-mappers";
+import {
+  expenseAnalyticsService,
+  toVnEndOfDayIso,
+  toVnStartOfDayIso,
+} from "@/services/expense-analytics";
 import type { ApiCalendarExpense, CalendarExpenseItem } from "@/types/calendar";
 import type {
   CreateExpensePayload,
@@ -43,8 +48,13 @@ export const expenseService = {
     if (params?.type) queryParams.type = params.type;
     if (params?.categoryId) queryParams.categoryId = params.categoryId;
     if (params?.paymentMethod) queryParams.paymentMethod = params.paymentMethod;
-    if (params?.startDate) queryParams.startDate = params.startDate;
-    if (params?.endDate) queryParams.endDate = params.endDate;
+    if (params?.date) queryParams.date = params.date;
+    if (params?.startDate) {
+      queryParams.startDate = toVnStartOfDayIso(params.startDate);
+    }
+    if (params?.endDate) {
+      queryParams.endDate = toVnEndOfDayIso(params.endDate);
+    }
     if (params?.search?.trim()) queryParams.search = params.search.trim();
     if (params?.status) queryParams.status = params.status;
 
@@ -182,4 +192,7 @@ export const expenseService = {
       );
     }
   },
+
+  getExpenseDashboard: expenseAnalyticsService.getExpenseDashboard,
+  getCategoryStatistics: expenseAnalyticsService.getCategoryStatistics,
 };

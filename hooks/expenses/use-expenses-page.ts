@@ -2,10 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  buildClientPagination,
-  DEFAULT_PAGE_LIMIT,
-} from "@/components/ui/pagination";
+import { buildClientPagination } from "@/components/ui/pagination";
 import { getCookie } from "@/lib/cookies";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
@@ -19,10 +16,12 @@ import type {
   CategoryTypeFilter,
   ExpensesWorkspaceTab,
 } from "@/types/category";
-import type {
-  ExpenseScopeMode,
-  ExpenseTypeFilter,
-  GetExpensesParams,
+import {
+  EXPENSES_PAGE_LIMIT,
+  type ExpenseDateRange,
+  type ExpenseScopeMode,
+  type ExpenseTypeFilter,
+  type GetExpensesParams,
 } from "@/types/expense";
 
 export function useExpensesPage() {
@@ -36,6 +35,10 @@ export function useExpensesPage() {
   const [activeTab, setActiveTab] =
     useState<ExpensesWorkspaceTab>("transactions");
   const [scopeMode, setScopeMode] = useState<ExpenseScopeMode>("day");
+  const [dateRange, setDateRangeState] = useState<ExpenseDateRange>({
+    startDate: "",
+    endDate: "",
+  });
   const [expenseTypeFilter, setExpenseTypeFilter] =
     useState<ExpenseTypeFilter>("ALL");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
@@ -62,11 +65,13 @@ export function useExpensesPage() {
   const expenseListParams = useMemo<GetExpensesParams>(() => {
     const params: GetExpensesParams = {
       page: expensePage,
-      limit: DEFAULT_PAGE_LIMIT,
+      limit: EXPENSES_PAGE_LIMIT,
     };
     if (scopeMode === "day") {
-      params.startDate = selectedDate;
-      params.endDate = selectedDate;
+      params.date = selectedDate;
+    } else if (scopeMode === "range") {
+      if (dateRange.startDate) params.startDate = dateRange.startDate;
+      if (dateRange.endDate) params.endDate = dateRange.endDate;
     }
     if (expenseTypeFilter !== "ALL") params.type = expenseTypeFilter;
     if (selectedCategoryId !== "all") params.categoryId = selectedCategoryId;
@@ -76,6 +81,8 @@ export function useExpensesPage() {
     expensePage,
     scopeMode,
     selectedDate,
+    dateRange.startDate,
+    dateRange.endDate,
     expenseTypeFilter,
     selectedCategoryId,
     debouncedExpenseSearch,
@@ -155,7 +162,7 @@ export function useExpensesPage() {
   const expensePagination = useMemo(
     () =>
       expensesQuery.data?.pagination ??
-      buildClientPagination(expenses.length, expensePage, DEFAULT_PAGE_LIMIT),
+      buildClientPagination(expenses.length, expensePage, EXPENSES_PAGE_LIMIT),
     [expensesQuery.data, expenses.length, expensePage]
   );
 
@@ -200,7 +207,18 @@ export function useExpensesPage() {
     setActiveTab,
     scopeMode,
     setScopeMode: (mode: ExpenseScopeMode) => {
+      if (mode === "range" && !dateRange.startDate && !dateRange.endDate) {
+        setDateRangeState({
+          startDate: `${selectedDate.slice(0, 7)}-01`,
+          endDate: selectedDate,
+        });
+      }
       setScopeMode(mode);
+      setExpensePage(1);
+    },
+    dateRange,
+    setDateRange: (next: ExpenseDateRange) => {
+      setDateRangeState(next);
       setExpensePage(1);
     },
     expenseTypeFilter,

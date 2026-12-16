@@ -13,6 +13,8 @@ import {
   CALENDAR_MONTH_QUERY_KEY,
 } from "@/hooks/queries/use-calendar-query";
 import {
+  EXPENSE_CATEGORY_STATS_QUERY_KEY,
+  EXPENSE_DASHBOARD_QUERY_KEY,
   EXPENSE_DETAIL_QUERY_KEY,
   EXPENSES_QUERY_KEY,
 } from "@/hooks/queries/use-expenses-query";
@@ -48,6 +50,8 @@ function invalidateAllExpenseTrashQueries(
   queryClient.invalidateQueries({ queryKey: EXPENSES_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: DELETED_EXPENSES_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: EXPENSE_DETAIL_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: EXPENSE_DASHBOARD_QUERY_KEY });
+  queryClient.invalidateQueries({ queryKey: EXPENSE_CATEGORY_STATS_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: CALENDAR_DAY_QUERY_KEY });
   queryClient.invalidateQueries({ queryKey: CALENDAR_MONTH_QUERY_KEY });
 }
