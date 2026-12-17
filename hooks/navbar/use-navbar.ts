@@ -13,21 +13,16 @@ import { useAuthStore } from "@/hooks/auth/use-auth-store";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
+import { USER_MENU_HREFS } from "@/components/navbar/navbar-config";
+import { useNavbarSocialBadges } from "@/hooks/navbar/use-navbar-social-badges";
 import { deadlinesStore } from "@/store/deadlines-store";
 import { calendarDateStore } from "@/store/calendar-date-store";
+import { socialRealtimeStore } from "@/store/social-realtime-store";
 
 export interface MenuPillRect {
   left: number;
   width: number;
 }
-
-const USER_MENU_HREFS = [
-  "/dashboard",
-  "/tasks",
-  "/notes",
-  "/habits",
-  "/expenses",
-] as const;
 
 let lastActiveMenuRect: MenuPillRect | null = null;
 
@@ -100,6 +95,8 @@ export function useNavbar() {
   const displayUser = profileData || user;
   const isRegularUser =
     isMounted && !!displayUser && !isAdminRole(displayUser.role);
+  const { unreadChatCount, pendingFriendRequestsCount } =
+    useNavbarSocialBadges(isRegularUser);
 
   useEffect(() => {
     if (profileData && profileData.name) {
@@ -150,6 +147,7 @@ export function useNavbar() {
       clearAuthTokens();
       disconnectNotificationSocket();
       deadlinesStore.clear();
+      socialRealtimeStore.clear();
       calendarDateStore.closeModal();
       lastActiveMenuRect = null;
       setUser(null);
@@ -185,7 +183,7 @@ export function useNavbar() {
     updateActiveRect();
     window.addEventListener("resize", updateActiveRect);
     return () => window.removeEventListener("resize", updateActiveRect);
-  }, [isRegularUser, activeMenuHref]);
+  }, [isRegularUser, activeMenuHref, unreadChatCount, pendingFriendRequestsCount]);
 
   const setMenuItemRef = (href: string, el: HTMLAnchorElement | null) => {
     menuItemRefs.current[href] = el;
@@ -235,6 +233,8 @@ export function useNavbar() {
     hasToken,
     displayUser,
     isRegularUser,
+    unreadChatCount,
+    pendingFriendRequestsCount,
     isElevated: isScrolled || pathname !== "/",
     customCalendarBadge,
     isCalendarActive,

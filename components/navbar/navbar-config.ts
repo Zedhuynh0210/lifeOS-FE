@@ -3,6 +3,8 @@ import {
   Flame,
   LayoutDashboard,
   ListTodo,
+  MessageCircle,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +28,8 @@ export const USER_MENU_ITEMS: NavMenuItem[] = [
   { name: "Note", href: "/notes", icon: FileText },
   { name: "Habit", href: "/habits", icon: Flame },
   { name: "Expense", href: "/expenses", icon: Wallet },
+  { name: "Friends", href: "/friends", icon: Users },
+  { name: "Chat", href: "/chat", icon: MessageCircle },
 ];
 
 export const USER_MENU_HREFS = USER_MENU_ITEMS.map((item) => item.href);

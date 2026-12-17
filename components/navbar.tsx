@@ -42,6 +42,8 @@ export default function Navbar() {
               activeMenuRect={nav.activeMenuRect}
               hoveredMenuRect={nav.hoveredMenuRect}
               hoveredHref={nav.hoveredHref}
+              unreadChatCount={nav.unreadChatCount}
+              pendingFriendRequestsCount={nav.pendingFriendRequestsCount}
               setMenuItemRef={nav.setMenuItemRef}
               onMouseEnter={nav.handleMenuMouseEnter}
               onMouseLeave={nav.handleMenuMouseLeave}
@@ -75,6 +77,8 @@ export default function Navbar() {
             theme={nav.theme}
             displayUser={nav.displayUser}
             isRegularUser={nav.isRegularUser}
+            unreadChatCount={nav.unreadChatCount}
+            pendingFriendRequestsCount={nav.pendingFriendRequestsCount}
             isNotifOpen={nav.isNotifOpen}
             isMobileMenuOpen={nav.isMobileMenuOpen}
             isCalendarActive={nav.isCalendarActive}

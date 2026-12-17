@@ -1,0 +1,169 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CONVERSATIONS_QUERY_KEY,
+  getChatMessagesQueryKey,
+} from "@/hooks/queries/social-query-keys";
+import {
+  appendUniqueMessageInCache,
+  markMessageDeletedInCache,
+  prependConversationInCache,
+  removeMessageForMeInCache,
+  resetConversationUnreadInCache,
+} from "@/hooks/queries/social-cache-helpers";
+import { chatService } from "@/services/chat";
+import { socialRealtimeStore } from "@/store/social-realtime-store";
+import type {
+  ChatConversationItem,
+  ChatMessagesPageResult,
+  CreateGroupConversationPayload,
+  SendChatMessagePayload,
+} from "@/types/social";
+
+export function useConversationsQuery(enabled = true) {
+  return useQuery<ChatConversationItem[]>({
+    queryKey: CONVERSATIONS_QUERY_KEY,
+    queryFn: async () => {
+      const items = await chatService.getConversations();
+      const presenceEntries: Array<{
+        userId: string;
+        isOnline: boolean;
+        lastSeenAt?: string | null;
+      }> = [];
+
+      for (const conv of items) {
+        if (conv.peer && typeof conv.peer.isOnline === "boolean") {
+          presenceEntries.push({
+            userId: conv.peer.id,
+            isOnline: conv.peer.isOnline,
+            lastSeenAt: conv.peer.lastSeenAt,
+          });
+        }
+        for (const participant of conv.participants) {
+          if (typeof participant.isOnline === "boolean") {
+            presenceEntries.push({
+              userId: participant.id,
+              isOnline: participant.isOnline,
+              lastSeenAt: participant.lastSeenAt,
+            });
+          }
+        }
+      }
+
+      socialRealtimeStore.seedPresence(presenceEntries);
+      return items;
+    },
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useCreateGroupConversationMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: CreateGroupConversationPayload) =>
+      chatService.createGroupConversation(payload),
+    onSuccess: (conversation) => {
+      if (conversation) {
+        prependConversationInCache(queryClient, conversation);
+        socialRealtimeStore.setActiveConversationId(conversation.id);
+      }
+      queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
+    },
+  });
+}
+
+export function useChatMessagesQuery(
+  conversationId?: string | null,
+  enabled = true
+) {
+  return useQuery<ChatMessagesPageResult>({
+    queryKey: getChatMessagesQueryKey(conversationId || ""),
+    queryFn: () => chatService.getMessages(conversationId!, { limit: 30 }),
+    enabled: enabled && Boolean(conversationId),
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useMarkConversationReadMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (conversationId: string) =>
+      chatService.markConversationRead(conversationId),
+    onSuccess: (_data, conversationId) => {
+      resetConversationUnreadInCache(queryClient, conversationId);
+    },
+  });
+}
+
+export interface SendMessageVariables {
+  conversationId: string;
+  payload: SendChatMessagePayload;
+}
+
+export function useSendMessageMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ conversationId, payload }: SendMessageVariables) =>
+      chatService.sendMessage(conversationId, payload),
+    onSuccess: (message, { conversationId }) => {
+      if (message) {
+        appendUniqueMessageInCache(queryClient, message);
+        queryClient.setQueriesData<ChatConversationItem[]>(
+          { queryKey: CONVERSATIONS_QUERY_KEY },
+          (prev) => {
+            if (!Array.isArray(prev)) return prev;
+            const target = prev.find((c) => c.id === conversationId);
+            if (!target) return prev;
+            const updated: ChatConversationItem = {
+              ...target,
+              lastMessage: message,
+              updatedAt: message.createdAt,
+            };
+            return [updated, ...prev.filter((c) => c.id !== conversationId)];
+          }
+        );
+      }
+    },
+  });
+}
+
+export interface DeleteMessageVariables {
+  conversationId: string;
+  messageId: string;
+}
+
+export function useDeleteMessageMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ messageId }: DeleteMessageVariables) =>
+      chatService.deleteMessage(messageId),
+    onSuccess: (_data, { conversationId, messageId }) => {
+      markMessageDeletedInCache(queryClient, conversationId, messageId);
+    },
+  });
+}
+
+export function useDeleteMessageForMeMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ messageId }: DeleteMessageVariables) =>
+      chatService.deleteMessageForMe(messageId),
+    onSuccess: (_data, { conversationId, messageId }) => {
+      const wasLast = removeMessageForMeInCache(
+        queryClient,
+        conversationId,
+        messageId
+      );
+      if (wasLast) {
+        queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
+      }
+    },
+  });
+}

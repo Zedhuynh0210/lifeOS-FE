@@ -25,6 +25,8 @@ interface NavbarMobileControlsProps {
   theme: "light" | "dark";
   displayUser: UserProfile | null;
   isRegularUser: boolean;
+  unreadChatCount: number;
+  pendingFriendRequestsCount: number;
   isNotifOpen: boolean;
   isMobileMenuOpen: boolean;
   isCalendarActive: boolean;
@@ -46,6 +48,8 @@ export default function NavbarMobileControls({
   theme,
   displayUser,
   isRegularUser,
+  unreadChatCount,
+  pendingFriendRequestsCount,
   isNotifOpen,
   isMobileMenuOpen,
   isCalendarActive,
@@ -163,19 +167,38 @@ export default function NavbarMobileControls({
                 ? USER_MENU_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const isActive = pathname.startsWith(item.href);
+                    const badgeCount =
+                      item.href === "/chat"
+                        ? unreadChatCount
+                        : item.href === "/friends"
+                          ? pendingFriendRequestsCount
+                          : 0;
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
                         onClick={() => onMobileMenuChange(false)}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                        className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                           isActive
                             ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
                             : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-indigo-600 dark:hover:text-indigo-400"
                         }`}
                       >
-                        <Icon className="h-4.5 w-4.5" />
-                        <span>{item.name}</span>
+                        <span className="inline-flex items-center gap-3">
+                          <Icon className="h-4.5 w-4.5" />
+                          <span>{item.name}</span>
+                        </span>
+                        {badgeCount > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                              isActive
+                                ? "bg-white/25 text-white"
+                                : "bg-rose-500 text-white"
+                            }`}
+                          >
+                            {badgeCount > 99 ? "99+" : badgeCount}
+                          </span>
+                        )}
                       </Link>
                     );
                   })

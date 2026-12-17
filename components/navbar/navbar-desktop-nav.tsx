@@ -11,6 +11,8 @@ interface NavbarDesktopNavProps {
   activeMenuRect: MenuPillRect | null;
   hoveredMenuRect: MenuPillRect | null;
   hoveredHref: string | null;
+  unreadChatCount: number;
+  pendingFriendRequestsCount: number;
   setMenuItemRef: (href: string, el: HTMLAnchorElement | null) => void;
   onMouseEnter: (href: string) => void;
   onMouseLeave: () => void;
@@ -22,6 +24,8 @@ export default function NavbarDesktopNav({
   activeMenuRect,
   hoveredMenuRect,
   hoveredHref,
+  unreadChatCount,
+  pendingFriendRequestsCount,
   setMenuItemRef,
   onMouseEnter,
   onMouseLeave,
@@ -102,6 +106,12 @@ export default function NavbarDesktopNav({
         const Icon = item.icon;
         const isActive = activeMenuHref === item.href;
         const isHovered = hoveredHref === item.href;
+        const badgeCount =
+          item.href === "/chat"
+            ? unreadChatCount
+            : item.href === "/friends"
+              ? pendingFriendRequestsCount
+              : 0;
         return (
           <Link
             key={item.href}
@@ -125,6 +135,17 @@ export default function NavbarDesktopNav({
               }`}
             />
             <span>{item.name}</span>
+            {badgeCount > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                  isActive
+                    ? "bg-white/25 text-white"
+                    : "bg-rose-500 text-white"
+                }`}
+              >
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            )}
           </Link>
         );
       })}
