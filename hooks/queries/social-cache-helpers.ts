@@ -3,7 +3,11 @@ import {
   CONVERSATIONS_QUERY_KEY,
   getChatMessagesQueryKey,
 } from "@/hooks/queries/social-query-keys";
-import { mapApiChatMessage } from "@/services/social-mappers";
+import {
+  getLastMessagePreviewText,
+  mapApiChatMessage,
+  mapLastMessageObject,
+} from "@/services/social-mappers";
 import type {
   ChatConversationItem,
   ChatConversationUpdatedPayload,
@@ -45,12 +49,25 @@ export function updateConversationOnMessageInCache(
   currentUserId?: string
 ): boolean {
   let foundInCache = false;
-  const mappedMessage = payload.message
-    ? mapApiChatMessage(payload.message, payload.conversationId)
-    : payload.lastMessage && typeof payload.lastMessage === "object"
-      ? mapApiChatMessage(payload.lastMessage, payload.conversationId)
-      : null;
-  const senderId = mappedMessage?.senderId || payload.senderId;
+  // Prioritize payload.lastMessage (already contains "[Hình ảnh]" / "[Tệp đính kèm]")
+  const mappedLastMessage =
+    mapLastMessageObject(
+      payload.lastMessage,
+      payload.conversationId,
+      payload.updatedAt
+    ) ??
+    (payload.message
+      ? mapLastMessageObject(
+          payload.message,
+          payload.conversationId,
+          payload.updatedAt
+        )
+      : null);
+
+  const rawMsgSender = payload.message
+    ? mapApiChatMessage(payload.message, payload.conversationId)?.senderId
+    : undefined;
+  const senderId = rawMsgSender || mappedLastMessage?.senderId || payload.senderId;
   const isFromSelf = Boolean(currentUserId && senderId === currentUserId);
   const isViewing = activeConversationId === payload.conversationId;
 
@@ -64,10 +81,10 @@ export function updateConversationOnMessageInCache(
 
       const updatedConv: ChatConversationItem = {
         ...target,
-        lastMessage: mappedMessage ?? target.lastMessage,
+        lastMessage: mappedLastMessage ?? target.lastMessage,
         updatedAt:
           payload.updatedAt ||
-          mappedMessage?.createdAt ||
+          mappedLastMessage?.createdAt ||
           new Date().toISOString(),
         unreadCount:
           isViewing || isFromSelf ? target.unreadCount : target.unreadCount + 1,
@@ -169,6 +186,15 @@ export function bumpConversationLastMessageInCache(
   conversationId: string,
   message: ChatMessageItem
 ) {
+  const previewMessage: ChatMessageItem = {
+    ...message,
+    content: getLastMessagePreviewText(
+      message.content,
+      message.messageType,
+      message.isDeleted
+    ),
+  };
+
   queryClient.setQueriesData<ChatConversationItem[]>(
     { queryKey: CONVERSATIONS_QUERY_KEY },
     (prev) => {
@@ -177,7 +203,7 @@ export function bumpConversationLastMessageInCache(
       if (!target) return prev;
       const updated: ChatConversationItem = {
         ...target,
-        lastMessage: message,
+        lastMessage: previewMessage,
         updatedAt: message.createdAt,
       };
       return [updated, ...prev.filter((c) => c.id !== conversationId)];

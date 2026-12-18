@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import UserAvatar from "@/components/friends/user-avatar";
+import { getLastMessagePreviewText } from "@/services/social-mappers";
 import { formatVnDate, getVnDateKey } from "@/lib/date";
 import type { ChatConversationItem } from "@/types/social";
 
@@ -234,7 +235,13 @@ export default function ChatSidebar({
                             : "text-zinc-500 dark:text-zinc-400"
                       }`}
                     >
-                      {conv.lastMessage?.content || "No messages yet"}
+                      {conv.lastMessage
+                        ? getLastMessagePreviewText(
+                            conv.lastMessage.content,
+                            conv.lastMessage.messageType,
+                            conv.lastMessage.isDeleted
+                          ) || "No messages yet"
+                        : "No messages yet"}
                     </p>
 
                     {hasUnread && (

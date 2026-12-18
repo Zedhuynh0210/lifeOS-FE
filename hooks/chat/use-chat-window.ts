@@ -38,7 +38,6 @@ export function useChatWindow(
   const [replyingTo, setReplyingTo] = useState<ChatMessageItem | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
-  const [busyMessageId, setBusyMessageId] = useState<string | null>(null);
   const [openMenuMessageId, setOpenMenuMessageId] = useState<string | null>(null);
 
   if (conversationId !== prevConvId) {
@@ -226,29 +225,32 @@ export function useChatWindow(
     }
   };
 
-  const handleRecallMessage = async (messageId: string) => {
-    if (!conversationId || busyMessageId) return;
-    setBusyMessageId(messageId);
-    try {
-      await deleteMessageMutation.mutateAsync({ conversationId, messageId });
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to recall message"));
-    } finally {
-      setBusyMessageId(null);
-    }
+  const handleRecallMessage = (messageId: string) => {
+    if (!conversationId) return;
+    if (replyingTo?.id === messageId) setReplyingTo(null);
+    deleteMessageMutation.mutate(
+      { conversationId, messageId },
+      {
+        onError: (err: unknown) => {
+          toast.error(getApiErrorMessage(err, "Failed to recall message"));
+        },
+      }
+    );
   };
 
-  const handleDeleteMessageForMe = async (messageId: string) => {
-    if (!conversationId || busyMessageId) return;
-    setBusyMessageId(messageId);
-    try {
-      await deleteForMeMutation.mutateAsync({ conversationId, messageId });
-      if (replyingTo?.id === messageId) setReplyingTo(null);
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to delete message for you"));
-    } finally {
-      setBusyMessageId(null);
-    }
+  const handleDeleteMessageForMe = (messageId: string) => {
+    if (!conversationId) return;
+    if (replyingTo?.id === messageId) setReplyingTo(null);
+    deleteForMeMutation.mutate(
+      { conversationId, messageId },
+      {
+        onError: (err: unknown) => {
+          toast.error(
+            getApiErrorMessage(err, "Failed to delete message for you")
+          );
+        },
+      }
+    );
   };
 
   const lastOwnSeenMessageId = useMemo(() => {
@@ -286,7 +288,6 @@ export function useChatWindow(
     setPreviewImageUrl,
     typingUsers,
     isSending: false,
-    busyMessageId,
     openMenuMessageId,
     setOpenMenuMessageId,
     lastOwnSeenMessageId,

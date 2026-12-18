@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Loader2, MoreHorizontal, Reply, RotateCcw, Trash2 } from "lucide-react";
+import { MoreHorizontal, Reply, RotateCcw, Trash2 } from "lucide-react";
 
 interface ChatMessageActionsMenuProps {
   isOwn: boolean;
   isDeleted: boolean;
   isOpen: boolean;
-  isBusy: boolean;
   onToggle: () => void;
   onClose: () => void;
   onReply: () => void;
@@ -19,7 +18,6 @@ export default function ChatMessageActionsMenu({
   isOwn,
   isDeleted,
   isOpen,
-  isBusy,
   onToggle,
   onClose,
   onReply,
@@ -50,25 +48,20 @@ export default function ChatMessageActionsMenu({
     <div
       ref={menuRef}
       className={`relative shrink-0 transition-opacity ${
-        isOpen || isBusy
+        isOpen
           ? "opacity-100"
           : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
       }`}
     >
       <button
         type="button"
-        disabled={isBusy}
         onClick={onToggle}
         title="Message actions"
         aria-label="Message actions"
         aria-expanded={isOpen}
-        className="h-7 w-7 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+        className="h-7 w-7 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer"
       >
-        {isBusy ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <MoreHorizontal className="h-4 w-4" />
-        )}
+        <MoreHorizontal className="h-4 w-4" />
       </button>
 
       {isOpen && (

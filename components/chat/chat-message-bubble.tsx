@@ -20,7 +20,6 @@ interface ChatMessageBubbleProps {
   isGroup: boolean;
   showSenderName: boolean;
   isSeenIndicator: boolean;
-  isBusy: boolean;
   isMenuOpen: boolean;
   onToggleMenu: () => void;
   onCloseMenu: () => void;
@@ -44,7 +43,6 @@ export default function ChatMessageBubble({
   isGroup,
   showSenderName,
   isSeenIndicator,
-  isBusy,
   isMenuOpen,
   onToggleMenu,
   onCloseMenu,
@@ -65,10 +63,20 @@ export default function ChatMessageBubble({
   }
 
   const timeLabel = formatVnDateTime(message.createdAt);
-  const fileUrl = message.fileUrl || message.attachments?.[0]?.fileUrl;
-  const fileName =
-    message.fileName || message.attachments?.[0]?.fileName || "Attachment";
-  const fileSize = message.fileSize ?? message.attachments?.[0]?.fileSize;
+  const attachments =
+    message.attachments && message.attachments.length > 0
+      ? message.attachments
+      : message.fileUrl
+        ? [
+            {
+              url: message.fileUrl,
+              filename: message.fileName || "Attachment",
+              mimetype: message.fileType,
+              size: message.fileSize,
+            },
+          ]
+        : [];
+  const trimmedContent = message.content.trim();
 
   return (
     <div
@@ -139,63 +147,85 @@ export default function ChatMessageBubble({
                     </div>
                   )}
 
-                  {/* IMAGE Attachment */}
-                  {message.messageType === "IMAGE" && fileUrl && (
-                    <button
-                      type="button"
-                      onClick={() => onPreviewImage(fileUrl)}
-                      className="block rounded-xl overflow-hidden max-w-[260px] cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                    >
-                      <img
-                        src={fileUrl}
-                        alt={fileName}
-                        className="max-h-64 w-auto object-cover rounded-xl hover:opacity-95 transition-opacity"
-                      />
-                    </button>
-                  )}
+                  {/* Attachments (IMAGE & FILE array from message.attachments) */}
+                  {attachments.map((att, attIdx) => {
+                    const isImageAtt =
+                      message.messageType === "IMAGE" ||
+                      Boolean(att.mimetype?.startsWith("image/"));
 
-                  {/* FILE Attachment */}
-                  {message.messageType === "FILE" && fileUrl && (
-                    <a
-                      href={fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download={fileName}
-                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 border transition-colors ${
-                        isOwn
-                          ? "bg-white/15 border-white/25 hover:bg-white/20 text-white"
-                          : "bg-zinc-50 dark:bg-zinc-950/70 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-100"
-                      }`}
-                    >
-                      <div
-                        className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          isOwn
-                            ? "bg-white/20 text-white"
-                            : "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400"
-                        }`}
-                      >
-                        <FileText className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold truncate max-w-[180px]">
-                          {fileName}
-                        </p>
-                        {fileSize ? (
-                          <p
-                            className={`text-[10px] ${
-                              isOwn ? "text-indigo-100" : "text-zinc-400"
-                            }`}
-                          >
-                            {formatFileSize(fileSize)}
+                    if (isImageAtt && att.url) {
+                      return (
+                        <button
+                          key={`${att.url}-${attIdx}`}
+                          type="button"
+                          onClick={() => onPreviewImage(att.url)}
+                          className="block rounded-xl overflow-hidden max-w-[260px] cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                        >
+                          <img
+                            src={att.url}
+                            alt={att.filename}
+                            className="max-h-64 w-auto object-cover rounded-xl hover:opacity-95 transition-opacity"
+                          />
+                        </button>
+                      );
+                    }
+
+                    const fileContent = (
+                      <>
+                        <div
+                          className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            isOwn
+                              ? "bg-white/20 text-white"
+                              : "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400"
+                          }`}
+                        >
+                          <FileText className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold truncate max-w-[180px]">
+                            {att.filename}
                           </p>
-                        ) : null}
-                      </div>
-                      <Download className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                    </a>
-                  )}
+                          {att.size ? (
+                            <p
+                              className={`text-[10px] ${
+                                isOwn ? "text-indigo-100" : "text-zinc-400"
+                              }`}
+                            >
+                              {formatFileSize(att.size)}
+                            </p>
+                          ) : null}
+                        </div>
+                        {att.url && (
+                          <Download className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                        )}
+                      </>
+                    );
 
-                  {/* Text Content / Caption */}
-                  {message.content && (
+                    const cardClass = `flex items-center gap-2.5 rounded-xl px-3 py-2 border transition-colors ${
+                      isOwn
+                        ? "bg-white/15 border-white/25 hover:bg-white/20 text-white"
+                        : "bg-zinc-50 dark:bg-zinc-950/70 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-100"
+                    }`;
+
+                    return att.url ? (
+                      <a
+                        key={`${att.url}-${attIdx}`}
+                        href={att.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={cardClass}
+                      >
+                        {fileContent}
+                      </a>
+                    ) : (
+                      <div key={`${att.filename}-${attIdx}`} className={cardClass}>
+                        {fileContent}
+                      </div>
+                    );
+                  })}
+
+                  {/* Text Content / Caption (skip when empty "") */}
+                  {trimmedContent.length > 0 && (
                     <p className="whitespace-pre-wrap break-words">
                       {message.content}
                     </p>
@@ -210,7 +240,6 @@ export default function ChatMessageBubble({
                 isOwn={isOwn}
                 isDeleted={message.isDeleted}
                 isOpen={isMenuOpen}
-                isBusy={isBusy}
                 onToggle={onToggleMenu}
                 onClose={onCloseMenu}
                 onReply={() => onReply(message)}

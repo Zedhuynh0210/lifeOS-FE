@@ -42,7 +42,6 @@ export default function ChatWindow({
     setPreviewImageUrl,
     typingUsers,
     isSending,
-    busyMessageId,
     openMenuMessageId,
     setOpenMenuMessageId,
     lastOwnSeenMessageId,
@@ -192,7 +191,6 @@ export default function ChatWindow({
                 isGroup={isGroup}
                 showSenderName={showSenderName}
                 isSeenIndicator={msg.id === lastOwnSeenMessageId}
-                isBusy={busyMessageId === msg.id}
                 isMenuOpen={openMenuMessageId === msg.id}
                 onToggleMenu={() =>
                   setOpenMenuMessageId((prev) =>

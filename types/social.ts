@@ -124,6 +124,24 @@ export interface ChatReplyPreview {
   isDeleted?: boolean;
 }
 
+export interface ApiChatAttachment {
+  url?: string;
+  filename?: string;
+  mimetype?: string;
+  size?: number;
+  fileUrl?: string;
+  fileName?: string;
+  fileType?: string;
+  fileSize?: number;
+}
+
+export interface ChatAttachmentItem {
+  url: string;
+  filename: string;
+  mimetype?: string;
+  size?: number;
+}
+
 export interface ApiChatMessage {
   _id?: string;
   id?: string;
@@ -138,18 +156,8 @@ export interface ApiChatMessage {
   fileName?: string | null;
   fileSize?: number | null;
   fileType?: string | null;
-  attachment?: {
-    fileName?: string;
-    fileUrl?: string;
-    fileSize?: number;
-    fileType?: string;
-  } | null;
-  attachments?: Array<{
-    fileName?: string;
-    fileUrl?: string;
-    fileSize?: number;
-    fileType?: string;
-  }>;
+  attachment?: ApiChatAttachment | null;
+  attachments?: ApiChatAttachment[];
   replyTo?: string | ApiChatMessage | null;
   readBy?: Array<string | { userId?: string; user?: string; readAt?: string }>;
   isDeleted?: boolean;
@@ -172,12 +180,7 @@ export interface ChatMessageItem {
   fileName?: string;
   fileSize?: number;
   fileType?: string;
-  attachments?: Array<{
-    fileName: string;
-    fileUrl: string;
-    fileSize?: number;
-    fileType?: string;
-  }>;
+  attachments?: ChatAttachmentItem[];
   replyTo?: ChatReplyPreview | null;
   readBy: ChatReadReceipt[];
   isDeleted: boolean;

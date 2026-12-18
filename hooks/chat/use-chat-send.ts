@@ -155,6 +155,16 @@ export function useChatSend({
         fileName: params.file?.name,
         fileSize: params.file?.size,
         fileType: params.file?.type,
+        attachments: params.file
+          ? [
+              {
+                url: tempFileUrl || "",
+                filename: params.file.name,
+                mimetype: params.file.type,
+                size: params.file.size,
+              },
+            ]
+          : undefined,
         replyTo: params.replyingTo
           ? {
               id: params.replyingTo.id,

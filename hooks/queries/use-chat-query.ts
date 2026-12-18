@@ -143,8 +143,27 @@ export function useDeleteMessageMutation() {
   return useMutation({
     mutationFn: ({ messageId }: DeleteMessageVariables) =>
       chatService.deleteMessage(messageId),
-    onSuccess: (_data, { conversationId, messageId }) => {
+    onMutate: async ({ conversationId, messageId }) => {
+      const msgKey = getChatMessagesQueryKey(conversationId);
+      const prevMessages =
+        queryClient.getQueryData<ChatMessagesPageResult>(msgKey);
+      const prevConversations = queryClient.getQueriesData<
+        ChatConversationItem[]
+      >({ queryKey: CONVERSATIONS_QUERY_KEY });
+
       markMessageDeletedInCache(queryClient, conversationId, messageId);
+      return { prevMessages, prevConversations };
+    },
+    onError: (_err, { conversationId }, context) => {
+      if (context?.prevMessages) {
+        queryClient.setQueryData(
+          getChatMessagesQueryKey(conversationId),
+          context.prevMessages
+        );
+      }
+      context?.prevConversations?.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
     },
   });
 }
@@ -155,13 +174,34 @@ export function useDeleteMessageForMeMutation() {
   return useMutation({
     mutationFn: ({ messageId }: DeleteMessageVariables) =>
       chatService.deleteMessageForMe(messageId),
-    onSuccess: (_data, { conversationId, messageId }) => {
+    onMutate: async ({ conversationId, messageId }) => {
+      const msgKey = getChatMessagesQueryKey(conversationId);
+      const prevMessages =
+        queryClient.getQueryData<ChatMessagesPageResult>(msgKey);
+      const prevConversations = queryClient.getQueriesData<
+        ChatConversationItem[]
+      >({ queryKey: CONVERSATIONS_QUERY_KEY });
+
       const wasLast = removeMessageForMeInCache(
         queryClient,
         conversationId,
         messageId
       );
-      if (wasLast) {
+      return { prevMessages, prevConversations, wasLast };
+    },
+    onError: (_err, { conversationId }, context) => {
+      if (context?.prevMessages) {
+        queryClient.setQueryData(
+          getChatMessagesQueryKey(conversationId),
+          context.prevMessages
+        );
+      }
+      context?.prevConversations?.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
+    },
+    onSuccess: (_data, _vars, context) => {
+      if (context?.wasLast) {
         queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
       }
     },

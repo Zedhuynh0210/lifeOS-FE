@@ -7,4 +7,4 @@ export const CHAT_MESSAGES_QUERY_KEY = ["chat-messages"] as const;
 export const getChatMessagesQueryKey = (conversationId: string) =>
   [...CHAT_MESSAGES_QUERY_KEY, conversationId] as const;
 
-export const DELETED_MESSAGE_PLACEHOLDER = "Tin nhắn đã được thu hồi";
+export const DELETED_MESSAGE_PLACEHOLDER = "The message has been recalled";

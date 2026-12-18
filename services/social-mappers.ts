@@ -1,9 +1,11 @@
 import { DELETED_MESSAGE_PLACEHOLDER } from "@/hooks/queries/social-query-keys";
 import type {
+  ApiChatAttachment,
   ApiChatConversation,
   ApiChatMessage,
   ApiFriendship,
   ApiSocialUser,
+  ChatAttachmentItem,
   ChatConversationItem,
   ChatMessageItem,
   ChatMessageType,
@@ -15,19 +17,27 @@ import type {
 
 export function normalizeMessageType(raw?: string): ChatMessageType {
   const upper = (raw || "TEXT").toUpperCase();
-  if (upper === "IMAGE" || upper === "FILE" || upper === "SYSTEM") {
-    return upper;
-  }
+  if (upper === "IMAGE" || upper === "FILE" || upper === "SYSTEM") return upper;
   return "TEXT";
+}
+
+export function getLastMessagePreviewText(
+  content?: string | null,
+  messageType?: ChatMessageType,
+  isDeleted?: boolean
+): string {
+  if (isDeleted) return DELETED_MESSAGE_PLACEHOLDER;
+  if (content && content.trim()) return content;
+  if (messageType === "IMAGE") return "[Hình ảnh]";
+  if (messageType === "FILE") return "[Tệp đính kèm]";
+  return "";
 }
 
 export function mapApiSocialUser(
   raw?: ApiSocialUser | string | null
 ): SocialUserSummary | undefined {
   if (!raw) return undefined;
-  if (typeof raw === "string") {
-    return { id: raw, _id: raw, name: "User" };
-  }
+  if (typeof raw === "string") return { id: raw, _id: raw, name: "User" };
   const id = String(raw._id || raw.id || "");
   if (!id) return undefined;
   return {
@@ -55,18 +65,49 @@ function mapReadBy(raw?: ApiChatMessage["readBy"]): ChatReadReceipt[] {
   return receipts;
 }
 
+function mapSingleAttachment(raw?: ApiChatAttachment | null): ChatAttachmentItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const url = raw.url || raw.fileUrl;
+  if (!url) return null;
+  return {
+    url,
+    filename: raw.filename || raw.fileName || "Attachment",
+    mimetype: raw.mimetype || raw.fileType,
+    size: typeof raw.size === "number" ? raw.size : raw.fileSize,
+  };
+}
+
+function mapAttachments(raw: ApiChatMessage): ChatAttachmentItem[] {
+  const list: ChatAttachmentItem[] = [];
+  if (Array.isArray(raw.attachments)) {
+    for (const entry of raw.attachments) {
+      const mapped = mapSingleAttachment(entry);
+      if (mapped) list.push(mapped);
+    }
+  }
+  if (list.length === 0 && raw.attachment) {
+    const mapped = mapSingleAttachment(raw.attachment);
+    if (mapped) list.push(mapped);
+  }
+  if (list.length === 0 && raw.fileUrl) {
+    list.push({
+      url: raw.fileUrl,
+      filename: raw.fileName || "Attachment",
+      mimetype: raw.fileType || undefined,
+      size: typeof raw.fileSize === "number" ? raw.fileSize : undefined,
+    });
+  }
+  return list;
+}
+
 function mapReplyTo(raw?: ApiChatMessage["replyTo"]): ChatReplyPreview | null {
   if (!raw) return null;
-  if (typeof raw === "string") {
-    return { id: raw, content: "", messageType: "TEXT" };
-  }
+  if (typeof raw === "string") return { id: raw, content: "", messageType: "TEXT" };
   const id = String(raw._id || raw.id || "");
   if (!id) return null;
   const senderObj =
     raw.sender ||
-    (raw.senderId && typeof raw.senderId === "object"
-      ? raw.senderId
-      : undefined);
+    (raw.senderId && typeof raw.senderId === "object" ? raw.senderId : undefined);
   const sender = mapApiSocialUser(senderObj);
   const isDeleted = Boolean(raw.isDeleted || raw.deletedAt);
   const messageType = normalizeMessageType(raw.messageType || raw.type);
@@ -76,13 +117,7 @@ function mapReplyTo(raw?: ApiChatMessage["replyTo"]): ChatReplyPreview | null {
     senderName: sender?.name,
     messageType,
     isDeleted,
-    content: isDeleted
-      ? DELETED_MESSAGE_PLACEHOLDER
-      : String(
-          raw.content ||
-            raw.fileName ||
-            (messageType === "IMAGE" ? "[Image]" : messageType === "FILE" ? "[File]" : "")
-        ),
+    content: getLastMessagePreviewText(raw.content, messageType, isDeleted),
   };
 }
 
@@ -92,37 +127,21 @@ export function mapApiChatMessage(
 ): ChatMessageItem | null {
   if (!raw || typeof raw !== "object") return null;
   const id = String(raw._id || raw.id || "");
-  const conversationId = String(
-    raw.conversationId || fallbackConversationId || ""
-  );
+  const conversationId = String(raw.conversationId || fallbackConversationId || "");
   if (!id || !conversationId) return null;
 
   const senderObj =
     raw.sender ||
-    (raw.senderId && typeof raw.senderId === "object"
-      ? raw.senderId
-      : undefined);
+    (raw.senderId && typeof raw.senderId === "object" ? raw.senderId : undefined);
   const sender = mapApiSocialUser(senderObj);
-  const senderId =
-    typeof raw.senderId === "string" ? raw.senderId : sender?.id || "";
+  const senderId = typeof raw.senderId === "string" ? raw.senderId : sender?.id || "";
   const isDeleted = Boolean(raw.isDeleted || raw.deletedAt);
-
-  const firstAtt =
-    raw.attachment ||
-    (Array.isArray(raw.attachments) ? raw.attachments[0] : undefined);
-  const fileUrl = raw.fileUrl || firstAtt?.fileUrl || undefined;
-  const fileName = raw.fileName || firstAtt?.fileName || undefined;
-  const fileSize =
-    typeof raw.fileSize === "number"
-      ? raw.fileSize
-      : typeof firstAtt?.fileSize === "number"
-        ? firstAtt.fileSize
-        : undefined;
-  const fileType = raw.fileType || firstAtt?.fileType || undefined;
+  const attachments = isDeleted ? [] : mapAttachments(raw);
+  const firstAtt = attachments[0];
 
   let messageType = normalizeMessageType(raw.messageType || raw.type);
-  if (messageType === "TEXT" && fileUrl) {
-    messageType = (fileType || "").startsWith("image/") ? "IMAGE" : "FILE";
+  if (messageType === "TEXT" && firstAtt) {
+    messageType = firstAtt.mimetype?.startsWith("image/") ? "IMAGE" : "FILE";
   }
 
   return {
@@ -135,21 +154,11 @@ export function mapApiChatMessage(
     content: isDeleted ? DELETED_MESSAGE_PLACEHOLDER : String(raw.content ?? ""),
     type: messageType,
     messageType,
-    fileUrl: isDeleted ? undefined : fileUrl,
-    fileName: isDeleted ? undefined : fileName,
-    fileSize: isDeleted ? undefined : fileSize,
-    fileType: isDeleted ? undefined : fileType,
-    attachments:
-      !isDeleted && Array.isArray(raw.attachments)
-        ? raw.attachments
-            .filter((a) => Boolean(a?.fileUrl))
-            .map((a) => ({
-              fileName: a.fileName || "Attachment",
-              fileUrl: a.fileUrl || "",
-              fileSize: a.fileSize,
-              fileType: a.fileType,
-            }))
-        : undefined,
+    fileUrl: firstAtt?.url,
+    fileName: firstAtt?.filename,
+    fileSize: firstAtt?.size,
+    fileType: firstAtt?.mimetype,
+    attachments: attachments.length > 0 ? attachments : undefined,
     replyTo: mapReplyTo(raw.replyTo),
     readBy: mapReadBy(raw.readBy),
     isDeleted,
@@ -157,6 +166,59 @@ export function mapApiChatMessage(
     failed: false,
     createdAt: raw.createdAt || new Date().toISOString(),
     updatedAt: raw.updatedAt,
+  };
+}
+
+export function mapLastMessageObject(
+  raw: ApiChatMessage | string | null | undefined,
+  conversationId: string,
+  fallbackUpdatedAt?: string
+): ChatMessageItem | null {
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    if (!raw.trim()) return null;
+    return {
+      id: `${conversationId}-last`,
+      _id: `${conversationId}-last`,
+      conversationId,
+      senderId: "",
+      content: raw,
+      type: "TEXT",
+      messageType: "TEXT",
+      readBy: [],
+      isDeleted: false,
+      createdAt: fallbackUpdatedAt || new Date().toISOString(),
+    };
+  }
+
+  const mapped = mapApiChatMessage(raw, conversationId);
+  if (mapped) {
+    return {
+      ...mapped,
+      content: getLastMessagePreviewText(
+        mapped.content,
+        mapped.messageType,
+        mapped.isDeleted
+      ),
+    };
+  }
+
+  const lmType = normalizeMessageType(raw.messageType || raw.type);
+  const isDeleted = Boolean(raw.isDeleted || raw.deletedAt);
+  const preview = getLastMessagePreviewText(raw.content, lmType, isDeleted);
+  if (!preview) return null;
+
+  return {
+    id: String(raw._id || raw.id || `${conversationId}-last`),
+    _id: String(raw._id || raw.id || `${conversationId}-last`),
+    conversationId,
+    senderId: typeof raw.senderId === "string" ? raw.senderId : "",
+    content: preview,
+    type: lmType,
+    messageType: lmType,
+    readBy: [],
+    isDeleted,
+    createdAt: raw.createdAt || fallbackUpdatedAt || new Date().toISOString(),
   };
 }
 
@@ -173,47 +235,8 @@ export function mapApiConversation(
     .filter((p): p is SocialUserSummary => Boolean(p));
 
   const peer = mapApiSocialUser(raw.peer) ?? null;
-
-  let lastMessage: ChatMessageItem | null = null;
-  if (raw.lastMessage && typeof raw.lastMessage === "object") {
-    const lm = raw.lastMessage;
-    const lmType = normalizeMessageType(lm.messageType || lm.type);
-    lastMessage =
-      mapApiChatMessage(lm, id) ??
-      (lm.content || lm.isDeleted || lm.fileName
-        ? {
-            id: String(lm._id || lm.id || `${id}-last`),
-            _id: String(lm._id || lm.id || `${id}-last`),
-            conversationId: id,
-            senderId: typeof lm.senderId === "string" ? lm.senderId : "",
-            content: lm.isDeleted
-              ? DELETED_MESSAGE_PLACEHOLDER
-              : String(lm.content || lm.fileName || ""),
-            type: lmType,
-            messageType: lmType,
-            readBy: [],
-            isDeleted: Boolean(lm.isDeleted),
-            createdAt:
-              lm.createdAt || raw.updatedAt || new Date().toISOString(),
-          }
-        : null);
-  } else if (typeof raw.lastMessage === "string" && raw.lastMessage.trim()) {
-    lastMessage = {
-      id: `${id}-last`,
-      _id: `${id}-last`,
-      conversationId: id,
-      senderId: "",
-      content: raw.lastMessage,
-      type: "TEXT",
-      messageType: "TEXT",
-      readBy: [],
-      isDeleted: false,
-      createdAt: raw.updatedAt || new Date().toISOString(),
-    };
-  }
-
-  const isGroup =
-    raw.isGroup === true || (raw.type || "").toUpperCase() === "GROUP";
+  const lastMessage = mapLastMessageObject(raw.lastMessage, id, raw.updatedAt);
+  const isGroup = raw.isGroup === true || (raw.type || "").toUpperCase() === "GROUP";
 
   return {
     id,
@@ -242,9 +265,7 @@ export function mapApiFriendshipToFriend(
   if (!friendship || typeof friendship !== "object") return null;
   const friendshipId = String(friendship._id || friendship.id || "");
   const requester = mapApiSocialUser(friendship.requester ?? friendship.sender);
-  const recipient = mapApiSocialUser(
-    friendship.recipient ?? friendship.receiver
-  );
+  const recipient = mapApiSocialUser(friendship.recipient ?? friendship.receiver);
   const directFriend = mapApiSocialUser(friendship.friend ?? friendship.user);
 
   const peer =
