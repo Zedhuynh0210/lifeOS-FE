@@ -1,20 +1,18 @@
 "use client";
 
-import {
-  ArrowLeft,
-  Loader2,
-  MessageCircle,
-  PanelRight,
-  Users,
-} from "lucide-react";
-import UserAvatar from "@/components/friends/user-avatar";
+import { Loader2, MessageCircle } from "lucide-react";
 import ChatComposer from "@/components/chat/chat-composer";
 import ChatLightboxModal from "@/components/chat/chat-lightbox-modal";
 import ChatMediaPanel from "@/components/chat/chat-media-panel";
 import ChatMessageBubble from "@/components/chat/chat-message-bubble";
+import ChatWindowHeader from "@/components/chat/chat-window-header";
 import { useChatWindow } from "@/hooks/chat/use-chat-window";
+import { useActiveConversationCallQuery } from "@/hooks/queries/use-call-query";
+import { useCallActions } from "@/hooks/use-call-actions";
+import { useCallStore } from "@/hooks/use-call-store";
 import { useUserPresenceInfo } from "@/hooks/use-presence-label";
 import { resolveConversationPeer } from "@/services/social-mappers";
+import type { CallSessionItem, CallType } from "@/types/call";
 import type { ChatConversationItem } from "@/types/social";
 
 interface ChatWindowProps {
@@ -30,11 +28,13 @@ export default function ChatWindow({
 }: ChatWindowProps) {
   const peer = resolveConversationPeer(conversation, currentUserId);
   const { isOnline: peerOnline, statusLabel: peerStatusLabel } =
-    useUserPresenceInfo(
-      peer?.id,
-      Boolean(peer?.isOnline),
-      peer?.lastSeenAt
-    );
+    useUserPresenceInfo(peer?.id, Boolean(peer?.isOnline), peer?.lastSeenAt);
+
+  const { activeCall } = useCallStore();
+  const { isBusy: isCallBusy, startCall, joinActiveCall } = useCallActions();
+  const { data: activeConversationCall = null } =
+    useActiveConversationCallQuery(conversation?.id, Boolean(conversation?.id));
+
   const {
     messages,
     pagination,
@@ -88,85 +88,46 @@ export default function ChatWindow({
     conversation.name ||
     peer?.name ||
     (isGroup ? "Group Chat" : "Direct Chat");
+  const callMeta = {
+    conversationId: conversation.id,
+    conversationName: displayName,
+    peerAvatar: conversation.avatar || peer?.avatar,
+  };
+
+  const handleStartCall = (callType: CallType) => {
+    void startCall(callMeta, callType);
+  };
+
+  const handleJoinActiveCall = (call: CallSessionItem) => {
+    void joinActiveCall(call.id, { ...callMeta, callType: call.callType });
+  };
+
+  const isAlreadyInThisCall = Boolean(
+    activeCall &&
+      activeConversationCall &&
+      activeCall.callId === activeConversationCall.id
+  );
 
   return (
     <section className="relative flex-1 flex min-w-0 min-h-0 bg-zinc-50/40 dark:bg-zinc-950/30">
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* Room Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/70 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            {onBackMobile && (
-              <button
-                type="button"
-                onClick={onBackMobile}
-                aria-label="Back to conversations"
-                className="md:hidden p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-            )}
-
-            {isGroup ? (
-              <div className="h-10 w-10 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white flex items-center justify-center shrink-0 overflow-hidden">
-                {conversation.avatar ? (
-                  <img
-                    src={conversation.avatar}
-                    alt={displayName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <Users className="h-5 w-5" />
-                )}
-              </div>
-            ) : (
-              <UserAvatar
-                userId={peer?.id}
-                name={displayName}
-                avatar={conversation.avatar || peer?.avatar}
-                isOnline={Boolean(peer?.isOnline)}
-                lastSeenAt={peer?.lastSeenAt}
-                showPresence={Boolean(peer?.id)}
-                size="sm"
-              />
-            )}
-
-            <div className="min-w-0">
-              <h2 className="text-sm font-extrabold text-zinc-900 dark:text-white truncate">
-                {displayName}
-              </h2>
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                {isGroup ? (
-                  `${conversation.participants.length || 2} members`
-                ) : (
-                  <span
-                    className={
-                      peerOnline
-                        ? "text-emerald-600 dark:text-emerald-400 font-semibold"
-                        : ""
-                    }
-                  >
-                    {peerStatusLabel}
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleMediaPanel}
-            title="Media, Files & Links"
-            aria-label="Toggle Media, Files & Links panel"
-            aria-pressed={isMediaPanelOpen}
-            className={`h-9 w-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-              isMediaPanelOpen
-                ? "border-indigo-500/40 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400"
-                : "border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            }`}
-          >
-            <PanelRight className="h-4 w-4" />
-          </button>
-        </div>
+        <ChatWindowHeader
+          conversation={conversation}
+          peer={peer}
+          displayName={displayName}
+          isGroup={isGroup}
+          peerOnline={peerOnline}
+          peerStatusLabel={peerStatusLabel}
+          isMediaPanelOpen={isMediaPanelOpen}
+          onToggleMediaPanel={toggleMediaPanel}
+          onBackMobile={onBackMobile}
+          activeConversationCall={activeConversationCall}
+          isAlreadyInThisCall={isAlreadyInThisCall}
+          isCallBusy={isCallBusy}
+          onStartAudioCall={() => handleStartCall("AUDIO")}
+          onStartVideoCall={() => handleStartCall("VIDEO")}
+          onJoinActiveCall={handleJoinActiveCall}
+        />
 
         {/* Scrollable Message Thread */}
         <div
@@ -215,7 +176,8 @@ export default function ChatWindow({
               const showSenderName =
                 !prevMsg ||
                 prevMsg.senderId !== msg.senderId ||
-                prevMsg.messageType === "SYSTEM";
+                prevMsg.messageType === "SYSTEM" ||
+                prevMsg.messageType === "CALL";
 
               return (
                 <ChatMessageBubble
@@ -237,6 +199,7 @@ export default function ChatWindow({
                   onDeleteForMe={handleDeleteMessageForMe}
                   onRetry={handleRetryMessage}
                   onOpenLightbox={setLightboxItem}
+                  onCallBack={handleStartCall}
                 />
               );
             })

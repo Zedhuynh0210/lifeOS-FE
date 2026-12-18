@@ -1,3 +1,8 @@
+import type { MessageCallInfo } from "@/types/call";
+import type { ApiChatAttachment, ChatAttachmentItem } from "@/types/chat-media";
+
+export type { ApiChatAttachment, ChatAttachmentItem };
+
 export interface SocialUserSummary {
   id: string;
   _id?: string;
@@ -113,7 +118,7 @@ export interface FriendRemovedPayload {
   removedBy?: string;
 }
 
-export type ChatMessageType = "TEXT" | "IMAGE" | "FILE" | "SYSTEM";
+export type ChatMessageType = "TEXT" | "IMAGE" | "FILE" | "SYSTEM" | "CALL";
 
 export interface ChatReadReceipt {
   userId: string;
@@ -126,24 +131,6 @@ export interface ChatReplyPreview {
   senderName?: string;
   messageType: ChatMessageType;
   isDeleted?: boolean;
-}
-
-export interface ApiChatAttachment {
-  url?: string;
-  filename?: string;
-  mimetype?: string;
-  size?: number;
-  fileUrl?: string;
-  fileName?: string;
-  fileType?: string;
-  fileSize?: number;
-}
-
-export interface ChatAttachmentItem {
-  url: string;
-  filename: string;
-  mimetype?: string;
-  size?: number;
 }
 
 export interface ApiChatMessage {
@@ -163,6 +150,7 @@ export interface ApiChatMessage {
   attachment?: ApiChatAttachment | null;
   attachments?: ApiChatAttachment[];
   replyTo?: string | ApiChatMessage | null;
+  callInfo?: Partial<MessageCallInfo> | null;
   readBy?: Array<string | { userId?: string; user?: string; readAt?: string }>;
   isDeleted?: boolean;
   deletedAt?: string | null;
@@ -186,6 +174,7 @@ export interface ChatMessageItem {
   fileType?: string;
   attachments?: ChatAttachmentItem[];
   replyTo?: ChatReplyPreview | null;
+  callInfo?: MessageCallInfo | null;
   readBy: ChatReadReceipt[];
   isDeleted: boolean;
   pending?: boolean;

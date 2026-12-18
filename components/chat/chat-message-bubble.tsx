@@ -3,9 +3,11 @@
 import { AlertCircle, CheckCheck, Loader2, RefreshCw } from "lucide-react";
 import UserAvatar from "@/components/friends/user-avatar";
 import ChatAttachmentsView from "@/components/chat/chat-attachments-view";
+import ChatCallBubble from "@/components/chat/chat-call-bubble";
 import ChatMessageActionsMenu from "@/components/chat/chat-message-actions-menu";
 import { DELETED_MESSAGE_PLACEHOLDER } from "@/hooks/queries/social-query-keys";
 import { formatVnDateTime } from "@/lib/date";
+import type { CallType } from "@/types/call";
 import type { ChatLightboxItem } from "@/types/chat-media";
 import type { ChatMessageItem } from "@/types/social";
 
@@ -23,6 +25,7 @@ interface ChatMessageBubbleProps {
   onDeleteForMe: (messageId: string) => void;
   onRetry: (message: ChatMessageItem) => void;
   onOpenLightbox: (item: ChatLightboxItem) => void;
+  onCallBack?: (callType: CallType) => void;
 }
 
 export default function ChatMessageBubble({
@@ -39,6 +42,7 @@ export default function ChatMessageBubble({
   onDeleteForMe,
   onRetry,
   onOpenLightbox,
+  onCallBack,
 }: ChatMessageBubbleProps) {
   if (message.messageType === "SYSTEM") {
     return (
@@ -47,6 +51,16 @@ export default function ChatMessageBubble({
           {message.content}
         </span>
       </div>
+    );
+  }
+
+  if (message.messageType === "CALL" && !message.isDeleted) {
+    return (
+      <ChatCallBubble
+        message={message}
+        isOwn={isOwn}
+        onCallBack={onCallBack}
+      />
     );
   }
 

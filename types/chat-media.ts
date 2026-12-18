@@ -65,3 +65,21 @@ export interface ChatLightboxItem {
   filename?: string;
   kind: ChatMediaKind;
 }
+
+export interface ApiChatAttachment {
+  url?: string;
+  filename?: string;
+  mimetype?: string;
+  size?: number;
+  fileUrl?: string;
+  fileName?: string;
+  fileType?: string;
+  fileSize?: number;
+}
+
+export interface ChatAttachmentItem {
+  url: string;
+  filename: string;
+  mimetype?: string;
+  size?: number;
+}

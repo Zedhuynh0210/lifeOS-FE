@@ -1,4 +1,5 @@
 import { DELETED_MESSAGE_PLACEHOLDER } from "@/hooks/queries/social-query-keys";
+import { mapMessageCallInfo } from "@/lib/call-format";
 import type {
   ApiChatAttachment,
   ApiChatConversation,
@@ -17,7 +18,9 @@ import type {
 
 export function normalizeMessageType(raw?: string): ChatMessageType {
   const upper = (raw || "TEXT").toUpperCase();
-  if (upper === "IMAGE" || upper === "FILE" || upper === "SYSTEM") return upper;
+  if (upper === "IMAGE" || upper === "FILE" || upper === "SYSTEM" || upper === "CALL") {
+    return upper;
+  }
   return "TEXT";
 }
 
@@ -30,6 +33,7 @@ export function getLastMessagePreviewText(
   if (content && content.trim()) return content;
   if (messageType === "IMAGE") return "[Hình ảnh]";
   if (messageType === "FILE") return "[Tệp đính kèm]";
+  if (messageType === "CALL") return "[Cuộc gọi]";
   return "";
 }
 
@@ -172,6 +176,7 @@ export function mapApiChatMessage(
     fileType: firstAtt?.mimetype,
     attachments: attachments.length > 0 ? attachments : undefined,
     replyTo: mapReplyTo(raw.replyTo),
+    callInfo: mapMessageCallInfo(raw.callInfo),
     readBy: mapReadBy(raw.readBy),
     isDeleted,
     pending: false,

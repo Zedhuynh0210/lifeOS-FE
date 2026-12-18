@@ -15,6 +15,7 @@ import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
 import { USER_MENU_HREFS } from "@/components/navbar/navbar-config";
 import { useNavbarSocialBadges } from "@/hooks/navbar/use-navbar-social-badges";
+import { callStore } from "@/store/call-store";
 import { deadlinesStore } from "@/store/deadlines-store";
 import { calendarDateStore } from "@/store/calendar-date-store";
 import { socialRealtimeStore } from "@/store/social-realtime-store";
@@ -148,6 +149,7 @@ export function useNavbar() {
       disconnectNotificationSocket();
       deadlinesStore.clear();
       socialRealtimeStore.clear();
+      callStore.clearAll();
       calendarDateStore.closeModal();
       lastActiveMenuRect = null;
       setUser(null);

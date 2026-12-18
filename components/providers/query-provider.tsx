@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import GlobalCallOverlay from "@/components/call/global-call-overlay";
 import NotificationSocketProvider from "@/components/providers/notification-socket-provider";
 
 export default function QueryProvider({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,7 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
   return (
     <QueryClientProvider client={queryClient}>
       <NotificationSocketProvider />
+      <GlobalCallOverlay />
       {children}
     </QueryClientProvider>
   );
