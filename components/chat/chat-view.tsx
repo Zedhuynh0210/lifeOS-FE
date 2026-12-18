@@ -59,6 +59,7 @@ export default function ChatView({
               >
                 <ChatSidebar
                   conversations={filteredConversations}
+                  currentUserId={currentUserId}
                   selectedConversationId={selectedConversationId}
                   totalUnreadCount={totalUnreadCount}
                   searchQuery={sidebarSearch}

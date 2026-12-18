@@ -1,12 +1,13 @@
 "use client";
 
-import { useUserOnlineStatus } from "@/hooks/use-social-realtime-store";
+import { useUserPresenceInfo } from "@/hooks/use-presence-label";
 
 interface UserAvatarProps {
   userId?: string;
   name: string;
   avatar?: string;
   isOnline?: boolean;
+  lastSeenAt?: string | null;
   showPresence?: boolean;
   size?: "sm" | "md" | "lg";
 }
@@ -29,10 +30,15 @@ export default function UserAvatar({
   name,
   avatar,
   isOnline = false,
+  lastSeenAt = null,
   showPresence = true,
   size = "md",
 }: UserAvatarProps) {
-  const liveOnline = useUserOnlineStatus(userId, isOnline);
+  const { isOnline: liveOnline, statusLabel } = useUserPresenceInfo(
+    userId,
+    isOnline,
+    lastSeenAt
+  );
   const styles = SIZE_MAP[size];
 
   return (
@@ -53,8 +59,8 @@ export default function UserAvatar({
 
       {showPresence && (
         <span
-          title={liveOnline ? "Online" : "Offline"}
-          aria-label={liveOnline ? "Online" : "Offline"}
+          title={statusLabel}
+          aria-label={statusLabel}
           className={`absolute bottom-0 right-0 ${styles.dot} rounded-full ring-2 ring-white dark:ring-zinc-900 transition-colors ${
             liveOnline
               ? "bg-emerald-500"

@@ -9,6 +9,33 @@ export interface SocialRealtimeSnapshot {
 
 type Listener = () => void;
 
+const LAST_SEEN_STORAGE_KEY = "lifeos_presence_last_seen";
+
+function readCachedLastSeen(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(LAST_SEEN_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object"
+      ? (parsed as Record<string, string>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCachedLastSeen(userId: string, iso: string) {
+  if (typeof window === "undefined" || !userId || !iso) return;
+  try {
+    const current = readCachedLastSeen();
+    current[userId] = iso;
+    localStorage.setItem(LAST_SEEN_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
 const EMPTY_SNAPSHOT: SocialRealtimeSnapshot = {
   presenceByUserId: {},
   pendingFriendRequestCount: 0,
@@ -25,12 +52,22 @@ class SocialRealtimeStore {
   }
 
   setUserPresence(userId: string, isOnline: boolean, timestamp?: string) {
-    if (!userId) return;
-    const prev = this.snapshot.presenceByUserId[userId];
+    const id = String(userId || "");
+    if (!id) return;
+    const prev = this.snapshot.presenceByUserId[id];
+    const resolvedLastSeen =
+      timestamp ??
+      (!isOnline ? new Date().toISOString() : prev?.lastSeenAt);
+
+    if (!isOnline && resolvedLastSeen) {
+      writeCachedLastSeen(id, resolvedLastSeen);
+    }
+
     if (
       prev &&
       prev.isOnline === isOnline &&
-      prev.lastSeenAt === (timestamp ?? prev.lastSeenAt)
+      prev.lastSeenAt === resolvedLastSeen &&
+      prev.updatedBySocket === true
     ) {
       return;
     }
@@ -39,27 +76,56 @@ class SocialRealtimeStore {
       ...this.snapshot,
       presenceByUserId: {
         ...this.snapshot.presenceByUserId,
-        [userId]: {
+        [id]: {
           isOnline,
-          lastSeenAt: timestamp ?? prev?.lastSeenAt,
+          lastSeenAt: resolvedLastSeen,
+          updatedBySocket: true,
         },
       },
     };
     this.emit();
   }
 
-  seedPresence(entries: Array<{ userId: string; isOnline: boolean; lastSeenAt?: string | null }>) {
+  seedPresence(
+    entries: Array<{
+      userId: string;
+      isOnline: boolean;
+      lastSeenAt?: string | null;
+    }>
+  ) {
     if (!entries.length) return;
     let changed = false;
     const next = { ...this.snapshot.presenceByUserId };
+    const cachedLastSeen = readCachedLastSeen();
 
     for (const entry of entries) {
-      if (!entry.userId) continue;
-      const existing = next[entry.userId];
-      if (!existing || existing.isOnline !== entry.isOnline) {
-        next[entry.userId] = {
+      const id = String(entry.userId || "");
+      if (!id) continue;
+      const existing = next[id];
+      const resolvedLastSeen =
+        entry.lastSeenAt ?? existing?.lastSeenAt ?? cachedLastSeen[id];
+      if (entry.lastSeenAt) {
+        writeCachedLastSeen(id, entry.lastSeenAt);
+      }
+
+      // Never let a REST seed overwrite a fresher live Socket presence update
+      if (existing?.updatedBySocket) {
+        if (resolvedLastSeen && resolvedLastSeen !== existing.lastSeenAt) {
+          next[id] = { ...existing, lastSeenAt: resolvedLastSeen };
+          changed = true;
+        }
+        continue;
+      }
+
+      if (
+        !existing ||
+        existing.isOnline !== entry.isOnline ||
+        existing.lastSeenAt !== resolvedLastSeen
+      ) {
+        next[id] = {
           isOnline: entry.isOnline,
-          lastSeenAt: entry.lastSeenAt ?? existing?.lastSeenAt,
+          lastSeenAt: resolvedLastSeen,
+          updatedBySocket: false,
         };
         changed = true;
       }

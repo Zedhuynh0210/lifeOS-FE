@@ -26,32 +26,35 @@ export function useConversationsQuery(enabled = true) {
     queryKey: CONVERSATIONS_QUERY_KEY,
     queryFn: async () => {
       const items = await chatService.getConversations();
-      const presenceEntries: Array<{
-        userId: string;
-        isOnline: boolean;
-        lastSeenAt?: string | null;
-      }> = [];
+      const presenceMap = new Map<
+        string,
+        { userId: string; isOnline: boolean; lastSeenAt?: string | null }
+      >();
 
       for (const conv of items) {
-        if (conv.peer && typeof conv.peer.isOnline === "boolean") {
-          presenceEntries.push({
-            userId: conv.peer.id,
-            isOnline: conv.peer.isOnline,
-            lastSeenAt: conv.peer.lastSeenAt,
-          });
-        }
         for (const participant of conv.participants) {
           if (typeof participant.isOnline === "boolean") {
-            presenceEntries.push({
+            const prev = presenceMap.get(participant.id);
+            presenceMap.set(participant.id, {
               userId: participant.id,
-              isOnline: participant.isOnline,
-              lastSeenAt: participant.lastSeenAt,
+              isOnline: Boolean(prev?.isOnline || participant.isOnline),
+              lastSeenAt: participant.lastSeenAt ?? prev?.lastSeenAt,
             });
           }
         }
+        // Always let conv.peer.isOnline (live presence from BE) take precedence
+        if (conv.peer && typeof conv.peer.isOnline === "boolean") {
+          presenceMap.set(conv.peer.id, {
+            userId: conv.peer.id,
+            isOnline: conv.peer.isOnline,
+            lastSeenAt:
+              conv.peer.lastSeenAt ??
+              presenceMap.get(conv.peer.id)?.lastSeenAt,
+          });
+        }
       }
 
-      socialRealtimeStore.seedPresence(presenceEntries);
+      socialRealtimeStore.seedPresence(Array.from(presenceMap.values()));
       return items;
     },
     enabled,

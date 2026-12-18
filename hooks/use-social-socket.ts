@@ -76,14 +76,15 @@ export function useSocialSocket() {
 
     const handlePresenceUpdate = (payload?: PresenceUpdatePayload) => {
       if (!payload?.userId || typeof payload.isOnline !== "boolean") return;
+      const uid = String(payload.userId);
       socialRealtimeStore.setUserPresence(
-        payload.userId,
+        uid,
         payload.isOnline,
         payload.timestamp
       );
       updatePresenceInSocialCaches(
         queryClient,
-        payload.userId,
+        uid,
         payload.isOnline,
         payload.timestamp
       );

@@ -38,7 +38,7 @@ export function mapApiSocialUser(
 ): SocialUserSummary | undefined {
   if (!raw) return undefined;
   if (typeof raw === "string") return { id: raw, _id: raw, name: "User" };
-  const id = String(raw._id || raw.id || "");
+  const id = String(raw._id || raw.id || raw.userId || "");
   if (!id) return undefined;
   return {
     id,
@@ -47,8 +47,20 @@ export function mapApiSocialUser(
     email: raw.email,
     avatar: raw.avatar,
     isOnline: raw.isOnline,
-    lastSeenAt: raw.lastSeenAt ?? null,
+    lastSeenAt: raw.lastSeenAt ?? raw.lastSeen ?? raw.lastActiveAt ?? null,
   };
+}
+
+export function resolveConversationPeer(
+  conv?: ChatConversationItem | null,
+  currentUserId?: string
+): SocialUserSummary | null {
+  if (!conv || conv.type === "GROUP") return null;
+  if (conv.peer?.id) return conv.peer;
+  const other = currentUserId
+    ? conv.participants.find((p) => p.id !== currentUserId)
+    : undefined;
+  return other ?? conv.participants[0] ?? null;
 }
 
 function mapReadBy(raw?: ApiChatMessage["readBy"]): ChatReadReceipt[] {
@@ -229,8 +241,7 @@ export function mapApiConversation(
   const id = String(raw._id || raw.id || "");
   if (!id) return null;
 
-  const rawParticipants = raw.participants ?? raw.members ?? [];
-  const participants = rawParticipants
+  const participants = (raw.participants ?? raw.members ?? [])
     .map((p) => mapApiSocialUser(p))
     .filter((p): p is SocialUserSummary => Boolean(p));
 
@@ -248,11 +259,7 @@ export function mapApiConversation(
     participants,
     lastMessage,
     unreadCount: Math.max(0, Number(raw.unreadCount ?? 0)),
-    updatedAt:
-      raw.updatedAt ||
-      lastMessage?.createdAt ||
-      raw.createdAt ||
-      new Date().toISOString(),
+    updatedAt: raw.updatedAt || lastMessage?.createdAt || raw.createdAt || new Date().toISOString(),
     createdAt: raw.createdAt,
   };
 }

@@ -10,12 +10,16 @@ import {
   X,
 } from "lucide-react";
 import UserAvatar from "@/components/friends/user-avatar";
-import { getLastMessagePreviewText } from "@/services/social-mappers";
+import {
+  getLastMessagePreviewText,
+  resolveConversationPeer,
+} from "@/services/social-mappers";
 import { formatVnDate, getVnDateKey } from "@/lib/date";
 import type { ChatConversationItem } from "@/types/social";
 
 interface ChatSidebarProps {
   conversations: ChatConversationItem[];
+  currentUserId?: string;
   selectedConversationId: string | null;
   totalUnreadCount: number;
   searchQuery: string;
@@ -47,6 +51,7 @@ function formatConversationTime(isoStr?: string): string {
 
 export default function ChatSidebar({
   conversations,
+  currentUserId,
   selectedConversationId,
   totalUnreadCount,
   searchQuery,
@@ -160,8 +165,9 @@ export default function ChatSidebar({
           conversations.map((conv) => {
             const isSelected = conv.id === selectedConversationId;
             const isGroup = conv.type === "GROUP";
+            const peer = resolveConversationPeer(conv, currentUserId);
             const displayName =
-              conv.name || conv.peer?.name || (isGroup ? "Group Chat" : "Chat");
+              conv.name || peer?.name || (isGroup ? "Group Chat" : "Chat");
             const timeLabel = formatConversationTime(
               conv.lastMessage?.createdAt || conv.updatedAt
             );
@@ -192,11 +198,12 @@ export default function ChatSidebar({
                   </div>
                 ) : (
                   <UserAvatar
-                    userId={conv.peer?.id}
+                    userId={peer?.id}
                     name={displayName}
-                    avatar={conv.avatar || conv.peer?.avatar}
-                    isOnline={Boolean(conv.peer?.isOnline)}
-                    showPresence={Boolean(conv.peer?.id)}
+                    avatar={conv.avatar || peer?.avatar}
+                    isOnline={Boolean(peer?.isOnline)}
+                    lastSeenAt={peer?.lastSeenAt}
+                    showPresence={Boolean(peer?.id)}
                   />
                 )}
 

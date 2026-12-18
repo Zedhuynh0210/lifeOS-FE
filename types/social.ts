@@ -11,6 +11,7 @@ export interface SocialUserSummary {
 export interface PresenceStatus {
   isOnline: boolean;
   lastSeenAt?: string;
+  updatedBySocket?: boolean;
 }
 
 export interface PresenceUpdatePayload {
@@ -47,11 +48,14 @@ export interface FriendSearchUser {
 export interface ApiSocialUser {
   _id?: string;
   id?: string;
+  userId?: string;
   name?: string;
   email?: string;
   avatar?: string;
   isOnline?: boolean;
   lastSeenAt?: string | null;
+  lastSeen?: string | null;
+  lastActiveAt?: string | null;
 }
 
 export interface ApiFriendship {

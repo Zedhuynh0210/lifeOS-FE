@@ -24,11 +24,13 @@ export function useFriendsQuery(currentUserId?: string, enabled = true) {
     queryFn: async () => {
       const items = await friendsService.getFriends(currentUserId);
       socialRealtimeStore.seedPresence(
-        items.map((f) => ({
-          userId: f.user.id,
-          isOnline: Boolean(f.user.isOnline),
-          lastSeenAt: f.user.lastSeenAt,
-        }))
+        items
+          .filter((f) => typeof f.user.isOnline === "boolean")
+          .map((f) => ({
+            userId: f.user.id,
+            isOnline: Boolean(f.user.isOnline),
+            lastSeenAt: f.user.lastSeenAt,
+          }))
       );
       return items;
     },
@@ -62,11 +64,13 @@ export function useFriendSearchQuery(query: string, enabled = true) {
     queryFn: async () => {
       const users = await friendsService.searchUsers(trimmed);
       socialRealtimeStore.seedPresence(
-        users.map((u) => ({
-          userId: u.id,
-          isOnline: Boolean(u.isOnline),
-          lastSeenAt: u.lastSeenAt,
-        }))
+        users
+          .filter((u) => typeof u.isOnline === "boolean")
+          .map((u) => ({
+            userId: u.id,
+            isOnline: Boolean(u.isOnline),
+            lastSeenAt: u.lastSeenAt,
+          }))
       );
       return users;
     },

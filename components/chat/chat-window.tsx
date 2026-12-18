@@ -5,7 +5,8 @@ import UserAvatar from "@/components/friends/user-avatar";
 import ChatComposer from "@/components/chat/chat-composer";
 import ChatMessageBubble from "@/components/chat/chat-message-bubble";
 import { useChatWindow } from "@/hooks/chat/use-chat-window";
-import { useUserOnlineStatus } from "@/hooks/use-social-realtime-store";
+import { useUserPresenceInfo } from "@/hooks/use-presence-label";
+import { resolveConversationPeer } from "@/services/social-mappers";
 import type { ChatConversationItem } from "@/types/social";
 
 interface ChatWindowProps {
@@ -19,10 +20,13 @@ export default function ChatWindow({
   currentUserId,
   onBackMobile,
 }: ChatWindowProps) {
-  const peerOnline = useUserOnlineStatus(
-    conversation?.peer?.id,
-    Boolean(conversation?.peer?.isOnline)
-  );
+  const peer = resolveConversationPeer(conversation, currentUserId);
+  const { isOnline: peerOnline, statusLabel: peerStatusLabel } =
+    useUserPresenceInfo(
+      peer?.id,
+      Boolean(peer?.isOnline),
+      peer?.lastSeenAt
+    );
   const {
     messages,
     pagination,
@@ -71,7 +75,7 @@ export default function ChatWindow({
   const isGroup = conversation.type === "GROUP";
   const displayName =
     conversation.name ||
-    conversation.peer?.name ||
+    peer?.name ||
     (isGroup ? "Group Chat" : "Direct Chat");
 
   return (
@@ -104,11 +108,12 @@ export default function ChatWindow({
             </div>
           ) : (
             <UserAvatar
-              userId={conversation.peer?.id}
+              userId={peer?.id}
               name={displayName}
-              avatar={conversation.avatar || conversation.peer?.avatar}
-              isOnline={Boolean(conversation.peer?.isOnline)}
-              showPresence={Boolean(conversation.peer?.id)}
+              avatar={conversation.avatar || peer?.avatar}
+              isOnline={Boolean(peer?.isOnline)}
+              lastSeenAt={peer?.lastSeenAt}
+              showPresence={Boolean(peer?.id)}
               size="sm"
             />
           )}
@@ -128,7 +133,7 @@ export default function ChatWindow({
                       : ""
                   }
                 >
-                  {peerOnline ? "Online" : "Offline"}
+                  {peerStatusLabel}
                 </span>
               )}
             </p>

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserAvatar from "@/components/friends/user-avatar";
-import { useUserOnlineStatus } from "@/hooks/use-social-realtime-store";
+import { useUserPresenceInfo } from "@/hooks/use-presence-label";
 import type { FriendItem } from "@/types/social";
 
 interface FriendsListTabProps {
@@ -50,7 +50,11 @@ function FriendRow({
   onUnfriend: () => void;
   onBlock: () => void;
 }) {
-  const isOnline = useUserOnlineStatus(item.user.id, Boolean(item.user.isOnline));
+  const { isOnline, statusLabel } = useUserPresenceInfo(
+    item.user.id,
+    Boolean(item.user.isOnline),
+    item.user.lastSeenAt
+  );
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -79,13 +83,13 @@ function FriendRow({
               {item.user.name}
             </p>
             <span
-              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
                 isOnline
                   ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-400"
+                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
               }`}
             >
-              {isOnline ? "Online" : "Offline"}
+              {statusLabel}
             </span>
           </div>
           {item.user.email && (
