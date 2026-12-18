@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/axios";
+import { unlockCallAudio } from "@/lib/call-ringtone";
 import {
   ACTIVE_CALL_QUERY_KEY,
   getActiveCallQueryKey,
@@ -12,7 +13,7 @@ import {
   CONVERSATIONS_QUERY_KEY,
   getChatMessagesQueryKey,
 } from "@/hooks/queries/social-query-keys";
-import { callService } from "@/services/call";
+import { callService, getCallConflictCode } from "@/services/call";
 import { callStore } from "@/store/call-store";
 import type { CallType } from "@/types/call";
 
@@ -20,6 +21,32 @@ interface StartCallMeta {
   conversationId: string;
   conversationName: string;
   peerAvatar?: string;
+  isGroup?: boolean;
+}
+
+function handleCallConflictOrError(
+  err: unknown,
+  isGroup: boolean | undefined,
+  fallbackMessage: string
+) {
+  const code = getCallConflictCode(err);
+  if (code === "CALLEE_BUSY") {
+    callStore.clearActiveCall();
+    callStore.clearIncomingCall();
+    toast.warning(
+      isGroup
+        ? "All other members are busy."
+        : "The recipient is currently busy on another call."
+    );
+    return;
+  }
+  if (code === "CALLER_BUSY") {
+    toast.warning(
+      "You are currently on another call; please end it before making or joining a new call."
+    );
+    return;
+  }
+  toast.error(getApiErrorMessage(err, fallbackMessage));
 }
 
 export function useCallActions() {
@@ -47,10 +74,13 @@ export function useCallActions() {
     async (meta: StartCallMeta, callType: CallType) => {
       if (isBusy) return;
       if (callStore.getSnapshot().activeCall) {
-        toast.info("You are already in an active call.");
+        toast.warning(
+          "You are currently on another call; please end it before making or joining a new call."
+        );
         return;
       }
 
+      unlockCallAudio();
       setIsBusy(true);
       try {
         const result = await callService.startCall(
@@ -75,9 +105,15 @@ export function useCallActions() {
           isCaller: !result.joinedExisting,
         });
 
+        if (result.busyUserIds && result.busyUserIds.length > 0) {
+          toast.info(
+            `${result.busyUserIds.length} member(s) are currently busy on another call`
+          );
+        }
+
         refreshCallCaches(meta.conversationId);
       } catch (err: unknown) {
-        toast.error(getApiErrorMessage(err, "Could not start call"));
+        handleCallConflictOrError(err, meta.isGroup, "Could not start call");
       } finally {
         setIsBusy(false);
       }
@@ -109,7 +145,7 @@ export function useCallActions() {
         });
         refreshCallCaches(meta.conversationId);
       } catch (err: unknown) {
-        toast.error(getApiErrorMessage(err, "Could not join call"));
+        handleCallConflictOrError(err, meta.isGroup, "Could not join call");
       } finally {
         setIsBusy(false);
       }

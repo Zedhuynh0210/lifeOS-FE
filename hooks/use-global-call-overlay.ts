@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useCallActions } from "@/hooks/use-call-actions";
 import { useCallStore } from "@/hooks/use-call-store";
 import { formatCallDuration } from "@/lib/call-format";
-import { startIncomingRingtone } from "@/lib/call-ringtone";
+import {
+  installCallAudioUnlock,
+  startIncomingRingtone,
+  startOutgoingRingbackTone,
+} from "@/lib/call-ringtone";
 import { callStore } from "@/store/call-store";
 
 export function useGlobalCallOverlay() {
@@ -15,14 +19,31 @@ export function useGlobalCallOverlay() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const endingCallIdRef = useRef<string | null>(null);
 
-  const incomingCallId = incomingCall?.callId ?? null;
   useEffect(() => {
-    if (!incomingCallId) return;
+    return installCallAudioUnlock();
+  }, []);
+
+  const incomingCallId = incomingCall?.callId ?? null;
+  const hasActiveCall = Boolean(activeCall);
+  useEffect(() => {
+    if (!incomingCallId || hasActiveCall) return;
     const stopRingtone = startIncomingRingtone();
     return () => {
       stopRingtone();
     };
-  }, [incomingCallId]);
+  }, [incomingCallId, hasActiveCall]);
+
+  const isOutgoingRinging = Boolean(
+    activeCall && activeCall.isCaller && activeCall.uiStatus === "RINGING"
+  );
+  const outgoingCallId = activeCall?.callId ?? null;
+  useEffect(() => {
+    if (!isOutgoingRinging || !outgoingCallId) return;
+    const stopRingback = startOutgoingRingbackTone();
+    return () => {
+      stopRingback();
+    };
+  }, [isOutgoingRinging, outgoingCallId]);
 
   const connectedAtMs = activeCall?.connectedAtMs ?? null;
   useEffect(() => {
@@ -55,6 +76,10 @@ export function useGlobalCallOverlay() {
   const handleRoomDisconnected = useCallback(() => {
     const current = callStore.getSnapshot().activeCall;
     if (!current) return;
+    if (current.uiStatus === "BUSY") {
+      callStore.clearActiveCall(current.callId);
+      return;
+    }
     if (endingCallIdRef.current === current.callId) return;
     void handleEndCall();
   }, [handleEndCall]);

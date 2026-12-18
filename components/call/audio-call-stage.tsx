@@ -37,6 +37,7 @@ export default function AudioCallStage({
   };
 
   const isConnected = activeCall.uiStatus === "CONNECTED";
+  const isBusy = activeCall.uiStatus === "BUSY";
 
   return (
     <div className="relative w-full max-w-md rounded-3xl border border-zinc-800 bg-gradient-to-b from-zinc-900 to-zinc-950 text-white shadow-2xl p-8 flex flex-col items-center text-center gap-6">
@@ -45,21 +46,29 @@ export default function AudioCallStage({
       <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-zinc-200">
         <span
           className={`h-2 w-2 rounded-full ${
-            isConnected ? "bg-emerald-400" : "bg-amber-400 animate-pulse"
+            isBusy
+              ? "bg-rose-400"
+              : isConnected
+                ? "bg-emerald-400"
+                : "bg-amber-400 animate-pulse"
           }`}
         />
-        <span>{isConnected ? "Voice Call" : "Calling..."}</span>
+        <span>
+          {isBusy ? "Line Busy" : isConnected ? "Voice Call" : "Calling..."}
+        </span>
       </div>
 
       <div className="relative flex items-center justify-center my-2">
-        {!isConnected && (
+        {!isConnected && !isBusy && (
           <span className="absolute h-28 w-28 rounded-full bg-indigo-500/25 animate-ping" />
         )}
         <div
           className={`relative rounded-full p-1.5 ${
-            isConnected
-              ? "ring-2 ring-emerald-400/70"
-              : "ring-2 ring-indigo-400/50"
+            isBusy
+              ? "ring-2 ring-rose-400/70"
+              : isConnected
+                ? "ring-2 ring-emerald-400/70"
+                : "ring-2 ring-indigo-400/50"
           }`}
         >
           <UserAvatar
@@ -75,8 +84,16 @@ export default function AudioCallStage({
         <h3 className="text-xl font-extrabold tracking-tight truncate">
           {activeCall.conversationName}
         </h3>
-        <p className="text-sm font-medium text-zinc-400 tabular-nums">
-          {isConnected ? elapsedLabel : "Ringing..."}
+        <p
+          className={`text-sm font-medium tabular-nums ${
+            isBusy ? "text-rose-400 font-semibold" : "text-zinc-400"
+          }`}
+        >
+          {isBusy
+            ? activeCall.statusNotice || "The user is busy"
+            : isConnected
+              ? elapsedLabel
+              : "Ringing..."}
         </p>
         {remoteParticipants.length > 1 && (
           <p className="inline-flex items-center gap-1 text-xs text-zinc-400">

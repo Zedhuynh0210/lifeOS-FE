@@ -22,6 +22,31 @@ interface StartJoinRawData {
   call?: ApiCallSession;
   livekit?: Partial<CallLiveKitCredentials>;
   activeCallId?: string;
+  busyUserIds?: unknown;
+}
+
+export function getCallConflictCode(err: unknown): string | null {
+  if (!axios.isAxiosError(err) || err.response?.status !== 409) return null;
+  const body = err.response.data as CallEnvelope<unknown> | undefined;
+  return typeof body?.code === "string" ? body.code : null;
+}
+
+function getConflictActiveCallId(err: unknown): string | null {
+  if (!axios.isAxiosError(err) || err.response?.status !== 409) return null;
+  const body = err.response.data as
+    | CallEnvelope<{ activeCallId?: string }>
+    | undefined;
+  if (body?.code !== "CALL_ALREADY_ACTIVE") return null;
+  return typeof body?.data?.activeCallId === "string"
+    ? body.data.activeCallId
+    : null;
+}
+
+function extractBusyUserIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((id) => (typeof id === "string" ? id.trim() : String(id || "")))
+    .filter(Boolean);
 }
 
 function mapCallSession(
@@ -80,37 +105,52 @@ export const callService = {
         callType,
       });
       const livekit = extractLiveKit(raw?.livekit);
-      return { callSession, livekit, joinedExisting: false };
+      const busyUserIds = extractBusyUserIds(raw?.busyUserIds);
+      return {
+        callSession,
+        livekit,
+        joinedExisting: false,
+        busyUserIds: busyUserIds.length > 0 ? busyUserIds : undefined,
+      };
     } catch (err: unknown) {
-      if (axios.isAxiosError(err) && err.response?.status === 409) {
-        const body = err.response.data as CallEnvelope<{
-          activeCallId?: string;
-        }>;
-        const activeCallId = body?.data?.activeCallId;
-        if (body?.code === "CALL_ALREADY_ACTIVE" && activeCallId) {
-          const joined = await this.joinCall(activeCallId);
-          return { ...joined, joinedExisting: true };
-        }
+      const activeCallId = getConflictActiveCallId(err);
+      if (activeCallId) {
+        const joined = await this.joinCall(activeCallId);
+        return { ...joined, joinedExisting: true };
       }
       throw err;
     }
   },
 
-  async joinCall(callId: string): Promise<StartOrJoinCallResult> {
-    const response = await apiClient.post<CallEnvelope<StartJoinRawData>>(
-      `calls/${encodeURIComponent(callId)}/join`
-    );
-    const payload = response.data;
-    if (payload?.success === false) {
-      throw new Error(payload.message || "Failed to join call");
-    }
+  async joinCall(
+    callId: string,
+    allowActiveRetry = true
+  ): Promise<StartOrJoinCallResult> {
+    try {
+      const response = await apiClient.post<CallEnvelope<StartJoinRawData>>(
+        `calls/${encodeURIComponent(callId)}/join`
+      );
+      const payload = response.data;
+      if (payload?.success === false) {
+        throw new Error(payload.message || "Failed to join call");
+      }
 
-    const raw = payload?.data;
-    const callSession = mapCallSession(raw?.callSession ?? raw?.call, {
-      callId,
-    });
-    const livekit = extractLiveKit(raw?.livekit);
-    return { callSession, livekit };
+      const raw = payload?.data;
+      const callSession = mapCallSession(raw?.callSession ?? raw?.call, {
+        callId,
+      });
+      const livekit = extractLiveKit(raw?.livekit);
+      return { callSession, livekit };
+    } catch (err: unknown) {
+      if (allowActiveRetry) {
+        const activeCallId = getConflictActiveCallId(err);
+        if (activeCallId && activeCallId !== callId) {
+          const joined = await this.joinCall(activeCallId, false);
+          return { ...joined, joinedExisting: true };
+        }
+      }
+      throw err;
+    }
   },
 
   async rejectCall(callId: string): Promise<void> {

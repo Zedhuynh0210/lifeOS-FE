@@ -92,6 +92,7 @@ export default function ChatWindow({
     conversationId: conversation.id,
     conversationName: displayName,
     peerAvatar: conversation.avatar || peer?.avatar,
+    isGroup,
   };
 
   const handleStartCall = (callType: CallType) => {

@@ -46,6 +46,7 @@ export interface StartOrJoinCallResult {
   callSession: CallSessionItem;
   livekit: CallLiveKitCredentials;
   joinedExisting?: boolean;
+  busyUserIds?: string[];
 }
 
 export interface IncomingCallData {
@@ -62,7 +63,8 @@ export interface ActiveCallSessionState {
   conversationName: string;
   peerAvatar?: string;
   callType: CallType;
-  uiStatus: "RINGING" | "CONNECTED";
+  uiStatus: "RINGING" | "CONNECTED" | "BUSY";
+  statusNotice?: string | null;
   connectedAtMs: number | null;
   livekit: CallLiveKitCredentials;
   isCaller: boolean;
@@ -87,6 +89,13 @@ export interface CallStatusSocketPayload {
   endedBy?: ApiSocialUser | string;
   reason?: string;
   durationSeconds?: number;
+}
+
+export interface CallBusySocketPayload {
+  callId?: string;
+  conversationId?: string;
+  busyUserIds?: string[];
+  message?: string;
 }
 
 export interface MessageCallInfo {

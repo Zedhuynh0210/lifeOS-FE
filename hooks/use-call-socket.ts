@@ -17,6 +17,7 @@ import {
 import { mapApiSocialUser } from "@/services/social-mappers";
 import { callStore } from "@/store/call-store";
 import type {
+  CallBusySocketPayload,
   CallIncomingSocketPayload,
   CallStatusSocketPayload,
   CallType,
@@ -36,6 +37,14 @@ export function useCallSocket() {
 
     const socket = connectNotificationSocket(token);
     const currentUserId = user?._id;
+    let busyCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearBusyTimer = () => {
+      if (busyCloseTimer) {
+        clearTimeout(busyCloseTimer);
+        busyCloseTimer = null;
+      }
+    };
 
     const invalidateCallRelated = (conversationId?: string) => {
       if (conversationId) {
@@ -105,6 +114,7 @@ export function useCallSocket() {
           (!callId || snapshot.activeCall.callId === callId)
       );
 
+      clearBusyTimer();
       callStore.clearIncomingCall(callId);
       callStore.clearActiveCall(callId);
 
@@ -122,6 +132,34 @@ export function useCallSocket() {
       );
     };
 
+    const handleCallBusy = (payload?: CallBusySocketPayload) => {
+      const targetConvId = payload?.conversationId
+        ? String(payload.conversationId)
+        : undefined;
+      const snapshot = callStore.getSnapshot();
+      const active = snapshot.activeCall;
+      const matchesActive = Boolean(
+        active && (!targetConvId || active.conversationId === targetConvId)
+      );
+
+      if (matchesActive && active) {
+        clearBusyTimer();
+        callStore.markActiveCallBusy(targetConvId, "The user is busy");
+        const activeCallId = active.callId;
+        const activeConvId = active.conversationId;
+        busyCloseTimer = setTimeout(() => {
+          busyCloseTimer = null;
+          callStore.clearActiveCall(activeCallId);
+          invalidateCallRelated(activeConvId);
+        }, 2000);
+        return;
+      }
+
+      if (targetConvId) {
+        invalidateCallRelated(targetConvId);
+      }
+    };
+
     const onRejected = (p?: CallStatusSocketPayload) =>
       handleTerminalEvent("rejected", p);
     const onCancelled = (p?: CallStatusSocketPayload) =>
@@ -133,14 +171,17 @@ export function useCallSocket() {
 
     socket.on("call:incoming", handleCallIncoming);
     socket.on("call:accepted", handleCallAccepted);
+    socket.on("call:busy", handleCallBusy);
     socket.on("call:rejected", onRejected);
     socket.on("call:cancelled", onCancelled);
     socket.on("call:missed", onMissed);
     socket.on("call:ended", onEnded);
 
     return () => {
+      clearBusyTimer();
       socket.off("call:incoming", handleCallIncoming);
       socket.off("call:accepted", handleCallAccepted);
+      socket.off("call:busy", handleCallBusy);
       socket.off("call:rejected", onRejected);
       socket.off("call:cancelled", onCancelled);
       socket.off("call:missed", onMissed);

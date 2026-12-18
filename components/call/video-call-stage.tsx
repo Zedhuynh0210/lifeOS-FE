@@ -31,6 +31,7 @@ export default function VideoCallStage({
   }, [remoteParticipants.length, onRemoteJoined]);
 
   const isConnected = activeCall.uiStatus === "CONNECTED";
+  const isBusy = activeCall.uiStatus === "BUSY";
 
   return (
     <div className="w-full h-full max-w-6xl max-h-[90vh] rounded-3xl overflow-hidden border border-zinc-800 bg-zinc-950 text-white shadow-2xl flex flex-col">
@@ -43,8 +44,16 @@ export default function VideoCallStage({
             <h3 className="text-sm font-bold text-white truncate">
               {activeCall.conversationName}
             </h3>
-            <p className="text-[11px] font-medium text-zinc-400 tabular-nums">
-              {isConnected ? `In call · ${elapsedLabel}` : "Ringing..."}
+            <p
+              className={`text-[11px] font-medium tabular-nums ${
+                isBusy ? "text-rose-400 font-semibold" : "text-zinc-400"
+              }`}
+            >
+              {isBusy
+                ? activeCall.statusNotice || "The user is busy"
+                : isConnected
+                  ? `In call · ${elapsedLabel}`
+                  : "Ringing..."}
             </p>
           </div>
         </div>

@@ -65,7 +65,24 @@ class CallStore {
       activeCall: {
         ...current,
         uiStatus: "CONNECTED",
+        statusNotice: null,
         connectedAtMs: current.connectedAtMs ?? Date.now(),
+      },
+    };
+    this.emit();
+  }
+
+  markActiveCallBusy(conversationId?: string, notice = "The user is busy") {
+    const current = this.snapshot.activeCall;
+    if (!current) return;
+    if (conversationId && current.conversationId !== conversationId) return;
+
+    this.snapshot = {
+      ...this.snapshot,
+      activeCall: {
+        ...current,
+        uiStatus: "BUSY",
+        statusNotice: notice,
       },
     };
     this.emit();
