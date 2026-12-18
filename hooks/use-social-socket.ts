@@ -10,6 +10,7 @@ import {
   CONVERSATIONS_QUERY_KEY,
   FRIEND_REQUESTS_QUERY_KEY,
   FRIENDS_QUERY_KEY,
+  getChatMediaQueryKey,
 } from "@/hooks/queries/social-query-keys";
 import {
   mapApiChatMessage,
@@ -185,6 +186,15 @@ export function useSocialSocket() {
 
       appendUniqueMessageInCache(queryClient, mapped);
 
+      const hasMediaOrLink =
+        Boolean(mapped.attachments && mapped.attachments.length > 0) ||
+        /https?:\/\/[^\s]+/i.test(mapped.content || "");
+      if (hasMediaOrLink) {
+        queryClient.invalidateQueries({
+          queryKey: getChatMediaQueryKey(mapped.conversationId),
+        });
+      }
+
       const typingKey = `${mapped.conversationId}:${mapped.senderId}`;
       clearTypingTimer(typingKey);
       socialRealtimeStore.removeTypingUser(
@@ -220,12 +230,8 @@ export function useSocialSocket() {
 
     const handleStopTyping = (payload?: ChatTypingPayload) => {
       if (!payload?.conversationId || !payload.userId) return;
-      const key = `${payload.conversationId}:${payload.userId}`;
-      clearTypingTimer(key);
-      socialRealtimeStore.removeTypingUser(
-        payload.conversationId,
-        payload.userId
-      );
+      clearTypingTimer(`${payload.conversationId}:${payload.userId}`);
+      socialRealtimeStore.removeTypingUser(payload.conversationId, payload.userId);
     };
 
     const handleMessageRead = (payload?: ChatMessageReadPayload) => {
@@ -241,23 +247,15 @@ export function useSocialSocket() {
 
     const handleMessageDeleted = (payload?: ChatMessageDeletedPayload) => {
       if (!payload?.conversationId || !payload.messageId) return;
-      markMessageDeletedInCache(
-        queryClient,
-        payload.conversationId,
-        payload.messageId
-      );
+      markMessageDeletedInCache(queryClient, payload.conversationId, payload.messageId);
+      queryClient.invalidateQueries({ queryKey: getChatMediaQueryKey(payload.conversationId) });
     };
 
     const handleMessageDeletedForMe = (payload?: ChatMessageDeletedPayload) => {
       if (!payload?.conversationId || !payload.messageId) return;
-      const wasLast = removeMessageForMeInCache(
-        queryClient,
-        payload.conversationId,
-        payload.messageId
-      );
-      if (wasLast) {
-        queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
-      }
+      const wasLast = removeMessageForMeInCache(queryClient, payload.conversationId, payload.messageId);
+      queryClient.invalidateQueries({ queryKey: getChatMediaQueryKey(payload.conversationId) });
+      if (wasLast) queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
     };
 
     socket.on("presence:update", handlePresenceUpdate);

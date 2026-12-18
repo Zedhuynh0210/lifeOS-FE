@@ -1,23 +1,25 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   FileText,
-  Image as ImageIcon,
+  Film,
   Loader2,
   Paperclip,
   Reply,
   Send,
   X,
 } from "lucide-react";
+import { formatAttachmentSize } from "@/components/chat/chat-attachments-view";
+import { MAX_CHAT_FILES } from "@/hooks/chat/use-chat-window";
 import type { ChatMessageItem, ChatTypingUser } from "@/types/social";
 
 interface ChatComposerProps {
   draft: string;
   onDraftChange: (val: string) => void;
-  selectedFile: File | null;
-  filePreviewUrl: string | null;
-  onSelectFile: (file: File | null) => void;
+  selectedFiles: File[];
+  onAddFiles: (files: File[]) => void;
+  onRemoveFile: (index: number) => void;
   replyingTo: ChatMessageItem | null;
   onCancelReply: () => void;
   typingUsers: ChatTypingUser[];
@@ -37,9 +39,9 @@ function formatTypingLine(users: ChatTypingUser[]): string {
 export default function ChatComposer({
   draft,
   onDraftChange,
-  selectedFile,
-  filePreviewUrl,
-  onSelectFile,
+  selectedFiles,
+  onAddFiles,
+  onRemoveFile,
   replyingTo,
   onCancelReply,
   typingUsers,
@@ -47,7 +49,29 @@ export default function ChatComposer({
   onSend,
 }: ChatComposerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const canSend = Boolean(draft.trim() || selectedFile) && !isSending;
+  const canSend =
+    Boolean(draft.trim() || selectedFiles.length > 0) && !isSending;
+
+  const previews = useMemo(
+    () =>
+      selectedFiles.map((file) => ({
+        file,
+        isImage: file.type.startsWith("image/"),
+        isVideo: file.type.startsWith("video/"),
+        previewUrl: file.type.startsWith("image/")
+          ? URL.createObjectURL(file)
+          : null,
+      })),
+    [selectedFiles]
+  );
+
+  useEffect(() => {
+    return () => {
+      previews.forEach((p) => {
+        if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+      });
+    };
+  }, [previews]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -58,7 +82,6 @@ export default function ChatComposer({
 
   return (
     <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/80 px-4 py-3 flex flex-col gap-2">
-      {/* Live Typing Indicator */}
       {typingUsers.length > 0 && (
         <div className="flex items-center gap-2 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 px-1">
           <span className="inline-flex items-center gap-0.5">
@@ -70,7 +93,6 @@ export default function ChatComposer({
         </div>
       )}
 
-      {/* Reply Preview Banner */}
       {replyingTo && (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 border-l-2 border-indigo-500 px-3 py-2 text-xs">
           <div className="flex items-center gap-2 min-w-0">
@@ -97,41 +119,54 @@ export default function ChatComposer({
         </div>
       )}
 
-      {/* Selected File / Image Preview */}
-      {selectedFile && (
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-indigo-500/8 border border-indigo-500/20 px-3 py-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {filePreviewUrl ? (
-              <img
-                src={filePreviewUrl}
-                alt={selectedFile.name}
-                className="h-10 w-10 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700 shrink-0"
-              />
-            ) : (
-              <div className="h-9 w-9 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                <FileText className="h-4 w-4" />
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-zinc-800 dark:text-zinc-100 truncate">
-                {selectedFile.name}
-              </p>
-              <p className="text-[10px] text-zinc-500">
-                {(selectedFile.size / 1024).toFixed(1)} KB
-              </p>
-            </div>
+      {/* Multi-file Preview Strip (up to 5 files) */}
+      {previews.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-[10px] font-semibold text-zinc-400 px-0.5">
+            <span>
+              Attachments ({previews.length}/{MAX_CHAT_FILES})
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onSelectFile(null);
-              if (fileInputRef.current) fileInputRef.current.value = "";
-            }}
-            aria-label="Remove attached file"
-            className="p-1 rounded-lg text-zinc-400 hover:text-red-500 cursor-pointer shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
+            {previews.map((item, idx) => (
+              <div
+                key={`${item.file.name}-${item.file.size}-${idx}`}
+                className="relative flex items-center gap-2 rounded-xl bg-indigo-500/8 border border-indigo-500/20 px-2.5 py-1.5 shrink-0 max-w-[200px]"
+              >
+                {item.previewUrl ? (
+                  <img
+                    src={item.previewUrl}
+                    alt={item.file.name}
+                    className="h-10 w-10 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700 shrink-0"
+                  />
+                ) : (
+                  <div className="h-9 w-9 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    {item.isVideo ? (
+                      <Film className="h-4 w-4" />
+                    ) : (
+                      <FileText className="h-4 w-4" />
+                    )}
+                  </div>
+                )}
+                <div className="min-w-0 pr-4">
+                  <p className="text-[11px] font-bold text-zinc-800 dark:text-zinc-100 truncate">
+                    {item.file.name}
+                  </p>
+                  <p className="text-[10px] text-zinc-500">
+                    {formatAttachmentSize(item.file.size)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemoveFile(idx)}
+                  aria-label={`Remove ${item.file.name}`}
+                  className="absolute top-1 right-1 h-5 w-5 rounded-full bg-zinc-200/80 dark:bg-zinc-800 hover:bg-red-500 hover:text-white text-zinc-500 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -140,25 +175,27 @@ export default function ChatComposer({
         <input
           ref={fileInputRef}
           type="file"
+          multiple
           className="hidden"
           onChange={(e) => {
-            const file = e.target.files?.[0] ?? null;
-            if (file) onSelectFile(file);
+            const list = e.target.files ? Array.from(e.target.files) : [];
+            if (list.length > 0) onAddFiles(list);
             e.target.value = "";
           }}
         />
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={isSending}
-          title="Attach image or file"
-          aria-label="Attach image or file"
-          className="h-10 w-10 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+          disabled={isSending || selectedFiles.length >= MAX_CHAT_FILES}
+          title={`Attach up to ${MAX_CHAT_FILES} files`}
+          aria-label="Attach images or files"
+          className="relative h-10 w-10 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
-          {selectedFile?.type.startsWith("image/") ? (
-            <ImageIcon className="h-4 w-4 text-indigo-500" />
-          ) : (
-            <Paperclip className="h-4 w-4" />
+          <Paperclip className="h-4 w-4" />
+          {selectedFiles.length > 0 && (
+            <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center">
+              {selectedFiles.length}
+            </span>
           )}
         </button>
 

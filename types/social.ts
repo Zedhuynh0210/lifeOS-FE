@@ -207,7 +207,7 @@ export interface ChatMessagesPageResult {
 
 export interface SendChatMessagePayload {
   content?: string;
-  file?: File | null;
+  files?: File[];
   replyTo?: string | null;
   clientTempId?: string;
 }

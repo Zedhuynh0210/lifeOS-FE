@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CONVERSATIONS_QUERY_KEY,
+  getChatMediaQueryKey,
   getChatMessagesQueryKey,
 } from "@/hooks/queries/social-query-keys";
 import {
@@ -168,6 +169,11 @@ export function useDeleteMessageMutation() {
         queryClient.setQueryData(key, data);
       });
     },
+    onSuccess: (_data, { conversationId }) => {
+      queryClient.invalidateQueries({
+        queryKey: getChatMediaQueryKey(conversationId),
+      });
+    },
   });
 }
 
@@ -203,7 +209,10 @@ export function useDeleteMessageForMeMutation() {
         queryClient.setQueryData(key, data);
       });
     },
-    onSuccess: (_data, _vars, context) => {
+    onSuccess: (_data, { conversationId }, context) => {
+      queryClient.invalidateQueries({
+        queryKey: getChatMediaQueryKey(conversationId),
+      });
       if (context?.wasLast) {
         queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
       }

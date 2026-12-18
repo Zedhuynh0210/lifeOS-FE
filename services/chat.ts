@@ -1,4 +1,5 @@
 import apiClient from "@/lib/axios";
+import { fetchConversationMedia } from "@/services/chat-media";
 import { mapApiChatMessage, mapApiConversation } from "@/services/social-mappers";
 import type {
   ApiChatConversation,
@@ -159,9 +160,12 @@ export const chatService = {
     const endpoint = `chat/conversations/${encodeURIComponent(conversationId)}/messages`;
 
     let response;
-    if (payload.file) {
+    const files = payload.files?.slice(0, 5) ?? [];
+    if (files.length > 0) {
       const formData = new FormData();
-      formData.append("file", payload.file);
+      for (const file of files) {
+        formData.append("files", file);
+      }
       if (payload.content?.trim()) {
         formData.append("content", payload.content.trim());
       }
@@ -224,4 +228,6 @@ export const chatService = {
       );
     }
   },
+
+  getConversationMedia: fetchConversationMedia,
 };

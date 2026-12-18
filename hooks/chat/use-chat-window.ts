@@ -21,9 +21,11 @@ import {
 import { useChatSend } from "@/hooks/chat/use-chat-send";
 import { useConversationTypingUsers } from "@/hooks/use-social-realtime-store";
 import { chatService } from "@/services/chat";
+import type { ChatLightboxItem } from "@/types/chat-media";
 import type { ChatConversationItem, ChatMessageItem } from "@/types/social";
 
 const TYPING_IDLE_MS = 2000;
+export const MAX_CHAT_FILES = 5;
 
 export function useChatWindow(
   conversation: ChatConversationItem | null,
@@ -34,18 +36,19 @@ export function useChatWindow(
 
   const [prevConvId, setPrevConvId] = useState(conversationId);
   const [draft, setDraft] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [replyingTo, setReplyingTo] = useState<ChatMessageItem | null>(null);
-  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [lightboxItem, setLightboxItem] = useState<ChatLightboxItem | null>(null);
+  const [isMediaPanelOpen, setIsMediaPanelOpen] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [openMenuMessageId, setOpenMenuMessageId] = useState<string | null>(null);
 
   if (conversationId !== prevConvId) {
     setPrevConvId(conversationId);
     setDraft("");
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setReplyingTo(null);
-    setPreviewImageUrl(null);
+    setLightboxItem(null);
     setIsLoadingOlder(false);
     setOpenMenuMessageId(null);
   }
@@ -55,10 +58,7 @@ export function useChatWindow(
   const isTypingRef = useRef(false);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMarkedMsgIdRef = useRef<string | null>(null);
-  const prevScrollSnapshotRef = useRef<{
-    height: number;
-    top: number;
-  } | null>(null);
+  const prevScrollSnapshotRef = useRef<{ height: number; top: number } | null>(null);
 
   const messagesQuery = useChatMessagesQuery(conversationId, Boolean(conversationId));
   const markReadMutation = useMarkConversationReadMutation();
@@ -73,17 +73,6 @@ export function useChatWindow(
   const messages = useMemo(() => messagesQuery.data?.messages ?? [], [messagesQuery.data]);
   const pagination = messagesQuery.data?.pagination ?? { hasMore: false, nextCursor: null };
 
-  const filePreviewUrl = useMemo(() => {
-    if (!selectedFile || !selectedFile.type.startsWith("image/")) return null;
-    return URL.createObjectURL(selectedFile);
-  }, [selectedFile]);
-
-  useEffect(() => {
-    return () => {
-      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
-    };
-  }, [filePreviewUrl]);
-
   const stopTypingNow = useCallback((targetId: string | null) => {
     if (typingTimerRef.current) {
       clearTimeout(typingTimerRef.current);
@@ -95,15 +84,12 @@ export function useChatWindow(
     }
   }, []);
 
-  // Join / Leave Socket.IO room
   useEffect(() => {
     if (!conversationId) return;
     emitChatJoinConversation(conversationId);
-
     const socket = getNotificationSocket();
     const handleReconnect = () => emitChatJoinConversation(conversationId);
     socket?.on("connect", handleReconnect);
-
     return () => {
       stopTypingNow(conversationId);
       socket?.off("connect", handleReconnect);
@@ -111,7 +97,6 @@ export function useChatWindow(
     };
   }, [conversationId, stopTypingNow]);
 
-  // Mark conversation as read on open & when receiving a new message from peer
   const markReadMutate = markReadMutation.mutate;
   const lastMessage = messages[messages.length - 1];
   const lastMsgId = lastMessage?.id ?? null;
@@ -133,19 +118,16 @@ export function useChatWindow(
     }
   }, [conversationId, lastMsgId, lastMsgSenderId, currentUserId, convUnreadCount, markReadMutate]);
 
-  // Preserve scroll position on prepend, or auto-scroll to bottom on new messages
   const firstMsgId = messages[0]?.id ?? null;
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-
     if (prevScrollSnapshotRef.current) {
       const { height, top } = prevScrollSnapshotRef.current;
       prevScrollSnapshotRef.current = null;
       el.scrollTop = el.scrollHeight - height + top;
       return;
     }
-
     if (isNearBottomRef.current) {
       el.scrollTop = el.scrollHeight;
     }
@@ -155,12 +137,10 @@ export function useChatWindow(
     if (!conversationId || !pagination.hasMore || !pagination.nextCursor || isLoadingOlder) {
       return;
     }
-
     const el = scrollContainerRef.current;
     if (el) {
       prevScrollSnapshotRef.current = { height: el.scrollHeight, top: el.scrollTop };
     }
-
     setIsLoadingOlder(true);
     try {
       const older = await chatService.getMessages(conversationId, {
@@ -179,9 +159,7 @@ export function useChatWindow(
   const handleScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    isNearBottomRef.current = distanceFromBottom < 120;
-
+    isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
     if (el.scrollTop <= 60 && pagination.hasMore && !isLoadingOlder) {
       void loadOlderMessages();
     }
@@ -190,37 +168,46 @@ export function useChatWindow(
   const handleDraftChange = (val: string) => {
     setDraft(val);
     if (!conversationId) return;
-
     if (!val.trim()) {
       stopTypingNow(conversationId);
       return;
     }
-
     if (!isTypingRef.current) {
       isTypingRef.current = true;
       emitChatTyping(conversationId);
     }
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-    typingTimerRef.current = setTimeout(() => {
-      stopTypingNow(conversationId);
-    }, TYPING_IDLE_MS);
+    typingTimerRef.current = setTimeout(() => stopTypingNow(conversationId), TYPING_IDLE_MS);
+  };
+
+  const handleAddFiles = (incoming: File[]) => {
+    if (!incoming.length) return;
+    setSelectedFiles((prev) => {
+      const combined = [...prev, ...incoming];
+      if (combined.length > MAX_CHAT_FILES) {
+        toast.warning(`Maximum ${MAX_CHAT_FILES} files per message.`);
+        return combined.slice(0, MAX_CHAT_FILES);
+      }
+      return combined;
+    });
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setSelectedFiles((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const handleSend = () => {
-    if (!conversationId) return;
-    if (!draft.trim() && !selectedFile) return;
-
+    if (!conversationId || (!draft.trim() && selectedFiles.length === 0)) return;
     stopTypingNow(conversationId);
     isNearBottomRef.current = true;
-
     const sent = sendOptimisticMessage({
       content: draft,
-      file: selectedFile,
+      files: selectedFiles,
       replyingTo,
     });
     if (sent) {
       setDraft("");
-      setSelectedFile(null);
+      setSelectedFiles([]);
       setReplyingTo(null);
     }
   };
@@ -230,11 +217,7 @@ export function useChatWindow(
     if (replyingTo?.id === messageId) setReplyingTo(null);
     deleteMessageMutation.mutate(
       { conversationId, messageId },
-      {
-        onError: (err: unknown) => {
-          toast.error(getApiErrorMessage(err, "Failed to recall message"));
-        },
-      }
+      { onError: (err: unknown) => toast.error(getApiErrorMessage(err, "Failed to recall message")) }
     );
   };
 
@@ -243,13 +226,7 @@ export function useChatWindow(
     if (replyingTo?.id === messageId) setReplyingTo(null);
     deleteForMeMutation.mutate(
       { conversationId, messageId },
-      {
-        onError: (err: unknown) => {
-          toast.error(
-            getApiErrorMessage(err, "Failed to delete message for you")
-          );
-        },
-      }
+      { onError: (err: unknown) => toast.error(getApiErrorMessage(err, "Failed to delete message for you")) }
     );
   };
 
@@ -271,21 +248,23 @@ export function useChatWindow(
   return {
     messages,
     pagination,
-    isLoadingMessages:
-      messagesQuery.isLoading && messagesQuery.fetchStatus !== "idle",
+    isLoadingMessages: messagesQuery.isLoading && messagesQuery.fetchStatus !== "idle",
     isLoadingOlder,
     scrollContainerRef,
     handleScroll,
     loadOlderMessages,
     draft,
     handleDraftChange,
-    selectedFile,
-    filePreviewUrl,
-    setSelectedFile,
+    selectedFiles,
+    handleAddFiles,
+    handleRemoveFile,
     replyingTo,
     setReplyingTo,
-    previewImageUrl,
-    setPreviewImageUrl,
+    lightboxItem,
+    setLightboxItem,
+    isMediaPanelOpen,
+    toggleMediaPanel: () => setIsMediaPanelOpen((prev) => !prev),
+    closeMediaPanel: () => setIsMediaPanelOpen(false),
     typingUsers,
     isSending: false,
     openMenuMessageId,

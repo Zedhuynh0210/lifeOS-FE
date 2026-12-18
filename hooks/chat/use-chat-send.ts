@@ -8,6 +8,7 @@ import {
   emitChatMessageSend,
   isChatSocketConnected,
 } from "@/lib/social-socket-emitters";
+import { getChatMediaQueryKey } from "@/hooks/queries/social-query-keys";
 import {
   appendUniqueMessageInCache,
   bumpConversationLastMessageInCache,
@@ -16,6 +17,7 @@ import {
 import { chatService } from "@/services/chat";
 import { mapApiChatMessage } from "@/services/social-mappers";
 import type {
+  ChatAttachmentItem,
   ChatMessageItem,
   ChatMessageType,
   SendChatMessagePayload,
@@ -26,6 +28,8 @@ interface UseChatSendParams {
   currentUserId?: string;
 }
 
+const URL_REGEX = /https?:\/\/[^\s]+/i;
+
 function generateClientTempId(): string {
   return `temp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -35,20 +39,20 @@ export function useChatSend({
   currentUserId,
 }: UseChatSendParams) {
   const queryClient = useQueryClient();
-  const blobUrlsRef = useRef<Map<string, string>>(new Map());
+  const blobUrlsRef = useRef<Map<string, string[]>>(new Map());
 
   useEffect(() => {
     const map = blobUrlsRef.current;
     return () => {
-      map.forEach((url) => URL.revokeObjectURL(url));
+      map.forEach((urls) => urls.forEach((u) => URL.revokeObjectURL(u)));
       map.clear();
     };
   }, []);
 
-  const revokeBlob = useCallback((tempId: string) => {
-    const url = blobUrlsRef.current.get(tempId);
-    if (url) {
-      URL.revokeObjectURL(url);
+  const revokeBlobs = useCallback((tempId: string) => {
+    const urls = blobUrlsRef.current.get(tempId);
+    if (urls) {
+      urls.forEach((u) => URL.revokeObjectURL(u));
       blobUrlsRef.current.delete(tempId);
     }
   }, []);
@@ -59,10 +63,11 @@ export function useChatSend({
       clientTempId: string,
       payload: SendChatMessagePayload
     ) => {
+      const hasFiles = Boolean(payload.files && payload.files.length > 0);
       try {
         let confirmed: ChatMessageItem | null = null;
 
-        if (!payload.file && isChatSocketConnected()) {
+        if (!hasFiles && isChatSocketConnected()) {
           const ack = await emitChatMessageSend({
             conversationId: targetConvId,
             content: (payload.content || "").trim(),
@@ -76,7 +81,10 @@ export function useChatSend({
 
           if (ack?.data) {
             confirmed = mapApiChatMessage(
-              { ...ack.data, clientTempId: ack.data.clientTempId || clientTempId },
+              {
+                ...ack.data,
+                clientTempId: ack.data.clientTempId || clientTempId,
+              },
               targetConvId
             );
           }
@@ -94,9 +102,15 @@ export function useChatSend({
         }
 
         if (confirmed) {
-          revokeBlob(clientTempId);
+          revokeBlobs(clientTempId);
           appendUniqueMessageInCache(queryClient, confirmed);
           bumpConversationLastMessageInCache(queryClient, targetConvId, confirmed);
+
+          if (hasFiles || URL_REGEX.test(confirmed.content || "")) {
+            queryClient.invalidateQueries({
+              queryKey: getChatMediaQueryKey(targetConvId),
+            });
+          }
         }
       } catch (err: unknown) {
         updateOptimisticMessageStatusInCache(
@@ -108,36 +122,46 @@ export function useChatSend({
         toast.error(getApiErrorMessage(err, "Failed to send message"));
       }
     },
-    [queryClient, revokeBlob]
+    [queryClient, revokeBlobs]
   );
 
   const sendOptimisticMessage = useCallback(
     (params: {
       content: string;
-      file: File | null;
+      files: File[];
       replyingTo: ChatMessageItem | null;
     }) => {
       if (!conversationId) return false;
       const trimmed = params.content.trim();
-      if (!trimmed && !params.file) return false;
+      const files = params.files.slice(0, 5);
+      if (!trimmed && files.length === 0) return false;
 
       const clientTempId = generateClientTempId();
-      const isImage = Boolean(params.file?.type.startsWith("image/"));
-      const messageType: ChatMessageType = params.file
-        ? isImage
-          ? "IMAGE"
-          : "FILE"
-        : "TEXT";
-
-      let tempFileUrl: string | undefined;
-      if (params.file && isImage) {
-        tempFileUrl = URL.createObjectURL(params.file);
-        blobUrlsRef.current.set(clientTempId, tempFileUrl);
+      const createdBlobs: string[] = [];
+      const attachments: ChatAttachmentItem[] = files.map((file) => {
+        const previewable =
+          file.type.startsWith("image/") || file.type.startsWith("video/");
+        const url = previewable ? URL.createObjectURL(file) : "";
+        if (url) createdBlobs.push(url);
+        return {
+          url,
+          filename: file.name,
+          mimetype: file.type,
+          size: file.size,
+        };
+      });
+      if (createdBlobs.length > 0) {
+        blobUrlsRef.current.set(clientTempId, createdBlobs);
       }
+
+      const allImages =
+        files.length > 0 && files.every((f) => f.type.startsWith("image/"));
+      const messageType: ChatMessageType =
+        files.length === 0 ? "TEXT" : allImages ? "IMAGE" : "FILE";
 
       const retryPayload: SendChatMessagePayload = {
         content: trimmed || undefined,
-        file: params.file,
+        files: files.length > 0 ? files : undefined,
         replyTo: params.replyingTo?.id ?? null,
         clientTempId,
       };
@@ -151,20 +175,11 @@ export function useChatSend({
         content: trimmed,
         type: messageType,
         messageType,
-        fileUrl: tempFileUrl,
-        fileName: params.file?.name,
-        fileSize: params.file?.size,
-        fileType: params.file?.type,
-        attachments: params.file
-          ? [
-              {
-                url: tempFileUrl || "",
-                filename: params.file.name,
-                mimetype: params.file.type,
-                size: params.file.size,
-              },
-            ]
-          : undefined,
+        fileUrl: attachments[0]?.url,
+        fileName: attachments[0]?.filename,
+        fileSize: attachments[0]?.size,
+        fileType: attachments[0]?.mimetype,
+        attachments: attachments.length > 0 ? attachments : undefined,
         replyTo: params.replyingTo
           ? {
               id: params.replyingTo.id,
@@ -184,9 +199,17 @@ export function useChatSend({
         createdAt: new Date().toISOString(),
       };
 
-      // Instant 0ms optimistic render
+      const sidebarPreview: ChatMessageItem =
+        !trimmed && allImages && files.length > 1
+          ? { ...optimistic, content: `[${files.length} hình ảnh]` }
+          : optimistic;
+
       appendUniqueMessageInCache(queryClient, optimistic);
-      bumpConversationLastMessageInCache(queryClient, conversationId, optimistic);
+      bumpConversationLastMessageInCache(
+        queryClient,
+        conversationId,
+        sidebarPreview
+      );
       void dispatchMessage(conversationId, clientTempId, retryPayload);
       return true;
     },
@@ -206,8 +229,5 @@ export function useChatSend({
     [conversationId, queryClient, dispatchMessage]
   );
 
-  return {
-    sendOptimisticMessage,
-    retryFailedMessage,
-  };
+  return { sendOptimisticMessage, retryFailedMessage };
 }

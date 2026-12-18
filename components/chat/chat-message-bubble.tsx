@@ -1,17 +1,12 @@
 "use client";
 
-import {
-  AlertCircle,
-  CheckCheck,
-  Download,
-  FileText,
-  Loader2,
-  RefreshCw,
-} from "lucide-react";
+import { AlertCircle, CheckCheck, Loader2, RefreshCw } from "lucide-react";
 import UserAvatar from "@/components/friends/user-avatar";
+import ChatAttachmentsView from "@/components/chat/chat-attachments-view";
 import ChatMessageActionsMenu from "@/components/chat/chat-message-actions-menu";
 import { DELETED_MESSAGE_PLACEHOLDER } from "@/hooks/queries/social-query-keys";
 import { formatVnDateTime } from "@/lib/date";
+import type { ChatLightboxItem } from "@/types/chat-media";
 import type { ChatMessageItem } from "@/types/social";
 
 interface ChatMessageBubbleProps {
@@ -27,14 +22,7 @@ interface ChatMessageBubbleProps {
   onRecall: (messageId: string) => void;
   onDeleteForMe: (messageId: string) => void;
   onRetry: (message: ChatMessageItem) => void;
-  onPreviewImage: (url: string) => void;
-}
-
-function formatFileSize(bytes?: number): string {
-  if (!bytes || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  onOpenLightbox: (item: ChatLightboxItem) => void;
 }
 
 export default function ChatMessageBubble({
@@ -50,7 +38,7 @@ export default function ChatMessageBubble({
   onRecall,
   onDeleteForMe,
   onRetry,
-  onPreviewImage,
+  onOpenLightbox,
 }: ChatMessageBubbleProps) {
   if (message.messageType === "SYSTEM") {
     return (
@@ -111,7 +99,6 @@ export default function ChatMessageBubble({
               isOwn ? "flex-row-reverse" : "flex-row"
             }`}
           >
-            {/* Message Content Bubble */}
             <div
               className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-2xs transition-opacity ${
                 message.isDeleted
@@ -127,7 +114,6 @@ export default function ChatMessageBubble({
                 <span>{DELETED_MESSAGE_PLACEHOLDER}</span>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {/* Quoted Reply Snippet */}
                   {message.replyTo && (
                     <div
                       className={`rounded-xl px-2.5 py-1.5 border-l-2 text-[11px] ${
@@ -147,84 +133,13 @@ export default function ChatMessageBubble({
                     </div>
                   )}
 
-                  {/* Attachments (IMAGE & FILE array from message.attachments) */}
-                  {attachments.map((att, attIdx) => {
-                    const isImageAtt =
-                      message.messageType === "IMAGE" ||
-                      Boolean(att.mimetype?.startsWith("image/"));
+                  <ChatAttachmentsView
+                    attachments={attachments}
+                    messageType={message.messageType}
+                    isOwn={isOwn}
+                    onOpenLightbox={onOpenLightbox}
+                  />
 
-                    if (isImageAtt && att.url) {
-                      return (
-                        <button
-                          key={`${att.url}-${attIdx}`}
-                          type="button"
-                          onClick={() => onPreviewImage(att.url)}
-                          className="block rounded-xl overflow-hidden max-w-[260px] cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                        >
-                          <img
-                            src={att.url}
-                            alt={att.filename}
-                            className="max-h-64 w-auto object-cover rounded-xl hover:opacity-95 transition-opacity"
-                          />
-                        </button>
-                      );
-                    }
-
-                    const fileContent = (
-                      <>
-                        <div
-                          className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            isOwn
-                              ? "bg-white/20 text-white"
-                              : "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400"
-                          }`}
-                        >
-                          <FileText className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold truncate max-w-[180px]">
-                            {att.filename}
-                          </p>
-                          {att.size ? (
-                            <p
-                              className={`text-[10px] ${
-                                isOwn ? "text-indigo-100" : "text-zinc-400"
-                              }`}
-                            >
-                              {formatFileSize(att.size)}
-                            </p>
-                          ) : null}
-                        </div>
-                        {att.url && (
-                          <Download className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                        )}
-                      </>
-                    );
-
-                    const cardClass = `flex items-center gap-2.5 rounded-xl px-3 py-2 border transition-colors ${
-                      isOwn
-                        ? "bg-white/15 border-white/25 hover:bg-white/20 text-white"
-                        : "bg-zinc-50 dark:bg-zinc-950/70 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-100"
-                    }`;
-
-                    return att.url ? (
-                      <a
-                        key={`${att.url}-${attIdx}`}
-                        href={att.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={cardClass}
-                      >
-                        {fileContent}
-                      </a>
-                    ) : (
-                      <div key={`${att.filename}-${attIdx}`} className={cardClass}>
-                        {fileContent}
-                      </div>
-                    );
-                  })}
-
-                  {/* Text Content / Caption (skip when empty "") */}
                   {trimmedContent.length > 0 && (
                     <p className="whitespace-pre-wrap break-words">
                       {message.content}
@@ -234,7 +149,6 @@ export default function ChatMessageBubble({
               )}
             </div>
 
-            {/* Compact 3-Dot Actions Menu */}
             {!message.pending && !message.failed && (
               <ChatMessageActionsMenu
                 isOwn={isOwn}
@@ -249,7 +163,6 @@ export default function ChatMessageBubble({
             )}
           </div>
 
-          {/* Timestamp / Pending / Failed Retry / Seen Receipt */}
           <div className="flex items-center gap-1.5 mt-1 px-1 text-[10px] text-zinc-400">
             {message.pending ? (
               <span className="inline-flex items-center gap-1 text-zinc-400 italic">
