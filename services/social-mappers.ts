@@ -1,20 +1,33 @@
 import { DELETED_MESSAGE_PLACEHOLDER } from "@/hooks/queries/social-query-keys";
-import { mapMessageCallInfo } from "@/lib/call-format";
+import {
+  formatCallHistoryLabel,
+  mapMessageCallInfo,
+  translateCallContentToEnglish,
+} from "@/lib/call-format";
+import {
+  mapApiFriendshipToFriend,
+  mapApiSocialUser,
+  resolveConversationPeer,
+} from "@/services/social-user-mappers";
+import type { MessageCallInfo } from "@/types/call";
 import type {
   ApiChatAttachment,
   ApiChatConversation,
   ApiChatMessage,
-  ApiFriendship,
-  ApiSocialUser,
   ChatAttachmentItem,
   ChatConversationItem,
   ChatMessageItem,
   ChatMessageType,
   ChatReadReceipt,
   ChatReplyPreview,
-  FriendItem,
   SocialUserSummary,
 } from "@/types/social";
+
+export {
+  mapApiFriendshipToFriend,
+  mapApiSocialUser,
+  resolveConversationPeer,
+};
 
 export function normalizeMessageType(raw?: string): ChatMessageType {
   const upper = (raw || "TEXT").toUpperCase();
@@ -27,44 +40,19 @@ export function normalizeMessageType(raw?: string): ChatMessageType {
 export function getLastMessagePreviewText(
   content?: string | null,
   messageType?: ChatMessageType,
-  isDeleted?: boolean
+  isDeleted?: boolean,
+  callInfo?: MessageCallInfo | null
 ): string {
   if (isDeleted) return DELETED_MESSAGE_PLACEHOLDER;
+  if (messageType === "CALL") {
+    return formatCallHistoryLabel(callInfo, content);
+  }
+  const translatedCall = translateCallContentToEnglish(content);
+  if (translatedCall) return translatedCall;
   if (content && content.trim()) return content;
   if (messageType === "IMAGE") return "[Hình ảnh]";
   if (messageType === "FILE") return "[Tệp đính kèm]";
-  if (messageType === "CALL") return "[Cuộc gọi]";
   return "";
-}
-
-export function mapApiSocialUser(
-  raw?: ApiSocialUser | string | null
-): SocialUserSummary | undefined {
-  if (!raw) return undefined;
-  if (typeof raw === "string") return { id: raw, _id: raw, name: "User" };
-  const id = String(raw._id || raw.id || raw.userId || "");
-  if (!id) return undefined;
-  return {
-    id,
-    _id: id,
-    name: raw.name || raw.email || "User",
-    email: raw.email,
-    avatar: raw.avatar,
-    isOnline: raw.isOnline,
-    lastSeenAt: raw.lastSeenAt ?? raw.lastSeen ?? raw.lastActiveAt ?? null,
-  };
-}
-
-export function resolveConversationPeer(
-  conv?: ChatConversationItem | null,
-  currentUserId?: string
-): SocialUserSummary | null {
-  if (!conv || conv.type === "GROUP") return null;
-  if (conv.peer?.id) return conv.peer;
-  const other = currentUserId
-    ? conv.participants.find((p) => p.id !== currentUserId)
-    : undefined;
-  return other ?? conv.participants[0] ?? null;
 }
 
 function mapReadBy(raw?: ApiChatMessage["readBy"]): ChatReadReceipt[] {
@@ -215,14 +203,21 @@ export function mapLastMessageObject(
       content: getLastMessagePreviewText(
         mapped.content,
         mapped.messageType,
-        mapped.isDeleted
+        mapped.isDeleted,
+        mapped.callInfo
       ),
     };
   }
 
   const lmType = normalizeMessageType(raw.messageType || raw.type);
   const isDeleted = Boolean(raw.isDeleted || raw.deletedAt);
-  const preview = getLastMessagePreviewText(raw.content, lmType, isDeleted);
+  const lmCallInfo = mapMessageCallInfo(raw.callInfo);
+  const preview = getLastMessagePreviewText(
+    raw.content,
+    lmType,
+    isDeleted,
+    lmCallInfo
+  );
   if (!preview) return null;
 
   return {
@@ -266,34 +261,5 @@ export function mapApiConversation(
     unreadCount: Math.max(0, Number(raw.unreadCount ?? 0)),
     updatedAt: raw.updatedAt || lastMessage?.createdAt || raw.createdAt || new Date().toISOString(),
     createdAt: raw.createdAt,
-  };
-}
-
-export function mapApiFriendshipToFriend(
-  friendship?: ApiFriendship | null,
-  currentUserId?: string,
-  conversationId?: string | null
-): FriendItem | null {
-  if (!friendship || typeof friendship !== "object") return null;
-  const friendshipId = String(friendship._id || friendship.id || "");
-  const requester = mapApiSocialUser(friendship.requester ?? friendship.sender);
-  const recipient = mapApiSocialUser(friendship.recipient ?? friendship.receiver);
-  const directFriend = mapApiSocialUser(friendship.friend ?? friendship.user);
-
-  const peer =
-    directFriend ||
-    (currentUserId && requester?.id === currentUserId
-      ? recipient
-      : recipient?.id === currentUserId
-        ? requester
-        : requester || recipient);
-
-  if (!peer) return null;
-
-  return {
-    friendshipId: friendshipId || peer.id,
-    user: peer,
-    conversationId: conversationId ?? friendship.conversationId ?? null,
-    since: friendship.updatedAt || friendship.createdAt,
   };
 }

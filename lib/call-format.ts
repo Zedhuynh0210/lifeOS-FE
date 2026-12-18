@@ -58,3 +58,54 @@ export function formatCallDuration(totalSeconds?: number | null): string {
   }
   return `${pad(minutes)}:${pad(seconds)}`;
 }
+
+export function translateCallContentToEnglish(raw?: string | null): string | null {
+  const text = (raw || "").trim();
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  if (!lower.includes("cuộc gọi") && !lower.includes("cuoc goi")) {
+    return null;
+  }
+
+  const isVideo = lower.includes("video");
+  const base = isVideo ? "Video call" : "Voice call";
+  const durationMatch = text.match(/\b\d{1,2}:\d{2}(?::\d{2})?\b/);
+
+  if (lower.includes("nhỡ") || lower.includes("nho")) {
+    return isVideo ? "Missed video call" : "Missed voice call";
+  }
+  if (lower.includes("từ chối") || lower.includes("tu choi")) {
+    return `${base} declined`;
+  }
+  if (lower.includes("hủy") || lower.includes("huỷ") || lower.includes("huy")) {
+    return `${base} cancelled`;
+  }
+  if (durationMatch) {
+    return `${base} · ${durationMatch[0]}`;
+  }
+  return base;
+}
+
+export function formatCallHistoryLabel(
+  callInfo?: MessageCallInfo | null,
+  rawContent?: string | null
+): string {
+  if (callInfo) {
+    const isVideo = callInfo.callType === "VIDEO";
+    const base = isVideo ? "Video call" : "Voice call";
+    if (callInfo.callStatus === "MISSED") {
+      return isVideo ? "Missed video call" : "Missed voice call";
+    }
+    if (callInfo.callStatus === "REJECTED") return `${base} declined`;
+    if (callInfo.callStatus === "CANCELLED") return `${base} cancelled`;
+    if (callInfo.durationSeconds && callInfo.durationSeconds > 0) {
+      return `${base} · ${formatCallDuration(callInfo.durationSeconds)}`;
+    }
+    const translated = translateCallContentToEnglish(rawContent);
+    return translated || base;
+  }
+
+  const translated = translateCallContentToEnglish(rawContent);
+  if (translated) return translated;
+  return (rawContent || "").trim() || "Voice call";
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Phone, PhoneMissed, RotateCcw, Video } from "lucide-react";
-import { formatCallDuration } from "@/lib/call-format";
+import { formatCallHistoryLabel } from "@/lib/call-format";
 import { formatVnDateTime } from "@/lib/date";
 import type { CallType } from "@/types/call";
 import type { ChatMessageItem } from "@/types/social";
@@ -23,18 +23,7 @@ export default function ChatCallBubble({
   const isMissedOrRejected =
     status === "MISSED" || status === "REJECTED" || status === "CANCELLED";
 
-  const fallbackLabel = (() => {
-    const base = callType === "VIDEO" ? "Video call" : "Voice call";
-    if (status === "MISSED") return `Missed ${base.toLowerCase()}`;
-    if (status === "REJECTED") return `${base} declined`;
-    if (status === "CANCELLED") return `${base} cancelled`;
-    if (callInfo?.durationSeconds && callInfo.durationSeconds > 0) {
-      return `${base} · ${formatCallDuration(callInfo.durationSeconds)}`;
-    }
-    return base;
-  })();
-
-  const label = message.content.trim() || fallbackLabel;
+  const label = formatCallHistoryLabel(callInfo, message.content);
   const timeLabel = formatVnDateTime(message.createdAt);
 
   return (

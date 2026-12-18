@@ -246,7 +246,8 @@ export default function ChatSidebar({
                         ? getLastMessagePreviewText(
                             conv.lastMessage.content,
                             conv.lastMessage.messageType,
-                            conv.lastMessage.isDeleted
+                            conv.lastMessage.isDeleted,
+                            conv.lastMessage.callInfo
                           ) || "No messages yet"
                         : "No messages yet"}
                     </p>
