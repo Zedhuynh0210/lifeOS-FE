@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, Menu, Moon, Search, Sparkles, Sun } from "lucide-react";
+import { CalendarDays, Menu, Moon, Search, Sun } from "lucide-react";
+import BrandLogo from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -143,9 +144,7 @@ export default function NavbarMobileControls({
         >
           <div className="flex flex-col gap-6">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20">
-                <Sparkles className="h-4.5 w-4.5" />
-              </div>
+              <BrandLogo size="sm" className="drop-shadow-xs" />
               <SheetTitle className="font-bold text-lg text-zinc-900 dark:text-white">
                 Life<span className="text-indigo-600 dark:text-indigo-400">OS</span>
               </SheetTitle>

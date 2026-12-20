@@ -15,7 +15,13 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "LifeOS - Ultimate Personal Operating System",
-  description: "Master your day, own your life. The ultimate platform to manage your planner, habits, finances, and knowledge.",
+  description:
+    "Master your day, own your life. The ultimate platform to manage your planner, habits, finances, and knowledge.",
+  icons: {
+    icon: [{ url: "/logo.png", type: "image/png" }],
+    shortcut: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 import { Toaster } from "sonner";

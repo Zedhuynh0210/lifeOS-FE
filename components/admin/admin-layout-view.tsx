@@ -6,7 +6,6 @@ import {
   Users,
   BarChart3,
   Settings,
-  ShieldCheck,
   LogOut,
   Menu,
   X,
@@ -15,6 +14,7 @@ import {
   Loader2,
   ShieldAlert,
 } from "lucide-react";
+import BrandLogo from "@/components/ui/brand-logo";
 import type { UseAdminLayoutReturn } from "@/hooks/admin/use-admin-layout";
 
 interface AdminNavItem {
@@ -79,9 +79,7 @@ function AdminSidebar({
         {/* Brand Header */}
         <div className="h-16 px-5 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800/80">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/20">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
+            <BrandLogo size="sm" className="drop-shadow-xs" />
             <div className="flex flex-col leading-tight">
               <span className="font-extrabold text-base tracking-tight text-zinc-900 dark:text-white">
                 Life<span className="text-indigo-600">OS</span>

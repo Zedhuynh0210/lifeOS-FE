@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { 
-  ArrowLeft, 
-  Sparkles, 
-  CheckCircle2 
+import {
+  ArrowLeft,
+  CheckCircle2,
 } from "lucide-react";
+import BrandLogo from "@/components/ui/brand-logo";
 
 // Hook
 import { useVerify } from "@/hooks/auth/use-verify";
@@ -95,9 +95,7 @@ export default function VerifyPage() {
         <div className="bg-white/70 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-2xl p-6 backdrop-blur-md transition-colors duration-300">
           {/* Header */}
           <div className="flex flex-col items-center text-center mb-6">
-            <div className="p-2.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl border border-indigo-500/20 mb-2">
-              <Sparkles className="h-5.5 w-5.5" />
-            </div>
+            <BrandLogo size="lg" className="mb-3 drop-shadow-md" />
             <motion.h2 variants={itemVariants} className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
               Verify Email
             </motion.h2>

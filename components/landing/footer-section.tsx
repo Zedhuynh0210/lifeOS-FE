@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import BrandLogo from "@/components/ui/brand-logo";
 
 export default function FooterSection() {
   return (
@@ -11,11 +11,11 @@ export default function FooterSection() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 text-left">
           {/* Column 1: Introduction */}
           <div className="md:col-span-5 flex flex-col gap-4">
-            <Link href="/" className="flex items-center gap-2 group w-max">
-              <div className="p-1.5 rounded-lg bg-indigo-600 text-white">
-                <Sparkles className="h-4 w-4" />
-              </div>
-              <span className="font-bold text-lg text-zinc-900 dark:text-white">LifeOS</span>
+            <Link href="/" className="flex items-center gap-2.5 group w-max">
+              <BrandLogo size="sm" className="group-hover:scale-105 transition-transform" />
+              <span className="font-bold text-lg text-zinc-900 dark:text-white">
+                Life<span className="text-indigo-600 dark:text-indigo-400">OS</span>
+              </span>
             </Link>
             <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed max-w-sm">
               Life OS is your ultimate personal dashboard. Centralize your daily agenda, build lasting habits, and connect your thoughts in a private, modern second brain.

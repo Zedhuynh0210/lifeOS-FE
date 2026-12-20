@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
-import { ArrowLeft, Sparkles, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import BrandLogo from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import RegisterForm from "@/components/auth/register-form";
 import TermsModal from "@/components/auth/terms-modal";
@@ -149,9 +150,7 @@ export default function RegisterView({
         <div className="bg-white/70 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-2xl p-6 md:p-8 backdrop-blur-md transition-colors duration-300">
           {/* Header */}
           <div className="flex flex-col items-center text-center mb-8">
-            <div className="p-3 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-2xl border border-indigo-500/20 mb-4">
-              <Sparkles className="h-6 w-6" />
-            </div>
+            <BrandLogo size="xl" className="mb-4 drop-shadow-md" />
             <motion.h2
               variants={itemVariants}
               className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white"

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import BrandLogo from "@/components/ui/brand-logo";
 import CalendarModal from "@/components/navbar/calendar-modal";
 import GlobalSearchModal from "@/components/navbar/global-search-modal";
 import NavbarDesktopActions from "@/components/navbar/navbar-desktop-actions";
@@ -24,11 +24,12 @@ export default function Navbar() {
         <div className="w-full h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
           <Link
             href="/"
-            className="flex items-center gap-3 group shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
+            className="flex items-center gap-2.5 group shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
           >
-            <div className="p-2.5 rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/20 group-hover:scale-105 group-hover:bg-indigo-700 transition-all duration-200">
-              <Sparkles className="h-5 w-5" />
-            </div>
+            <BrandLogo
+              size="md"
+              className="drop-shadow-sm group-hover:scale-105 transition-transform duration-200"
+            />
             <span className="font-bold text-xl sm:text-[22px] tracking-tight bg-gradient-to-r from-zinc-900 to-zinc-700 dark:from-white dark:to-zinc-300 bg-clip-text text-transparent">
               Life
               <span className="text-indigo-600 dark:text-indigo-400">OS</span>
