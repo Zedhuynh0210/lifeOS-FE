@@ -3,6 +3,15 @@ export interface UserSettings {
   notifications?: boolean;
 }
 
+export interface UserSubscriptionSummary {
+  tier?: "FREE" | "PLUS" | "PRO" | string;
+  plan?: "FREE" | "PLUS" | "PRO" | string;
+  planCode?: string | null;
+  status?: string;
+  expiresAt?: string | null;
+  currentPeriodEnd?: string | null;
+}
+
 export interface UserProfile {
   _id: string;
   name: string;
@@ -13,6 +22,11 @@ export interface UserProfile {
   role: string;
   hasPassword?: boolean;
   authProvider?: "local" | "google" | string;
+  subscription?: UserSubscriptionSummary | null;
+  plan?: string;
+  tier?: string;
+  planTier?: string;
+  currentPlan?: string;
   settings?: UserSettings;
   createdAt: string;
   updatedAt: string;

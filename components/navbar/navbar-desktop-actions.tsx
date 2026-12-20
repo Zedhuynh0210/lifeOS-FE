@@ -155,6 +155,12 @@ export default function NavbarDesktopActions({
         </div>
       ) : (
         <div className="flex items-center gap-3">
+          <Link
+            href="/pricing"
+            className="px-3 py-2 rounded-xl text-sm font-semibold text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70 transition-colors"
+          >
+            Pricing
+          </Link>
           <Link href="/login">
             <button
               type="button"

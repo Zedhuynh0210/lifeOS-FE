@@ -14,6 +14,7 @@ import {
   disconnectNotificationSocket,
   updateNotificationSocketToken,
 } from "@/lib/socket";
+import { upgradeModalStore } from "@/store/upgrade-modal-store";
 
 const baseURL =
   process.env.NEXT_PUBLIC_API_URL || "https://lifeos-be-mmx9.onrender.com/";
@@ -202,7 +203,41 @@ apiClient.interceptors.response.use(
     }
 
     if (error.response) {
-      if (status === 403) {
+      if (
+        status === 403 &&
+        (errorCode === "PLAN_LIMIT_REACHED" ||
+          errorCode === "UPGRADE_REQUIRED")
+      ) {
+        const body = error.response.data as
+          | {
+              message?: string;
+              requiredTier?: string;
+              currentTier?: string;
+              limit?: number;
+              currentUsage?: number;
+              data?: {
+                requiredTier?: string;
+                currentTier?: string;
+                limit?: number;
+                currentUsage?: number;
+              };
+            }
+          | undefined;
+        const meta = body?.data ?? body;
+        upgradeModalStore.open({
+          code: errorCode,
+          message:
+            body?.message ||
+            (errorCode === "PLAN_LIMIT_REACHED"
+              ? "You have reached the usage limit for your current plan."
+              : "This feature requires a higher subscription plan."),
+          requiredTier: meta?.requiredTier ?? null,
+          currentTier: meta?.currentTier ?? null,
+          limit: typeof meta?.limit === "number" ? meta.limit : null,
+          currentUsage:
+            typeof meta?.currentUsage === "number" ? meta.currentUsage : null,
+        });
+      } else if (status === 403) {
         console.error(
           "Forbidden! You do not have permission to access this resource."
         );

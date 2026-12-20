@@ -17,6 +17,7 @@ import { USER_MENU_HREFS } from "@/components/navbar/navbar-config";
 import { useNavbarSocialBadges } from "@/hooks/navbar/use-navbar-social-badges";
 import { callStore } from "@/store/call-store";
 import { deadlinesStore } from "@/store/deadlines-store";
+import { upgradeModalStore } from "@/store/upgrade-modal-store";
 import { calendarDateStore } from "@/store/calendar-date-store";
 import { socialRealtimeStore } from "@/store/social-realtime-store";
 
@@ -150,6 +151,7 @@ export function useNavbar() {
       deadlinesStore.clear();
       socialRealtimeStore.clear();
       callStore.clearAll();
+      upgradeModalStore.close();
       calendarDateStore.closeModal();
       lastActiveMenuRect = null;
       setUser(null);

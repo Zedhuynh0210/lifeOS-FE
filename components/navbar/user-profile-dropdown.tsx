@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   User,
   Settings,
+  Crown,
   Trash2,
   LogOut,
   ChevronDown,
@@ -168,6 +169,24 @@ export default function UserProfileDropdown({
                     <span className="text-xs font-semibold">Settings</span>
                     <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
                       Theme & preferences
+                    </span>
+                  </div>
+                  <ChevronRight className="h-3.5 w-3.5 ml-auto text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-200 group-hover:translate-x-0.5 transition-all" />
+                </Link>
+
+                <Link
+                  href="/billing"
+                  onClick={() => onOpenChange(false)}
+                  role="menuitem"
+                  className="group w-full text-left px-2.5 py-2 text-sm text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100/80 dark:hover:bg-zinc-900/90 rounded-xl transition-all flex items-center gap-3 cursor-pointer"
+                >
+                  <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                    <Crown className="h-4 w-4" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-xs font-semibold">Billing & Plans</span>
+                    <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                      Subscription, upgrades & limits
                     </span>
                   </div>
                   <ChevronRight className="h-3.5 w-3.5 ml-auto text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-200 group-hover:translate-x-0.5 transition-all" />

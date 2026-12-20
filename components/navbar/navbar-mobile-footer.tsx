@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, Settings, Trash2, User } from "lucide-react";
+import { Crown, LogOut, Settings, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { UserProfile } from "@/types/auth";
 
@@ -52,7 +52,7 @@ export default function NavbarMobileFooter({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Link href="/profile" onClick={onCloseMenu} className="w-full">
             <button
               type="button"
@@ -60,6 +60,15 @@ export default function NavbarMobileFooter({
             >
               <User className="h-3.5 w-3.5 text-indigo-500" />
               Profile
+            </button>
+          </Link>
+          <Link href="/billing" onClick={onCloseMenu} className="w-full">
+            <button
+              type="button"
+              className="w-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Crown className="h-3.5 w-3.5 text-emerald-500" />
+              Billing
             </button>
           </Link>
           <Link
@@ -124,6 +133,14 @@ export default function NavbarMobileFooter({
 
   return (
     <div className="flex flex-col gap-2.5 pt-5 border-t border-zinc-200/80 dark:border-zinc-800/80">
+      <Link href="/pricing" onClick={onCloseMenu} className="w-full">
+        <button
+          type="button"
+          className="w-full bg-zinc-100/80 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all font-semibold py-2.5 rounded-xl text-sm cursor-pointer"
+        >
+          Pricing & Plans
+        </button>
+      </Link>
       <Link href="/login" onClick={onCloseMenu} className="w-full">
         <button
           type="button"
