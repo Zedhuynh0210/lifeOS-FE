@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   LayoutDashboard,
+  Crown,
   Users,
   BarChart3,
   Settings,
@@ -26,6 +27,7 @@ interface AdminNavItem {
 
 const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
+  { label: "Plans", href: "/admin/plans", icon: Crown },
   { label: "Users", href: "/admin/users", icon: Users, comingSoon: true },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3, comingSoon: true },
   { label: "System Settings", href: "/admin/settings", icon: Settings, comingSoon: true },
@@ -107,7 +109,10 @@ function AdminSidebar({
           </span>
           {ADMIN_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href;
+            const isActive =
+              item.href === "/admin"
+                ? pathname === "/admin"
+                : pathname.startsWith(item.href);
 
             if (item.comingSoon) {
               return (

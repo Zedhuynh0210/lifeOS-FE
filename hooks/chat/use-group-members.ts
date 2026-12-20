@@ -11,6 +11,11 @@ import {
 import { useFriendsQuery } from "@/hooks/queries/use-friends-query";
 import type { ChatConversationItem } from "@/types/social";
 
+export type PendingGroupAction =
+  | { kind: "REMOVE_MEMBER"; memberId: string; memberName: string }
+  | { kind: "LEAVE_GROUP" }
+  | { kind: "DISBAND_GROUP" };
+
 export function useGroupMembers(
   conversation: ChatConversationItem | null,
   currentUserId?: string,
@@ -18,7 +23,8 @@ export function useGroupMembers(
 ) {
   const isGroup = conversation?.type === "GROUP";
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isDisbandModalOpen, setIsDisbandModalOpen] = useState(false);
+  const [pendingAction, setPendingAction] =
+    useState<PendingGroupAction | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [isLeaving, setIsLeaving] = useState(false);
 
@@ -49,6 +55,9 @@ export function useGroupMembers(
         ))
   );
 
+  const isActionSubmitting =
+    Boolean(removingMemberId) || isLeaving || disbandGroupMutation.isPending;
+
   const openAddModal = () => {
     if (!isGroup) return;
     setIsAddModalOpen(true);
@@ -58,13 +67,23 @@ export function useGroupMembers(
     if (!addMembersMutation.isPending) setIsAddModalOpen(false);
   };
 
-  const openDisbandModal = () => {
-    if (!isGroup || !isCurrentUserAdmin) return;
-    setIsDisbandModalOpen(true);
+  const requestRemoveMember = (memberId: string, memberName: string) => {
+    if (!isGroup || !isCurrentUserAdmin || isActionSubmitting) return;
+    setPendingAction({ kind: "REMOVE_MEMBER", memberId, memberName });
   };
 
-  const closeDisbandModal = () => {
-    if (!disbandGroupMutation.isPending) setIsDisbandModalOpen(false);
+  const requestLeaveGroup = () => {
+    if (!isGroup || !currentUserId || isActionSubmitting) return;
+    setPendingAction({ kind: "LEAVE_GROUP" });
+  };
+
+  const requestDisbandGroup = () => {
+    if (!isGroup || !isCurrentUserAdmin || isActionSubmitting) return;
+    setPendingAction({ kind: "DISBAND_GROUP" });
+  };
+
+  const closeActionModal = () => {
+    if (!isActionSubmitting) setPendingAction(null);
   };
 
   const handleAddMembers = async (participantIds: string[]) => {
@@ -86,53 +105,57 @@ export function useGroupMembers(
     }
   };
 
-  const handleRemoveMember = async (memberUserId: string, memberName: string) => {
-    if (!conversation || !isCurrentUserAdmin || removingMemberId) return;
-    setRemovingMemberId(memberUserId);
-    try {
-      await removeMemberMutation.mutateAsync({
-        conversationId: conversation.id,
-        userId: memberUserId,
-        isSelf: false,
-      });
-      toast.success(`Removed ${memberName} from the group`);
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to remove member"));
-    } finally {
-      setRemovingMemberId(null);
-    }
-  };
+  const confirmPendingAction = async () => {
+    if (!conversation || !pendingAction || isActionSubmitting) return;
 
-  const handleLeaveGroup = async () => {
-    if (!conversation || !currentUserId || isLeaving) return;
-    setIsLeaving(true);
-    try {
-      await removeMemberMutation.mutateAsync({
-        conversationId: conversation.id,
-        userId: currentUserId,
-        isSelf: true,
-      });
-      toast.info(`You left "${conversation.name || "the group"}"`);
-      onAfterCloseGroup?.();
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to leave group"));
-    } finally {
-      setIsLeaving(false);
-    }
-  };
-
-  const handleDisbandGroup = async () => {
-    if (!conversation || !isCurrentUserAdmin || disbandGroupMutation.isPending) {
+    if (pendingAction.kind === "REMOVE_MEMBER") {
+      setRemovingMemberId(pendingAction.memberId);
+      try {
+        await removeMemberMutation.mutateAsync({
+          conversationId: conversation.id,
+          userId: pendingAction.memberId,
+          isSelf: false,
+        });
+        setPendingAction(null);
+        toast.success(`Removed ${pendingAction.memberName} from the group`);
+      } catch (err: unknown) {
+        toast.error(getApiErrorMessage(err, "Failed to remove member"));
+      } finally {
+        setRemovingMemberId(null);
+      }
       return;
     }
-    try {
-      const groupName = conversation.name || "Group Chat";
-      await disbandGroupMutation.mutateAsync(conversation.id);
-      setIsDisbandModalOpen(false);
-      toast.success(`Group "${groupName}" has been disbanded.`);
-      onAfterCloseGroup?.();
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to disband group"));
+
+    if (pendingAction.kind === "LEAVE_GROUP") {
+      if (!currentUserId) return;
+      setIsLeaving(true);
+      try {
+        await removeMemberMutation.mutateAsync({
+          conversationId: conversation.id,
+          userId: currentUserId,
+          isSelf: true,
+        });
+        setPendingAction(null);
+        toast.info(`You left "${conversation.name || "the group"}"`);
+        onAfterCloseGroup?.();
+      } catch (err: unknown) {
+        toast.error(getApiErrorMessage(err, "Failed to leave group"));
+      } finally {
+        setIsLeaving(false);
+      }
+      return;
+    }
+
+    if (pendingAction.kind === "DISBAND_GROUP") {
+      try {
+        const groupName = conversation.name || "Group Chat";
+        await disbandGroupMutation.mutateAsync(conversation.id);
+        setPendingAction(null);
+        toast.success(`Group "${groupName}" has been disbanded.`);
+        onAfterCloseGroup?.();
+      } catch (err: unknown) {
+        toast.error(getApiErrorMessage(err, "Failed to disband group"));
+      }
     }
   };
 
@@ -142,9 +165,13 @@ export function useGroupMembers(
     isAddModalOpen,
     openAddModal,
     closeAddModal,
-    isDisbandModalOpen,
-    openDisbandModal,
-    closeDisbandModal,
+    pendingAction,
+    isActionSubmitting,
+    requestRemoveMember,
+    requestLeaveGroup,
+    requestDisbandGroup,
+    closeActionModal,
+    confirmPendingAction,
     eligibleFriends,
     isLoadingFriends:
       friendsQuery.isLoading && friendsQuery.fetchStatus !== "idle",
@@ -153,9 +180,6 @@ export function useGroupMembers(
     removingMemberId,
     isLeaving,
     handleAddMembers,
-    handleRemoveMember,
-    handleLeaveGroup,
-    handleDisbandGroup,
   };
 }
 

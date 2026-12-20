@@ -7,7 +7,7 @@ import ChatLightboxModal from "@/components/chat/chat-lightbox-modal";
 import ChatMediaPanel from "@/components/chat/chat-media-panel";
 import ChatMessageBubble from "@/components/chat/chat-message-bubble";
 import ChatWindowHeader from "@/components/chat/chat-window-header";
-import DisbandGroupModal from "@/components/chat/disband-group-modal";
+import GroupActionConfirmModal from "@/components/chat/group-action-confirm-modal";
 import { useChatWindow } from "@/hooks/chat/use-chat-window";
 import { useGroupMembers } from "@/hooks/chat/use-group-members";
 import { useActiveConversationCallQuery } from "@/hooks/queries/use-call-query";
@@ -245,11 +245,9 @@ export default function ChatWindow({
         isLeaving={groupMembers.isLeaving}
         isDisbanding={groupMembers.isDisbanding}
         onOpenAddMembers={groupMembers.openAddModal}
-        onOpenDisbandModal={groupMembers.openDisbandModal}
-        onRemoveMember={(uid, name) =>
-          void groupMembers.handleRemoveMember(uid, name)
-        }
-        onLeaveGroup={() => void groupMembers.handleLeaveGroup()}
+        onOpenDisbandModal={groupMembers.requestDisbandGroup}
+        onRemoveMember={groupMembers.requestRemoveMember}
+        onLeaveGroup={groupMembers.requestLeaveGroup}
       />
 
       {isGroup && (
@@ -263,12 +261,12 @@ export default function ChatWindow({
             onClose={groupMembers.closeAddModal}
             onSubmit={groupMembers.handleAddMembers}
           />
-          <DisbandGroupModal
-            open={groupMembers.isDisbandModalOpen}
+          <GroupActionConfirmModal
+            action={groupMembers.pendingAction}
             groupName={displayName}
-            isSubmitting={groupMembers.isDisbanding}
-            onClose={groupMembers.closeDisbandModal}
-            onConfirm={() => void groupMembers.handleDisbandGroup()}
+            isSubmitting={groupMembers.isActionSubmitting}
+            onClose={groupMembers.closeActionModal}
+            onConfirm={() => void groupMembers.confirmPendingAction()}
           />
         </>
       )}
