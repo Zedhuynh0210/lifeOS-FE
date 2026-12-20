@@ -21,6 +21,7 @@ import {
   TaskDeadlineBanner,
   resolveTaskDeadlineAlert,
 } from "@/components/tasks/task-deadline-alert";
+import TaskMeetingBadge from "@/components/tasks/task-meeting-badge";
 
 interface KanbanCardProps {
   task: KanbanTask;
@@ -209,6 +210,8 @@ export default function KanbanCard({
           {task.description}
         </p>
       )}
+
+      <TaskMeetingBadge task={task} />
 
       {/* Subtasks Progress & Titles */}
       {subtasks.length > 0 && (

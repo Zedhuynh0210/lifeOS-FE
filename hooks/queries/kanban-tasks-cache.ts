@@ -18,6 +18,8 @@ export function doesTaskMatchQueryFilter(
   filter?: GetTasksParams
 ): boolean {
   if (!filter) return true;
+  if (filter.source === "meeting" && !task.meeting) return false;
+  if (filter.source === "personal" && task.meeting) return false;
   const taskDateKey = toVnDateInputValue(task.deadline);
 
   if (filter.date) return taskDateKey === filter.date;

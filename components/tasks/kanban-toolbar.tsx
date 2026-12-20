@@ -3,8 +3,18 @@
 import { Search, X, Columns3, List } from "lucide-react";
 import type {
   PriorityFilterValue,
+  TaskSourceFilter,
   TasksViewMode,
 } from "@/hooks/tasks/use-kanban-board";
+
+const SOURCE_FILTER_OPTIONS: ReadonlyArray<{
+  value: TaskSourceFilter;
+  label: string;
+}> = [
+  { value: "all", label: "All" },
+  { value: "personal", label: "Personal" },
+  { value: "meeting", label: "Meeting" },
+];
 
 const PRIORITY_FILTER_OPTIONS: readonly PriorityFilterValue[] = [
   "all",
@@ -17,6 +27,8 @@ const PRIORITY_FILTER_OPTIONS: readonly PriorityFilterValue[] = [
 interface KanbanToolbarProps {
   searchQuery: string;
   onSearchChange: (val: string) => void;
+  sourceFilter: TaskSourceFilter;
+  onSourceChange: (val: TaskSourceFilter) => void;
   priorityFilter: PriorityFilterValue;
   onPriorityChange: (val: PriorityFilterValue) => void;
   tagFilter: string;
@@ -31,6 +43,8 @@ interface KanbanToolbarProps {
 export default function KanbanToolbar({
   searchQuery,
   onSearchChange,
+  sourceFilter,
+  onSourceChange,
   priorityFilter,
   onPriorityChange,
   tagFilter,
@@ -63,6 +77,26 @@ export default function KanbanToolbar({
               <X className="h-3.5 w-3.5" />
             </button>
           )}
+        </div>
+
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/80 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70 overflow-x-auto">
+          {SOURCE_FILTER_OPTIONS.map((opt) => {
+            const active = sourceFilter === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onSourceChange(opt.value)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
+                  active
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/80 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70 overflow-x-auto">

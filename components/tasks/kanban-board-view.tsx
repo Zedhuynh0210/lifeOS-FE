@@ -25,6 +25,8 @@ export default function KanbanBoardView({
   isSubmitting,
   searchQuery,
   setSearchQuery,
+  sourceFilter,
+  setSourceFilter,
   priorityFilter,
   setPriorityFilter,
   tagFilter,
@@ -93,6 +95,8 @@ export default function KanbanBoardView({
       <KanbanToolbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        sourceFilter={sourceFilter}
+        onSourceChange={setSourceFilter}
         priorityFilter={priorityFilter}
         onPriorityChange={setPriorityFilter}
         tagFilter={tagFilter}

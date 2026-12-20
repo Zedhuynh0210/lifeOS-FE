@@ -5,6 +5,7 @@ import {
   ListTodo,
   MessageCircle,
   Users,
+  Video,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,7 @@ export const USER_MENU_ITEMS: NavMenuItem[] = [
   { name: "Expense", href: "/expenses", icon: Wallet },
   { name: "Friends", href: "/friends", icon: Users },
   { name: "Chat", href: "/chat", icon: MessageCircle },
+  { name: "Meetings", href: "/meetings", icon: Video },
 ];
 
 export const USER_MENU_HREFS = USER_MENU_ITEMS.map((item) => item.href);

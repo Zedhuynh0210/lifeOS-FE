@@ -1,6 +1,11 @@
 import { formatVnDateKeyToDisplay } from "@/lib/date";
 import type { GlobalTaskScopeMode } from "@/store/calendar-date-store";
-import type { GetTasksParams, KanbanTask, TaskPriority } from "@/types/task";
+import type {
+  GetTasksParams,
+  KanbanTask,
+  TaskPriority,
+  TaskSourceFilter,
+} from "@/types/task";
 
 export type PriorityFilterValue = TaskPriority | "all";
 export type TasksViewMode = "board" | "list";
@@ -38,23 +43,25 @@ export function buildKanbanQueryParams(
   scopeMode: GlobalTaskScopeMode,
   selectedDate: string,
   weekRange: { startDate: string; endDate: string },
-  page: number
+  page: number,
+  source: TaskSourceFilter = "all"
 ): GetTasksParams {
   if (scopeMode === "date") {
-    return { date: selectedDate, page: 1, limit: DAILY_LIMIT };
+    return { date: selectedDate, source, page: 1, limit: DAILY_LIMIT };
   }
   if (scopeMode === "noDeadline") {
-    return { noDeadline: true, page: 1, limit: DAILY_LIMIT };
+    return { noDeadline: true, source, page: 1, limit: DAILY_LIMIT };
   }
   if (scopeMode === "week") {
     return {
       startDate: weekRange.startDate,
       endDate: weekRange.endDate,
+      source,
       page: 1,
       limit: DAILY_LIMIT,
     };
   }
-  return { page, limit: ALL_TASKS_LIMIT };
+  return { source, page, limit: ALL_TASKS_LIMIT };
 }
 
 export function formatActiveScopeLabel(

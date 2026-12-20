@@ -8,6 +8,8 @@ import type {
   GetTasksResponse,
   KanbanTask,
   PaginatedTasksResult,
+  TaskAssignedByRef,
+  TaskMeetingRef,
   TaskPriority,
   TaskStatus,
   TaskSubtask,
@@ -55,6 +57,27 @@ export function mapApiSubtask(sub: ApiSubtask): TaskSubtask {
   };
 }
 
+function mapTaskMeetingRef(raw: ApiTask["meetingId"]): TaskMeetingRef | null {
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    return { id: raw, title: "Meeting" };
+  }
+  const id = raw._id || raw.id || "";
+  if (!id) return null;
+  return { id, title: raw.title?.trim() || "Meeting" };
+}
+
+function mapTaskAssignedByRef(
+  raw: ApiTask["assignedBy"]
+): TaskAssignedByRef | null {
+  if (!raw) return null;
+  if (typeof raw === "string") return null;
+  const id = raw._id || raw.id || "";
+  const name = raw.name?.trim() || "";
+  if (!name) return null;
+  return { id, name, avatar: raw.avatar || undefined };
+}
+
 export function mapApiTaskToKanban(task: ApiTask): KanbanTask {
   return {
     id: task._id,
@@ -72,6 +95,9 @@ export function mapApiTaskToKanban(task: ApiTask): KanbanTask {
         }))
       : [],
     userId: task.userId,
+    meeting: mapTaskMeetingRef(task.meetingId),
+    assignedBy: mapTaskAssignedByRef(task.assignedBy),
+    rawRequirement: task.rawRequirement || undefined,
     completedAt: task.completedAt ?? null,
     deletedAt: task.deletedAt ?? null,
     createdAt: task.createdAt,

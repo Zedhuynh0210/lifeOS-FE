@@ -1,0 +1,88 @@
+import type { SocialUserSummary } from "@/types/social";
+
+export type MeetingStatus = "SCHEDULED" | "ONGOING" | "ENDED" | "CANCELLED";
+
+export type MeetingRoleFilter = "all" | "host" | "member";
+
+export type MeetingInviteStatus = "INVITED" | "ACCEPTED" | "DECLINED";
+
+export interface MeetingParticipant {
+  userId: string;
+  user: SocialUserSummary;
+  role: "HOST" | "MEMBER";
+  inviteStatus: MeetingInviteStatus;
+}
+
+export interface MeetingItem {
+  id: string;
+  title: string;
+  description: string;
+  agenda: string;
+  scheduledAt: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  status: MeetingStatus;
+  hostId: string;
+  host?: SocialUserSummary;
+  conversationId: string | null;
+  conversationName?: string;
+  participants: MeetingParticipant[];
+  myInviteStatus: MeetingInviteStatus | null;
+  myRole: "HOST" | "MEMBER" | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface MeetingsPagination {
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
+export interface MeetingsPageResult {
+  items: MeetingItem[];
+  pagination: MeetingsPagination;
+}
+
+export interface GetMeetingsParams {
+  status?: MeetingStatus | "";
+  role?: MeetingRoleFilter;
+  page?: number;
+  limit?: number;
+}
+
+export interface CreateMeetingPayload {
+  title: string;
+  description?: string;
+  agenda?: string;
+  scheduledAt?: string | null;
+  memberIds?: string[];
+  conversationId?: string | null;
+}
+
+export interface UpdateMeetingPayload {
+  title?: string;
+  description?: string;
+  agenda?: string;
+  scheduledAt?: string | null;
+}
+
+export interface RsvpMeetingPayload {
+  inviteStatus: "ACCEPTED" | "DECLINED";
+}
+
+export interface InviteParticipantsPayload {
+  memberIds: string[];
+}
+
+export interface MeetingLiveKitCredentials {
+  url: string;
+  token: string;
+  roomName: string;
+}
+
+export interface MeetingRoomJoinResult {
+  meeting: MeetingItem | null;
+  livekit: MeetingLiveKitCredentials;
+}

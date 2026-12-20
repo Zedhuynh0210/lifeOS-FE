@@ -10,6 +10,7 @@ import {
   TaskDeadlineBadge,
   resolveTaskDeadlineAlert,
 } from "@/components/tasks/task-deadline-alert";
+import TaskMeetingBadge from "@/components/tasks/task-meeting-badge";
 import type { KanbanTask, TaskStatus } from "@/types/task";
 
 interface KanbanListViewProps {
@@ -101,6 +102,11 @@ export default function KanbanListView({
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
                         {task.description}
                       </p>
+                    )}
+                    {task.meeting && (
+                      <div className="mt-1">
+                        <TaskMeetingBadge task={task} compact />
+                      </div>
                     )}
                   </div>
                 </div>

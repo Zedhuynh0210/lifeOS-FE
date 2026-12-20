@@ -78,6 +78,7 @@ export function useKanbanTasksQuery(params?: GetTasksParams, enabled = true) {
   const normalizedParams: GetTasksParams = {
     page,
     limit,
+    source: params?.source ?? "all",
     ...(params?.date ? { date: params.date } : {}),
     ...(params?.noDeadline ? { noDeadline: true } : {}),
     ...(params?.startDate && params?.endDate

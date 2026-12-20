@@ -4,6 +4,19 @@ export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
+export type TaskSourceFilter = "all" | "personal" | "meeting";
+
+export interface TaskMeetingRef {
+  id: string;
+  title: string;
+}
+
+export interface TaskAssignedByRef {
+  id: string;
+  name: string;
+  avatar?: string;
+}
+
 export type ApiTaskStatus = TaskStatus;
 
 export type ApiTaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT" | string;
@@ -25,6 +38,12 @@ export interface ApiTask {
   tags?: string[];
   subtasks?: ApiSubtask[];
   userId?: string;
+  meetingId?: string | { _id?: string; id?: string; title?: string } | null;
+  assignedBy?:
+    | string
+    | { _id?: string; id?: string; name?: string; avatar?: string }
+    | null;
+  rawRequirement?: string;
   completedAt?: string | null;
   createdAt: string;
   updatedAt?: string;
@@ -49,6 +68,7 @@ export interface GetTasksParams {
   noDeadline?: boolean;
   startDate?: string;
   endDate?: string;
+  source?: TaskSourceFilter;
 }
 
 export interface CreateTaskPayload {
@@ -157,6 +177,9 @@ export interface KanbanTask {
   deadline?: string; // ISO string or YYYY-MM-DD
   subtasks: TaskSubtask[];
   userId?: string;
+  meeting?: TaskMeetingRef | null;
+  assignedBy?: TaskAssignedByRef | null;
+  rawRequirement?: string;
   completedAt?: string | null;
   deletedAt?: string | null;
   createdAt: string;

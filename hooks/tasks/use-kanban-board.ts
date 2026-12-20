@@ -3,17 +3,8 @@
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { buildClientPagination } from "@/components/ui/pagination";
-import { getApiErrorMessage } from "@/lib/axios";
-import { toApiTaskPriority, toIsoDeadline } from "@/services/task";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
-import {
-  useCreateTaskMutation,
-  useDeleteTaskMutation,
-  useKanbanTasksQuery,
-  useRestoreTaskMutation,
-  useUpdateTaskMutation,
-  useUpdateTaskStatusMutation,
-} from "@/hooks/queries/use-kanban-tasks-query";
+import { useKanbanTasksQuery } from "@/hooks/queries/use-kanban-tasks-query";
 import {
   ALL_TASKS_LIMIT,
   buildKanbanQueryParams,
@@ -27,10 +18,11 @@ import {
 } from "@/hooks/tasks/kanban-board-helpers";
 import { useKanbanInteractions } from "@/hooks/tasks/use-kanban-interactions";
 import { useKanbanSubtasks } from "@/hooks/tasks/use-kanban-subtasks";
+import { useKanbanTaskCrud } from "@/hooks/tasks/use-kanban-task-crud";
 import { calendarDateStore } from "@/store/calendar-date-store";
-import type { KanbanTask, TaskStatus } from "@/types/task";
+import type { KanbanTask, TaskSourceFilter, TaskStatus } from "@/types/task";
 
-export type { PriorityFilterValue, TaskScopeMode, TasksViewMode };
+export type { PriorityFilterValue, TaskScopeMode, TasksViewMode, TaskSourceFilter };
 
 export function useKanbanBoard() {
   const {
@@ -39,14 +31,22 @@ export function useKanbanBoard() {
     taskScopeMode: scopeMode,
   } = useCalendarDateStore();
   const [page, setPage] = useState(1);
+  const [sourceFilter, setSourceFilter] = useState<TaskSourceFilter>("all");
 
   const weekRange = useMemo(
     () => getWeekRangeFromKey(selectedDate),
     [selectedDate]
   );
   const queryParams = useMemo(
-    () => buildKanbanQueryParams(scopeMode, selectedDate, weekRange, page),
-    [scopeMode, selectedDate, weekRange, page]
+    () =>
+      buildKanbanQueryParams(
+        scopeMode,
+        selectedDate,
+        weekRange,
+        page,
+        sourceFilter
+      ),
+    [scopeMode, selectedDate, weekRange, page, sourceFilter]
   );
 
   const {
@@ -59,13 +59,7 @@ export function useKanbanBoard() {
     refetch: refetchTasks,
   } = useKanbanTasksQuery(queryParams);
 
-  const createTaskMutation = useCreateTaskMutation();
-  const updateTaskMutation = useUpdateTaskMutation();
-  const updateTaskStatusMutation = useUpdateTaskStatusMutation();
-  const deleteTaskMutation = useDeleteTaskMutation();
-  const restoreTaskMutation = useRestoreTaskMutation();
   const subtasksHandlers = useKanbanSubtasks();
-
   const tasks = useMemo(() => paginatedData?.items ?? [], [paginatedData]);
   const pagination = useMemo(
     () =>
@@ -78,6 +72,18 @@ export function useKanbanBoard() {
     [paginatedData, tasks.length, queryParams.page, queryParams.limit]
   );
 
+  const {
+    createTaskMutation,
+    updateTaskStatusMutation,
+    isSubmitting,
+    handleSaveTask,
+    deletingTask,
+    isDeleting,
+    requestDeleteTask,
+    cancelDeleteTask,
+    confirmDeleteTask,
+  } = useKanbanTaskCrud({ tasks, scopeMode, page, setPage });
+
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] =
     useState<PriorityFilterValue>("all");
@@ -88,7 +94,6 @@ export function useKanbanBoard() {
   const [editingTask, setEditingTask] = useState<KanbanTask | null>(null);
   const [modalDefaultStatus, setModalDefaultStatus] =
     useState<TaskStatus>("TODO");
-  const [deletingTask, setDeletingTask] = useState<KanbanTask | null>(null);
 
   const activeScopeLabel = useMemo(
     () => formatActiveScopeLabel(scopeMode, selectedDate, todayKey, weekRange),
@@ -104,7 +109,6 @@ export function useKanbanBoard() {
       : "";
 
   const availableTags = useMemo(() => extractAvailableTaskTags(tasks), [tasks]);
-
   const filteredTasks = useMemo(
     () => filterKanbanTasks(tasks, searchQuery, priorityFilter, tagFilter),
     [tasks, searchQuery, priorityFilter, tagFilter]
@@ -130,6 +134,11 @@ export function useKanbanBoard() {
     setPage(1);
   };
 
+  const handleSourceFilterChange = (nextSource: TaskSourceFilter) => {
+    setSourceFilter(nextSource);
+    setPage(1);
+  };
+
   const interactions = useKanbanInteractions({
     tasks,
     scopeMode,
@@ -142,73 +151,6 @@ export function useKanbanBoard() {
     mutateTaskStatus: (vars, callbacks) =>
       updateTaskStatusMutation.mutate(vars, callbacks),
   });
-
-  const handleSaveTask = async (
-    payload: Omit<KanbanTask, "id" | "createdAt">,
-    existingId?: string
-  ) => {
-    const apiPayload = {
-      title: payload.title,
-      description: payload.description,
-      priority: toApiTaskPriority(payload.priority),
-      deadline: toIsoDeadline(payload.deadline),
-      tags: payload.tags,
-    };
-
-    if (existingId) {
-      const existingTask = tasks.find((t) => t.id === existingId);
-      await updateTaskMutation.mutateAsync({
-        id: existingId,
-        payload: apiPayload,
-      });
-      if (existingTask && existingTask.status !== payload.status) {
-        await updateTaskStatusMutation.mutateAsync({
-          id: existingId,
-          status: payload.status,
-        });
-      }
-      toast.success("Task updated successfully");
-    } else {
-      const created = await createTaskMutation.mutateAsync(apiPayload);
-      if (created && payload.status && payload.status !== "TODO") {
-        await updateTaskStatusMutation.mutateAsync({
-          id: created.id,
-          status: payload.status,
-        });
-      }
-      toast.success("Task created successfully");
-    }
-  };
-
-  const confirmDeleteTask = async () => {
-    if (!deletingTask) return;
-    const targetId = deletingTask.id;
-    const targetTitle = deletingTask.title;
-    const shouldStepBack =
-      scopeMode === "all" && tasks.length <= 1 && page > 1;
-    try {
-      await deleteTaskMutation.mutateAsync(targetId);
-      setDeletingTask(null);
-      if (shouldStepBack) setPage((prev) => Math.max(1, prev - 1));
-      toast.success(`"${targetTitle}" moved to Trash`, {
-        duration: 6000,
-        classNames: { actionButton: "toast-restore-btn" },
-        action: {
-          label: "Restore",
-          onClick: () => {
-            restoreTaskMutation
-              .mutateAsync(targetId)
-              .then(() => toast.success(`Restored "${targetTitle}"`))
-              .catch((err: unknown) =>
-                toast.error(getApiErrorMessage(err, "Failed to restore task"))
-              );
-          },
-        },
-      });
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to delete task"));
-    }
-  };
 
   return {
     todayKey,
@@ -229,12 +171,11 @@ export function useKanbanBoard() {
         ? error.message
         : "Please check your connection and try again.",
     isInitialLoading: isLoading && fetchStatus !== "idle",
-    isSubmitting:
-      createTaskMutation.isPending ||
-      updateTaskMutation.isPending ||
-      updateTaskStatusMutation.isPending,
+    isSubmitting,
     searchQuery,
     setSearchQuery,
+    sourceFilter,
+    setSourceFilter: handleSourceFilterChange,
     priorityFilter,
     setPriorityFilter,
     tagFilter,
@@ -254,10 +195,12 @@ export function useKanbanBoard() {
     doneCount,
     completionRate,
     hasActiveFilters:
+      sourceFilter !== "all" ||
       searchQuery.trim() !== "" ||
       priorityFilter !== "all" ||
       tagFilter !== "all",
     clearFilters: () => {
+      setSourceFilter("all");
       setSearchQuery("");
       setPriorityFilter("all");
       setTagFilter("all");
@@ -285,12 +228,9 @@ export function useKanbanBoard() {
     handleSaveTask,
     ...subtasksHandlers,
     deletingTask,
-    isDeleting: deleteTaskMutation.isPending,
-    requestDeleteTask: (taskId: string) =>
-      setDeletingTask(tasks.find((t) => t.id === taskId) ?? null),
-    cancelDeleteTask: () => {
-      if (!deleteTaskMutation.isPending) setDeletingTask(null);
-    },
+    isDeleting,
+    requestDeleteTask,
+    cancelDeleteTask,
     confirmDeleteTask,
   };
 }

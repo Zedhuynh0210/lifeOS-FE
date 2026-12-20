@@ -160,6 +160,9 @@ export const taskService = {
       queryParams.startDate = params.startDate;
       queryParams.endDate = params.endDate;
     }
+    if (params?.source) {
+      queryParams.source = params.source;
+    }
 
     const response = await apiClient.get<GetTasksResponse | ApiTask[]>(
       "tasks",
