@@ -12,6 +12,7 @@ import {
 } from "@/hooks/queries/use-payment-query";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 import { paymentService } from "@/services/payment";
+import { subscriptionAlertStore } from "@/store/subscription-alert-store";
 import type {
   MySubscriptionData,
   PaymentTransactionSummary,
@@ -76,6 +77,7 @@ export function usePaymentResult(mode: PaymentResultMode) {
           txStatus === "SUCCESS" ||
           txStatus === "COMPLETED"
         ) {
+          subscriptionAlertStore.clear();
           setPhase("paid");
           if (claimOrderCelebration(code)) {
             const tier =

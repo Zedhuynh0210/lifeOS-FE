@@ -10,13 +10,16 @@ import { disconnectNotificationSocket } from "@/lib/socket";
 import { isAdminRole } from "@/lib/auth-role";
 import { authService } from "@/services/auth";
 import { useAuthStore } from "@/hooks/auth/use-auth-store";
+import { useMySubscriptionQuery } from "@/hooks/queries/use-payment-query";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
 import { USER_MENU_HREFS } from "@/components/navbar/navbar-config";
 import { useNavbarSocialBadges } from "@/hooks/navbar/use-navbar-social-badges";
+import { normalizePlanTierCode } from "@/services/payment";
 import { callStore } from "@/store/call-store";
 import { deadlinesStore } from "@/store/deadlines-store";
+import { subscriptionAlertStore } from "@/store/subscription-alert-store";
 import { upgradeModalStore } from "@/store/upgrade-modal-store";
 import { calendarDateStore } from "@/store/calendar-date-store";
 import { socialRealtimeStore } from "@/store/social-realtime-store";
@@ -97,6 +100,19 @@ export function useNavbar() {
   const displayUser = profileData || user;
   const isRegularUser =
     isMounted && !!displayUser && !isAdminRole(displayUser.role);
+  const { data: subscriptionData } = useMySubscriptionQuery(isRegularUser);
+  const currentPlanTier = isRegularUser
+    ? (subscriptionData?.tier ??
+      normalizePlanTierCode(
+        displayUser?.subscription?.tier ??
+          displayUser?.subscription?.plan ??
+          displayUser?.planTier ??
+          displayUser?.tier ??
+          displayUser?.plan ??
+          displayUser?.currentPlan ??
+          "FREE"
+      ))
+    : null;
   const { unreadChatCount, pendingFriendRequestsCount } =
     useNavbarSocialBadges(isRegularUser);
 
@@ -152,6 +168,7 @@ export function useNavbar() {
       socialRealtimeStore.clear();
       callStore.clearAll();
       upgradeModalStore.close();
+      subscriptionAlertStore.clear();
       calendarDateStore.closeModal();
       lastActiveMenuRect = null;
       setUser(null);
@@ -237,6 +254,7 @@ export function useNavbar() {
     hasToken,
     displayUser,
     isRegularUser,
+    currentPlanTier,
     unreadChatCount,
     pendingFriendRequestsCount,
     isElevated: isScrolled || pathname !== "/",

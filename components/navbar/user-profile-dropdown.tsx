@@ -12,10 +12,13 @@ import {
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
+import PlanTierBadge from "@/components/billing/plan-tier-badge";
 import { UserProfile } from "@/types/auth";
+import type { PlanTierCode } from "@/types/payment";
 
 interface UserProfileDropdownProps {
   user: UserProfile;
+  planTier?: PlanTierCode | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLogout: () => void;
@@ -23,6 +26,7 @@ interface UserProfileDropdownProps {
 
 export default function UserProfileDropdown({
   user,
+  planTier,
   open,
   onOpenChange,
   onLogout,
@@ -83,9 +87,12 @@ export default function UserProfileDropdown({
           <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-950" />
         </div>
 
-        <span className="hidden xl:inline max-w-[110px] truncate text-sm font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-          {user.name || "User"}
-        </span>
+        <div className="hidden xl:flex items-center gap-1.5 min-w-0">
+          <span className="max-w-[110px] truncate text-sm font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+            {user.name || "User"}
+          </span>
+          <PlanTierBadge tier={planTier} />
+        </div>
 
         <ChevronDown
           className={`h-3.5 w-3.5 text-zinc-500 transition-transform duration-200 ${
@@ -124,10 +131,13 @@ export default function UserProfileDropdown({
                   <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-900" />
                 </div>
 
-                <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-bold text-zinc-900 dark:text-white truncate">
-                    {user.name || "User"}
-                  </span>
+                <div className="flex flex-col min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                      {user.name || "User"}
+                    </span>
+                    <PlanTierBadge tier={planTier} />
+                  </div>
                   {user.email && (
                     <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                       {user.email}

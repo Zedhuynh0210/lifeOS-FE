@@ -132,6 +132,10 @@ export function usePricing() {
     }
   };
 
+  const handleBack = () => {
+    router.push(isAuthenticated ? "/dashboard" : "/");
+  };
+
   return {
     tiers: data?.tiers ?? [],
     billingPlans: data?.billingPlans ?? [],
@@ -165,6 +169,7 @@ export function usePricing() {
       error instanceof Error ? error.message : "Failed to load pricing plans.",
     refetch,
     handleSelectPlan,
+    handleBack,
   };
 }
 

@@ -11,6 +11,7 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
+import Navbar from "@/components/navbar";
 import { formatVnDateTime } from "@/lib/date";
 import type { UsePaymentResultReturn } from "@/hooks/billing/use-payment-result";
 
@@ -63,7 +64,9 @@ export default function PaymentResultView({
             : "from-indigo-500 via-violet-500 to-indigo-500";
 
   return (
-    <main className="relative min-h-screen pt-28 pb-16 px-4 flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 overflow-hidden">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col">
+      <Navbar />
+      <main className="relative flex-1 pt-28 pb-16 px-4 flex items-center justify-center overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[320px] rounded-full bg-gradient-to-r from-indigo-500/15 via-violet-500/10 to-emerald-500/12 blur-3xl"
@@ -231,6 +234,7 @@ export default function PaymentResultView({
           </div>
         )}
       </section>
-    </main>
+      </main>
+    </div>
   );
 }

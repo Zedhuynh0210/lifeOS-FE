@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import GlobalSubscriptionAlertBanner from "@/components/billing/global-subscription-alert-banner";
 import GlobalUpgradeModal from "@/components/billing/global-upgrade-modal";
 import GlobalCallOverlay from "@/components/call/global-call-overlay";
 import NotificationSocketProvider from "@/components/providers/notification-socket-provider";
@@ -25,6 +26,7 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
     <QueryClientProvider client={queryClient}>
       <NotificationSocketProvider />
       <GlobalCallOverlay />
+      <GlobalSubscriptionAlertBanner />
       <GlobalUpgradeModal />
       {children}
     </QueryClientProvider>

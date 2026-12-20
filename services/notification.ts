@@ -50,6 +50,9 @@ export function mapApiNotification(item: ApiNotification): NotificationItem {
     type: normalizedType,
   });
 
+  const isPayment =
+    normalizedType === "PAYMENT" || normalizedType.includes("SUBSCRIPTION");
+
   return {
     id: item._id,
     userId: item.userId,
@@ -63,7 +66,13 @@ export function mapApiNotification(item: ApiNotification): NotificationItem {
     deletedAt: item.deletedAt ?? null,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
-    href: isHabit ? "/habits" : item.taskId ? "/tasks" : "/dashboard",
+    href: isPayment
+      ? "/billing"
+      : isHabit
+        ? "/habits"
+        : item.taskId
+          ? "/tasks"
+          : "/dashboard",
   };
 }
 

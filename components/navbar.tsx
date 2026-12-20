@@ -56,6 +56,7 @@ export default function Navbar() {
             theme={nav.theme}
             displayUser={nav.displayUser}
             isRegularUser={nav.isRegularUser}
+            currentPlanTier={nav.currentPlanTier}
             isNotifOpen={nav.isNotifOpen}
             isProfileOpen={nav.isProfileOpen}
             isCalendarActive={nav.isCalendarActive}
@@ -77,6 +78,7 @@ export default function Navbar() {
             theme={nav.theme}
             displayUser={nav.displayUser}
             isRegularUser={nav.isRegularUser}
+            currentPlanTier={nav.currentPlanTier}
             unreadChatCount={nav.unreadChatCount}
             pendingFriendRequestsCount={nav.pendingFriendRequestsCount}
             isNotifOpen={nav.isNotifOpen}

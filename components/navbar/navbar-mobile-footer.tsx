@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { Crown, LogOut, Settings, Trash2, User } from "lucide-react";
+import PlanTierBadge from "@/components/billing/plan-tier-badge";
 import { Button } from "@/components/ui/button";
 import type { UserProfile } from "@/types/auth";
+import type { PlanTierCode } from "@/types/payment";
 
 interface NavbarMobileFooterProps {
   isMounted: boolean;
   hasToken: boolean;
   displayUser: UserProfile | null;
+  planTier?: PlanTierCode | null;
   onCloseMenu: () => void;
   onLogout: () => void;
 }
@@ -17,6 +20,7 @@ export default function NavbarMobileFooter({
   isMounted,
   hasToken,
   displayUser,
+  planTier,
   onCloseMenu,
   onLogout,
 }: NavbarMobileFooterProps) {
@@ -40,10 +44,13 @@ export default function NavbarMobileFooter({
             )}
             <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-950" />
           </div>
-          <div className="flex flex-col text-left min-w-0">
-            <span className="font-bold text-zinc-900 dark:text-white text-sm truncate">
-              {displayUser.name || "User"}
-            </span>
+          <div className="flex flex-col text-left min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-bold text-zinc-900 dark:text-white text-sm truncate">
+                {displayUser.name || "User"}
+              </span>
+              <PlanTierBadge tier={planTier} />
+            </div>
             {displayUser.email && (
               <span className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                 {displayUser.email}

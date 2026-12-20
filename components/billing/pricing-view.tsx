@@ -2,11 +2,13 @@
 
 import {
   AlertCircle,
+  ArrowLeft,
   RefreshCw,
   ShieldCheck,
   Sparkles,
   Zap,
 } from "lucide-react";
+import Navbar from "@/components/navbar";
 import PaymentHistoryTable from "@/components/billing/payment-history-table";
 import PricingCycleToggle from "@/components/billing/pricing-cycle-toggle";
 import PricingTierCard from "@/components/billing/pricing-tier-card";
@@ -38,9 +40,22 @@ export default function PricingView({
   errorMessage,
   refetch,
   handleSelectPlan,
+  handleBack,
 }: UsePricingReturn) {
   return (
-    <main className="relative min-h-screen pt-28 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden bg-zinc-50 dark:bg-zinc-950">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col relative overflow-hidden">
+      <Navbar />
+
+      <button
+        type="button"
+        onClick={handleBack}
+        className="absolute top-24 left-6 md:left-8 inline-flex items-center gap-2 text-sm font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors group z-20 cursor-pointer"
+      >
+        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+        <span>Back to Dashboard</span>
+      </button>
+
+      <main className="relative flex-1 pt-32 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
       {/* Subtle Ambient Glow */}
       <div
         aria-hidden="true"
@@ -87,7 +102,7 @@ export default function PricingView({
         )}
 
         {/* Pricing Grid / Loading / Error */}
-        <section className="mt-12" aria-label="Subscription tiers">
+        <section id="pricing-plans" className="mt-12 scroll-mt-28" aria-label="Subscription tiers">
           {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[0, 1, 2].map((idx) => (
@@ -184,6 +199,7 @@ export default function PricingView({
           </span>
         </footer>
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

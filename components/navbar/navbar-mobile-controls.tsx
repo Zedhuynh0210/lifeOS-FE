@@ -17,6 +17,7 @@ import {
   USER_MENU_ITEMS,
 } from "@/components/navbar/navbar-config";
 import type { UserProfile } from "@/types/auth";
+import type { PlanTierCode } from "@/types/payment";
 
 interface NavbarMobileControlsProps {
   pathname: string;
@@ -25,6 +26,7 @@ interface NavbarMobileControlsProps {
   theme: "light" | "dark";
   displayUser: UserProfile | null;
   isRegularUser: boolean;
+  currentPlanTier: PlanTierCode | null;
   unreadChatCount: number;
   pendingFriendRequestsCount: number;
   isNotifOpen: boolean;
@@ -48,6 +50,7 @@ export default function NavbarMobileControls({
   theme,
   displayUser,
   isRegularUser,
+  currentPlanTier,
   unreadChatCount,
   pendingFriendRequestsCount,
   isNotifOpen,
@@ -219,6 +222,7 @@ export default function NavbarMobileControls({
             isMounted={isMounted}
             hasToken={hasToken}
             displayUser={displayUser}
+            planTier={currentPlanTier}
             onCloseMenu={() => onMobileMenuChange(false)}
             onLogout={onLogout}
           />

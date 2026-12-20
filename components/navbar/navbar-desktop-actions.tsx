@@ -7,6 +7,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import NotificationsDropdown from "@/components/navbar/notifications-dropdown";
 import UserProfileDropdown from "@/components/navbar/user-profile-dropdown";
 import type { UserProfile } from "@/types/auth";
+import type { PlanTierCode } from "@/types/payment";
 
 interface NavbarDesktopActionsProps {
   isMounted: boolean;
@@ -14,6 +15,7 @@ interface NavbarDesktopActionsProps {
   theme: "light" | "dark";
   displayUser: UserProfile | null;
   isRegularUser: boolean;
+  currentPlanTier: PlanTierCode | null;
   isNotifOpen: boolean;
   isProfileOpen: boolean;
   isCalendarActive: boolean;
@@ -34,6 +36,7 @@ export default function NavbarDesktopActions({
   theme,
   displayUser,
   isRegularUser,
+  currentPlanTier,
   isNotifOpen,
   isProfileOpen,
   isCalendarActive,
@@ -138,6 +141,7 @@ export default function NavbarDesktopActions({
       {displayUser ? (
         <UserProfileDropdown
           user={displayUser}
+          planTier={currentPlanTier}
           open={isProfileOpen}
           onOpenChange={onProfileToggle}
           onLogout={onLogout}

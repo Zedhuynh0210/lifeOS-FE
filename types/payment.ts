@@ -133,3 +133,31 @@ export interface PaymentSuccessSocketPayload {
   amount?: number;
   subscription?: unknown;
 }
+
+export interface SubscriptionExpiringSoonPayload {
+  event?: string;
+  tier?: PlanTierCode | string;
+  planCode?: string | null;
+  endDate?: string | null;
+  daysRemaining?: number;
+  message?: string;
+}
+
+export interface SubscriptionExpiredPayload {
+  event?: string;
+  previousTier?: PlanTierCode | string;
+  previousPlanCode?: string | null;
+  currentTier?: PlanTierCode | string;
+  expiredAt?: string | null;
+  message?: string;
+}
+
+export interface SubscriptionAlertState {
+  kind: "EXPIRING_SOON" | "EXPIRED";
+  tier: PlanTierCode;
+  planCode?: string | null;
+  daysRemaining?: number;
+  endDate?: string | null;
+  expiredAt?: string | null;
+  message: string;
+}
