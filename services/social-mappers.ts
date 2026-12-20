@@ -241,9 +241,25 @@ export function mapApiConversation(
   const id = String(raw._id || raw.id || "");
   if (!id) return null;
 
-  const participants = (raw.participants ?? raw.members ?? [])
+  const rawParticipants = (raw.participants ?? raw.members ?? [])
     .map((p) => mapApiSocialUser(p))
     .filter((p): p is SocialUserSummary => Boolean(p));
+
+  const explicitAdminId = (() => {
+    const src = raw.adminId ?? raw.createdBy;
+    if (!src) return null;
+    if (typeof src === "string") return src;
+    return mapApiSocialUser(src)?.id ?? null;
+  })();
+
+  const adminId =
+    explicitAdminId ??
+    rawParticipants.find((p) => p.role === "ADMIN")?.id ??
+    null;
+
+  const participants = rawParticipants.map((p) =>
+    adminId && p.id === adminId && !p.role ? { ...p, role: "ADMIN" } : p
+  );
 
   const peer = mapApiSocialUser(raw.peer) ?? null;
   const lastMessage = mapLastMessageObject(raw.lastMessage, id, raw.updatedAt);
@@ -255,6 +271,7 @@ export function mapApiConversation(
     type: isGroup ? "GROUP" : "DIRECT",
     name: raw.name || peer?.name,
     avatar: raw.avatar || peer?.avatar,
+    adminId,
     peer,
     participants,
     lastMessage,

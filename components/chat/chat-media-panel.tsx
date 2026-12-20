@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Download,
   ExternalLink,
@@ -8,45 +9,88 @@ import {
   Link2,
   Loader2,
   Play,
+  Users,
   X,
 } from "lucide-react";
 import { formatAttachmentSize } from "@/components/chat/chat-attachments-view";
+import GroupMembersSection from "@/components/chat/group-members-section";
 import { useConversationMediaPanel } from "@/hooks/queries/use-chat-media-query";
 import { formatVnDateTime } from "@/lib/date";
 import type { ChatLightboxItem, ChatMediaTabType } from "@/types/chat-media";
+import type { ChatConversationItem } from "@/types/social";
+
+type InfoPanelTab = "MEMBERS" | ChatMediaTabType;
 
 interface ChatMediaPanelProps {
-  conversationId: string;
+  conversation: ChatConversationItem;
+  currentUserId?: string;
   isOpen: boolean;
   onClose: () => void;
   onOpenLightbox: (item: ChatLightboxItem) => void;
+  isCurrentUserAdmin: boolean;
+  removingMemberId: string | null;
+  isLeaving: boolean;
+  isDisbanding: boolean;
+  onOpenAddMembers: () => void;
+  onOpenDisbandModal: () => void;
+  onRemoveMember: (memberUserId: string, memberName: string) => void;
+  onLeaveGroup: () => void;
 }
 
 export default function ChatMediaPanel({
-  conversationId,
+  conversation,
+  currentUserId,
   isOpen,
   onClose,
   onOpenLightbox,
+  isCurrentUserAdmin,
+  removingMemberId,
+  isLeaving,
+  isDisbanding,
+  onOpenAddMembers,
+  onOpenDisbandModal,
+  onRemoveMember,
+  onLeaveGroup,
 }: ChatMediaPanelProps) {
+  const isGroup = conversation.type === "GROUP";
+  const [prevConvId, setPrevConvId] = useState(conversation.id);
+  const [panelTab, setPanelTab] = useState<InfoPanelTab>(
+    isGroup ? "MEMBERS" : "MEDIA"
+  );
+
+  if (conversation.id !== prevConvId) {
+    setPrevConvId(conversation.id);
+    setPanelTab(isGroup ? "MEMBERS" : "MEDIA");
+  }
+
+  const effectiveTab: InfoPanelTab =
+    !isGroup && panelTab === "MEMBERS" ? "MEDIA" : panelTab;
+
   const {
-    activeTab,
-    setActiveTab,
+    activeTab: mediaTab,
+    setActiveTab: setMediaTab,
     counts,
     items,
     hasMore,
     isLoading,
     isLoadingMore,
     loadMore,
-  } = useConversationMediaPanel(conversationId, isOpen);
+  } = useConversationMediaPanel(
+    conversation.id,
+    isOpen && effectiveTab !== "MEMBERS"
+  );
 
   if (!isOpen) return null;
 
-  const tabs: Array<{
-    id: ChatMediaTabType;
-    label: string;
-    count: number;
-    icon: typeof ImageIcon;
-  }> = [
+  const selectTab = (tab: InfoPanelTab) => {
+    setPanelTab(tab);
+    if (tab !== "MEMBERS") setMediaTab(tab);
+  };
+
+  const tabs: Array<{ id: InfoPanelTab; label: string; count: number; icon: typeof ImageIcon }> = [
+    ...(isGroup
+      ? [{ id: "MEMBERS" as const, label: "Members", count: conversation.participants.length, icon: Users }]
+      : []),
     { id: "MEDIA", label: "Media", count: counts.media, icon: ImageIcon },
     { id: "FILES", label: "Files", count: counts.files, icon: FileText },
     { id: "LINKS", label: "Links", count: counts.links, icon: Link2 },
@@ -54,31 +98,33 @@ export default function ChatMediaPanel({
 
   return (
     <aside className="w-full sm:w-80 shrink-0 border-l border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 flex flex-col min-h-0 absolute inset-0 sm:static z-20">
-      {/* Header */}
       <div className="px-4 py-3.5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2 shrink-0">
         <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
-          Media, Files & Links
+          {isGroup ? "Group Info" : "Media, Files & Links"}
         </h3>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close media panel"
+          aria-label="Close info panel"
           className="h-7 w-7 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* 3 Tabs with Counts */}
-      <div className="p-2 border-b border-zinc-100 dark:border-zinc-800/80 grid grid-cols-3 gap-1 shrink-0">
+      <div
+        className={`p-2 border-b border-zinc-100 dark:border-zinc-800/80 grid gap-1 shrink-0 ${
+          isGroup ? "grid-cols-2" : "grid-cols-3"
+        }`}
+      >
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          const active = activeTab === tab.id;
+          const active = effectiveTab === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
                 active
                   ? "bg-indigo-600 text-white shadow-xs"
@@ -101,44 +147,47 @@ export default function ChatMediaPanel({
         })}
       </div>
 
-      {/* Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
-        {isLoading ? (
+        {effectiveTab === "MEMBERS" && isGroup ? (
+          <GroupMembersSection
+            conversation={conversation}
+            currentUserId={currentUserId}
+            isCurrentUserAdmin={isCurrentUserAdmin}
+            removingMemberId={removingMemberId}
+            isLeaving={isLeaving}
+            isDisbanding={isDisbanding}
+            onOpenAddModal={onOpenAddMembers}
+            onOpenDisbandModal={onOpenDisbandModal}
+            onRemoveMember={onRemoveMember}
+            onLeaveGroup={onLeaveGroup}
+          />
+        ) : isLoading ? (
           <div className="py-12 flex flex-col items-center justify-center gap-2 text-zinc-400">
             <Loader2 className="h-5 w-5 animate-spin text-indigo-500" />
             <span className="text-xs">Loading...</span>
           </div>
         ) : items.length === 0 ? (
           <div className="py-12 text-center text-xs text-zinc-400">
-            {activeTab === "MEDIA"
+            {mediaTab === "MEDIA"
               ? "No photos or videos shared yet."
-              : activeTab === "FILES"
+              : mediaTab === "FILES"
                 ? "No documents shared yet."
                 : "No links shared yet."}
           </div>
-        ) : activeTab === "MEDIA" ? (
+        ) : mediaTab === "MEDIA" ? (
           <div className="grid grid-cols-3 gap-1.5">
             {items.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() =>
-                  onOpenLightbox({
-                    url: item.url,
-                    filename: item.filename,
-                    kind: item.mediaKind,
-                  })
+                  onOpenLightbox({ url: item.url, filename: item.filename, kind: item.mediaKind })
                 }
                 className="relative aspect-square rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {item.mediaKind === "VIDEO" ? (
                   <>
-                    <video
-                      src={item.url}
-                      preload="metadata"
-                      muted
-                      className="h-full w-full object-cover"
-                    />
+                    <video src={item.url} preload="metadata" muted className="h-full w-full object-cover" />
                     <span className="absolute inset-0 bg-black/30 flex items-center justify-center">
                       <span className="h-7 w-7 rounded-full bg-black/60 text-white flex items-center justify-center">
                         <Play className="h-3.5 w-3.5 fill-white ml-0.5" />
@@ -155,7 +204,7 @@ export default function ChatMediaPanel({
               </button>
             ))}
           </div>
-        ) : activeTab === "FILES" ? (
+        ) : mediaTab === "FILES" ? (
           <ul className="space-y-2">
             {items.map((item) => {
               const dateLabel = formatVnDateTime(item.createdAt);
@@ -172,11 +221,7 @@ export default function ChatMediaPanel({
                       {item.filename}
                     </p>
                     <p className="text-[10px] text-zinc-400 truncate mt-0.5">
-                      {[
-                        formatAttachmentSize(item.size),
-                        item.sender?.name,
-                        dateLabel,
-                      ]
+                      {[formatAttachmentSize(item.size), item.sender?.name, dateLabel]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
@@ -227,7 +272,7 @@ export default function ChatMediaPanel({
           </ul>
         )}
 
-        {hasMore && !isLoading && (
+        {effectiveTab !== "MEMBERS" && hasMore && !isLoading && (
           <div className="pt-3 flex justify-center">
             <button
               type="button"

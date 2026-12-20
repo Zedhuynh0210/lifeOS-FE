@@ -46,6 +46,7 @@ const EMPTY_SNAPSHOT: SocialRealtimeSnapshot = {
 class SocialRealtimeStore {
   private snapshot: SocialRealtimeSnapshot = EMPTY_SNAPSHOT;
   private listeners = new Set<Listener>();
+  private closedListeners = new Set<(conversationId: string) => void>();
 
   getSnapshot(): SocialRealtimeSnapshot {
     return this.snapshot;
@@ -226,6 +227,22 @@ class SocialRealtimeStore {
   clear() {
     this.snapshot = EMPTY_SNAPSHOT;
     this.emit();
+  }
+
+  notifyConversationClosed(conversationId: string) {
+    if (!conversationId) return;
+    if (this.snapshot.activeConversationId === conversationId) {
+      this.snapshot = { ...this.snapshot, activeConversationId: null };
+      this.emit();
+    }
+    this.closedListeners.forEach((cb) => cb(conversationId));
+  }
+
+  onConversationClosed(listener: (conversationId: string) => void) {
+    this.closedListeners.add(listener);
+    return () => {
+      this.closedListeners.delete(listener);
+    };
   }
 
   subscribe(listener: Listener) {

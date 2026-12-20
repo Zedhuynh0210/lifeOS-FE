@@ -1,12 +1,15 @@
 "use client";
 
 import { Loader2, MessageCircle } from "lucide-react";
+import AddGroupMembersModal from "@/components/chat/add-group-members-modal";
 import ChatComposer from "@/components/chat/chat-composer";
 import ChatLightboxModal from "@/components/chat/chat-lightbox-modal";
 import ChatMediaPanel from "@/components/chat/chat-media-panel";
 import ChatMessageBubble from "@/components/chat/chat-message-bubble";
 import ChatWindowHeader from "@/components/chat/chat-window-header";
+import DisbandGroupModal from "@/components/chat/disband-group-modal";
 import { useChatWindow } from "@/hooks/chat/use-chat-window";
+import { useGroupMembers } from "@/hooks/chat/use-group-members";
 import { useActiveConversationCallQuery } from "@/hooks/queries/use-call-query";
 import { useCallActions } from "@/hooks/use-call-actions";
 import { useCallStore } from "@/hooks/use-call-store";
@@ -19,12 +22,14 @@ interface ChatWindowProps {
   conversation: ChatConversationItem | null;
   currentUserId?: string;
   onBackMobile?: () => void;
+  onLeaveGroupComplete?: () => void;
 }
 
 export default function ChatWindow({
   conversation,
   currentUserId,
   onBackMobile,
+  onLeaveGroupComplete,
 }: ChatWindowProps) {
   const peer = resolveConversationPeer(conversation, currentUserId);
   const { isOnline: peerOnline, statusLabel: peerStatusLabel } =
@@ -34,6 +39,11 @@ export default function ChatWindow({
   const { isBusy: isCallBusy, startCall, joinActiveCall } = useCallActions();
   const { data: activeConversationCall = null } =
     useActiveConversationCallQuery(conversation?.id, Boolean(conversation?.id));
+  const groupMembers = useGroupMembers(
+    conversation,
+    currentUserId,
+    onLeaveGroupComplete
+  );
 
   const {
     messages,
@@ -121,6 +131,7 @@ export default function ChatWindow({
           peerStatusLabel={peerStatusLabel}
           isMediaPanelOpen={isMediaPanelOpen}
           onToggleMediaPanel={toggleMediaPanel}
+          onOpenAddMembers={isGroup ? groupMembers.openAddModal : undefined}
           onBackMobile={onBackMobile}
           activeConversationCall={activeConversationCall}
           isAlreadyInThisCall={isAlreadyInThisCall}
@@ -222,13 +233,45 @@ export default function ChatWindow({
         />
       </div>
 
-      {/* Right Panel: Media, Files & Links */}
+      {/* Right Panel: Group Info / Media, Files & Links */}
       <ChatMediaPanel
-        conversationId={conversation.id}
+        conversation={conversation}
+        currentUserId={currentUserId}
         isOpen={isMediaPanelOpen}
         onClose={closeMediaPanel}
         onOpenLightbox={setLightboxItem}
+        isCurrentUserAdmin={groupMembers.isCurrentUserAdmin}
+        removingMemberId={groupMembers.removingMemberId}
+        isLeaving={groupMembers.isLeaving}
+        isDisbanding={groupMembers.isDisbanding}
+        onOpenAddMembers={groupMembers.openAddModal}
+        onOpenDisbandModal={groupMembers.openDisbandModal}
+        onRemoveMember={(uid, name) =>
+          void groupMembers.handleRemoveMember(uid, name)
+        }
+        onLeaveGroup={() => void groupMembers.handleLeaveGroup()}
       />
+
+      {isGroup && (
+        <>
+          <AddGroupMembersModal
+            open={groupMembers.isAddModalOpen}
+            groupName={displayName}
+            friends={groupMembers.eligibleFriends}
+            isLoadingFriends={groupMembers.isLoadingFriends}
+            isSubmitting={groupMembers.isAddingMembers}
+            onClose={groupMembers.closeAddModal}
+            onSubmit={groupMembers.handleAddMembers}
+          />
+          <DisbandGroupModal
+            open={groupMembers.isDisbandModalOpen}
+            groupName={displayName}
+            isSubmitting={groupMembers.isDisbanding}
+            onClose={groupMembers.closeDisbandModal}
+            onConfirm={() => void groupMembers.handleDisbandGroup()}
+          />
+        </>
+      )}
 
       <ChatLightboxModal
         item={lightboxItem}

@@ -93,6 +93,59 @@ export const chatService = {
     return mapApiConversation(raw);
   },
 
+  async addGroupMembers(
+    conversationId: string,
+    participantIds: string[]
+  ): Promise<ChatConversationItem | null> {
+    const response = await apiClient.post<
+      ConversationEnvelope | ApiChatConversation
+    >(
+      `chat/conversations/${encodeURIComponent(conversationId)}/members`,
+      { participantIds }
+    );
+    const resData = response.data;
+    if (resData && "success" in resData && resData.success === false) {
+      throw new Error(resData.message || "Failed to add group members");
+    }
+
+    const raw =
+      resData && "data" in resData
+        ? resData.data
+        : (resData as ApiChatConversation);
+    return mapApiConversation(raw);
+  },
+
+  async removeGroupMember(
+    conversationId: string,
+    userId: string
+  ): Promise<ChatConversationItem | null> {
+    const response = await apiClient.delete<
+      ConversationEnvelope | ApiChatConversation
+    >(
+      `chat/conversations/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(userId)}`
+    );
+    const resData = response.data;
+    if (resData && "success" in resData && resData.success === false) {
+      throw new Error(resData.message || "Failed to update group members");
+    }
+
+    const raw =
+      resData && "data" in resData
+        ? resData.data
+        : (resData as ApiChatConversation);
+    return raw ? mapApiConversation(raw) : null;
+  },
+
+  async disbandGroupConversation(conversationId: string): Promise<void> {
+    const response = await apiClient.delete<{
+      success?: boolean;
+      message?: string;
+    }>(`chat/conversations/${encodeURIComponent(conversationId)}`);
+    if (response.data?.success === false) {
+      throw new Error(response.data.message || "Failed to disband group");
+    }
+  },
+
   async getMessages(
     conversationId: string,
     params?: { before?: string | null; limit?: number }

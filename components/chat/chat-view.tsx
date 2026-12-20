@@ -21,6 +21,7 @@ export default function ChatView({
   sidebarSearch,
   setSidebarSearch,
   handleSelectConversation,
+  handleCloseActiveConversation,
   isLoadingConversations,
   isFetchingConversations,
   handleRefreshConversations,
@@ -81,6 +82,10 @@ export default function ChatView({
                   conversation={activeConversation}
                   currentUserId={currentUserId}
                   onBackMobile={() => setMobileShowThread(false)}
+                  onLeaveGroupComplete={() => {
+                    handleCloseActiveConversation();
+                    setMobileShowThread(false);
+                  }}
                 />
               </div>
             </div>

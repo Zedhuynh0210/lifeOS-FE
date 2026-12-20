@@ -186,6 +186,10 @@ export function useSocialSocket() {
 
       appendUniqueMessageInCache(queryClient, mapped);
 
+      if (mapped.messageType === "SYSTEM") {
+        queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
+      }
+
       const hasMediaOrLink =
         Boolean(mapped.attachments && mapped.attachments.length > 0) ||
         /https?:\/\/[^\s]+/i.test(mapped.content || "");

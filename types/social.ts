@@ -9,6 +9,7 @@ export interface SocialUserSummary {
   name: string;
   email?: string;
   avatar?: string;
+  role?: "ADMIN" | "MEMBER" | string;
   isOnline?: boolean;
   lastSeenAt?: string | null;
 }
@@ -53,10 +54,12 @@ export interface FriendSearchUser {
 export interface ApiSocialUser {
   _id?: string;
   id?: string;
-  userId?: string;
+  userId?: string | ApiSocialUser;
+  user?: ApiSocialUser;
   name?: string;
   email?: string;
   avatar?: string;
+  role?: string;
   isOnline?: boolean;
   lastSeenAt?: string | null;
   lastSeen?: string | null;
@@ -208,6 +211,8 @@ export interface ApiChatConversation {
   name?: string;
   avatar?: string;
   isGroup?: boolean;
+  adminId?: string | ApiSocialUser | null;
+  createdBy?: string | ApiSocialUser | null;
   peer?: ApiSocialUser | null;
   participants?: Array<ApiSocialUser | string>;
   members?: Array<ApiSocialUser | string>;
@@ -223,6 +228,7 @@ export interface ChatConversationItem {
   type: "DIRECT" | "GROUP";
   name?: string;
   avatar?: string;
+  adminId?: string | null;
   peer?: SocialUserSummary | null;
   participants: SocialUserSummary[];
   lastMessage?: ChatMessageItem | null;

@@ -6,6 +6,7 @@ import {
   PanelRight,
   Phone,
   PhoneCall,
+  UserPlus,
   Users,
   Video,
 } from "lucide-react";
@@ -22,6 +23,7 @@ interface ChatWindowHeaderProps {
   peerStatusLabel: string;
   isMediaPanelOpen: boolean;
   onToggleMediaPanel: () => void;
+  onOpenAddMembers?: () => void;
   onBackMobile?: () => void;
   activeConversationCall: CallSessionItem | null;
   isAlreadyInThisCall: boolean;
@@ -40,6 +42,7 @@ export default function ChatWindowHeader({
   peerStatusLabel,
   isMediaPanelOpen,
   onToggleMediaPanel,
+  onOpenAddMembers,
   onBackMobile,
   activeConversationCall,
   isAlreadyInThisCall,
@@ -95,7 +98,13 @@ export default function ChatWindowHeader({
             </h2>
             <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               {isGroup ? (
-                `${conversation.participants.length || 2} members`
+                <button
+                  type="button"
+                  onClick={onToggleMediaPanel}
+                  className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                >
+                  {conversation.participants.length || 1} members
+                </button>
               ) : (
                 <span
                   className={
@@ -112,6 +121,19 @@ export default function ChatWindowHeader({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {isGroup && onOpenAddMembers && (
+            <button
+              type="button"
+              onClick={onOpenAddMembers}
+              title="Add members"
+              aria-label="Add members to group"
+              className="h-9 px-2.5 sm:px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-500/40 hover:bg-indigo-500/10 inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <UserPlus className="h-4 w-4 shrink-0" />
+              <span className="hidden lg:inline">Add Members</span>
+            </button>
+          )}
+
           <button
             type="button"
             disabled={isCallBusy}

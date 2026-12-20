@@ -47,7 +47,7 @@ export default function ChatMessageBubble({
   if (message.messageType === "SYSTEM") {
     return (
       <div className="flex justify-center my-2 px-4">
-        <span className="px-3 py-1 rounded-full bg-zinc-200/70 dark:bg-zinc-800/80 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 text-center">
+        <span className="px-3 py-1 rounded-full bg-zinc-200/60 dark:bg-zinc-800/70 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 text-center max-w-md leading-relaxed">
           {message.content}
         </span>
       </div>

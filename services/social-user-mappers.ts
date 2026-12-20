@@ -11,16 +11,49 @@ export function mapApiSocialUser(
 ): SocialUserSummary | undefined {
   if (!raw) return undefined;
   if (typeof raw === "string") return { id: raw, _id: raw, name: "User" };
-  const id = String(raw._id || raw.id || raw.userId || "");
+
+  const nestedUser =
+    raw.user && typeof raw.user === "object"
+      ? raw.user
+      : raw.userId && typeof raw.userId === "object"
+        ? raw.userId
+        : null;
+  const source = nestedUser ?? raw;
+
+  const id = String(
+    source._id ||
+      source.id ||
+      (typeof source.userId === "string" ? source.userId : "") ||
+      raw._id ||
+      raw.id ||
+      (typeof raw.userId === "string" ? raw.userId : "") ||
+      ""
+  );
   if (!id) return undefined;
+
+  const rawRole = raw.role ?? source.role;
+  const role =
+    typeof rawRole === "string" && rawRole.trim()
+      ? rawRole.trim().toUpperCase()
+      : undefined;
+
   return {
     id,
     _id: id,
-    name: raw.name || raw.email || "User",
-    email: raw.email,
-    avatar: raw.avatar,
-    isOnline: raw.isOnline,
-    lastSeenAt: raw.lastSeenAt ?? raw.lastSeen ?? raw.lastActiveAt ?? null,
+    name: source.name || source.email || raw.name || raw.email || "User",
+    email: source.email ?? raw.email,
+    avatar: source.avatar ?? raw.avatar,
+    role,
+    isOnline:
+      typeof source.isOnline === "boolean" ? source.isOnline : raw.isOnline,
+    lastSeenAt:
+      source.lastSeenAt ??
+      source.lastSeen ??
+      source.lastActiveAt ??
+      raw.lastSeenAt ??
+      raw.lastSeen ??
+      raw.lastActiveAt ??
+      null,
   };
 }
 
