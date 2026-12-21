@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   LiveKitRoom,
   VideoConference,
@@ -11,9 +10,11 @@ import {
   Loader2,
   LogOut,
   MessageSquare,
+  Minimize2,
   PhoneOff,
   Users,
 } from "lucide-react";
+import MeetingMiniDock from "@/components/meetings/meeting-mini-dock";
 import type { MeetingLiveKitCredentials } from "@/types/meeting";
 
 interface MeetingVideoRoomProps {
@@ -21,8 +22,14 @@ interface MeetingVideoRoomProps {
   conversationId: string | null;
   livekit: MeetingLiveKitCredentials;
   isHost: boolean;
+  isMinimized: boolean;
+  isOnMeetingPage: boolean;
   isLeaving: boolean;
   isEnding: boolean;
+  onMinimize: () => void;
+  onExpand: () => void;
+  onOpenMeetingPage: () => void;
+  onOpenGroupChat: () => void;
   onLeave: () => void;
   onRequestEnd: () => void;
   onDisconnected: () => void;
@@ -34,9 +41,22 @@ function MeetingRoomTopBar({
   isHost,
   isLeaving,
   isEnding,
+  onMinimize,
+  onOpenGroupChat,
   onLeave,
   onRequestEnd,
-}: Omit<MeetingVideoRoomProps, "livekit" | "onDisconnected">) {
+}: Pick<
+  MeetingVideoRoomProps,
+  | "title"
+  | "conversationId"
+  | "isHost"
+  | "isLeaving"
+  | "isEnding"
+  | "onMinimize"
+  | "onOpenGroupChat"
+  | "onLeave"
+  | "onRequestEnd"
+>) {
   const remoteParticipants = useRemoteParticipants();
   const totalOnline = remoteParticipants.length + 1;
 
@@ -48,7 +68,7 @@ function MeetingRoomTopBar({
           <span>Live</span>
         </span>
 
-        <h2 className="text-sm font-bold text-white truncate max-w-[200px] sm:max-w-sm">
+        <h2 className="text-sm font-bold text-white truncate max-w-[180px] sm:max-w-sm">
           {title}
         </h2>
 
@@ -59,15 +79,25 @@ function MeetingRoomTopBar({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={onMinimize}
+          title="Minimize meeting to browse other menus"
+          className="h-8 px-3 rounded-xl border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <Minimize2 className="h-3.5 w-3.5 text-indigo-400" />
+          <span className="hidden sm:inline">Minimize</span>
+        </button>
+
         {conversationId && (
-          <Link
-            href={`/chat?conversationId=${encodeURIComponent(conversationId)}`}
-            target="_blank"
-            className="h-8 px-3 rounded-xl border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+          <button
+            type="button"
+            onClick={onOpenGroupChat}
+            className="h-8 px-3 rounded-xl border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <MessageSquare className="h-3.5 w-3.5 text-indigo-400" />
             <span className="hidden sm:inline">Group Chat</span>
-          </Link>
+          </button>
         )}
 
         <button
@@ -109,26 +139,37 @@ export default function MeetingVideoRoom({
   conversationId,
   livekit,
   isHost,
+  isMinimized,
+  isOnMeetingPage,
   isLeaving,
   isEnding,
+  onMinimize,
+  onExpand,
+  onOpenMeetingPage,
+  onOpenGroupChat,
   onLeave,
   onRequestEnd,
   onDisconnected,
 }: MeetingVideoRoomProps) {
   return (
-    <section
-      aria-label="Live meeting room"
-      className="rounded-3xl overflow-hidden border border-zinc-800 bg-zinc-950 text-white shadow-2xl h-[74vh] min-h-[540px] flex flex-col"
+    <LiveKitRoom
+      serverUrl={livekit.url}
+      token={livekit.token}
+      connect={true}
+      audio={true}
+      video={true}
+      data-lk-theme="default"
+      onDisconnected={onDisconnected}
+      className="contents"
     >
-      <LiveKitRoom
-        serverUrl={livekit.url}
-        token={livekit.token}
-        connect={true}
-        audio={true}
-        video={true}
-        data-lk-theme="default"
-        onDisconnected={onDisconnected}
-        className="w-full h-full flex flex-col"
+      <section
+        aria-label="Live meeting room"
+        aria-hidden={isMinimized}
+        className={
+          isMinimized
+            ? "fixed bottom-0 right-0 h-0 w-0 overflow-hidden opacity-0 pointer-events-none"
+            : "fixed inset-x-3 sm:inset-x-6 top-[84px] bottom-4 z-40 rounded-3xl overflow-hidden border border-zinc-800 bg-zinc-950 text-white shadow-2xl shadow-black/50 flex flex-col"
+        }
       >
         <MeetingRoomTopBar
           title={title}
@@ -136,6 +177,8 @@ export default function MeetingVideoRoom({
           isHost={isHost}
           isLeaving={isLeaving}
           isEnding={isEnding}
+          onMinimize={onMinimize}
+          onOpenGroupChat={onOpenGroupChat}
           onLeave={onLeave}
           onRequestEnd={onRequestEnd}
         />
@@ -143,7 +186,21 @@ export default function MeetingVideoRoom({
         <div className="flex-1 min-h-0 relative">
           <VideoConference />
         </div>
-      </LiveKitRoom>
-    </section>
+      </section>
+
+      {isMinimized && (
+        <MeetingMiniDock
+          title={title}
+          isHost={isHost}
+          isOnMeetingPage={isOnMeetingPage}
+          isLeaving={isLeaving}
+          isEnding={isEnding}
+          onExpand={onExpand}
+          onOpenMeetingPage={onOpenMeetingPage}
+          onLeave={onLeave}
+          onRequestEnd={onRequestEnd}
+        />
+      )}
+    </LiveKitRoom>
   );
 }

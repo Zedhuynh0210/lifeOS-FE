@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/axios";
@@ -11,7 +11,6 @@ import { useFriendsQuery } from "@/hooks/queries/use-friends-query";
 import {
   useEndMeetingMutation,
   useJoinMeetingMutation,
-  useLeaveMeetingMutation,
   useMeetingDetailQuery,
   useStartMeetingMutation,
 } from "@/hooks/queries/use-meeting-room-query";
@@ -22,10 +21,7 @@ import {
 } from "@/hooks/queries/use-meetings-query";
 import { useMeetingTasks } from "@/hooks/meetings/use-meeting-tasks";
 import { meetingRealtimeStore } from "@/store/meeting-realtime-store";
-import type {
-  MeetingLiveKitCredentials,
-  UpdateMeetingPayload,
-} from "@/types/meeting";
+import type { UpdateMeetingPayload } from "@/types/meeting";
 
 export type MeetingDetailTab = "overview" | "tasks";
 
@@ -37,13 +33,16 @@ export function useMeetingDetail(meetingId: string) {
   const { user } = useAuthStore();
   const currentUserId = user?._id;
 
+  const { activeSession, isMinimized } = useSyncExternalStore(
+    meetingRealtimeStore.subscribe,
+    meetingRealtimeStore.getSnapshot,
+    meetingRealtimeStore.getServerSnapshot
+  );
+
   const [activeTab, setActiveTab] = useState<MeetingDetailTab>("overview");
-  const [livekitSession, setLivekitSession] =
-    useState<MeetingLiveKitCredentials | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
-  const closingRoomRef = useRef(false);
 
   useEffect(() => {
     if (isMounted && !hasToken) {
@@ -54,21 +53,8 @@ export function useMeetingDetail(meetingId: string) {
   }, [isMounted, hasToken, meetingId, router]);
 
   useEffect(() => {
-    meetingRealtimeStore.setActiveRoomMeetingId(
-      livekitSession ? meetingId : null
-    );
-    return () => {
-      if (meetingRealtimeStore.getActiveRoomMeetingId() === meetingId) {
-        meetingRealtimeStore.setActiveRoomMeetingId(null);
-      }
-    };
-  }, [livekitSession, meetingId]);
-
-  useEffect(() => {
     return meetingRealtimeStore.subscribeMeetingEnded((endedId) => {
       if (endedId !== meetingId) return;
-      closingRoomRef.current = true;
-      setLivekitSession(null);
       setIsEndModalOpen(false);
     });
   }, [meetingId]);
@@ -97,9 +83,19 @@ export function useMeetingDetail(meetingId: string) {
       (meeting.hostId === currentUserId || meeting.myRole === "HOST")
   );
 
+  const isInThisMeeting = activeSession?.meetingId === meetingId;
+
+  useEffect(() => {
+    if (!meeting || !isInThisMeeting) return;
+    meetingRealtimeStore.updateSessionMeta(meeting.id, {
+      title: meeting.title,
+      conversationId: meeting.conversationId,
+      isHost,
+    });
+  }, [meeting, isInThisMeeting, isHost]);
+
   const startMutation = useStartMeetingMutation(currentUserId);
   const joinMutation = useJoinMeetingMutation(currentUserId);
-  const leaveMutation = useLeaveMeetingMutation();
   const endMutation = useEndMeetingMutation();
   const rsvpMutation = useRsvpMeetingMutation(currentUserId);
   const updateMutation = useUpdateMeetingMutation(currentUserId);
@@ -107,10 +103,22 @@ export function useMeetingDetail(meetingId: string) {
 
   const handleStartMeeting = async () => {
     if (!meeting || startMutation.isPending) return;
+    if (activeSession && activeSession.meetingId !== meeting.id) {
+      toast.warning(
+        "You are currently in another meeting. Please leave it before starting a new one."
+      );
+      return;
+    }
     try {
-      closingRoomRef.current = false;
       const res = await startMutation.mutateAsync(meeting.id);
-      setLivekitSession(res.livekit);
+      meetingRealtimeStore.startSession({
+        meetingId: meeting.id,
+        title: res.meeting?.title || meeting.title,
+        conversationId:
+          res.meeting?.conversationId ?? meeting.conversationId ?? null,
+        isHost,
+        livekit: res.livekit,
+      });
       toast.success("Meeting started! You are now live.");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Could not start meeting"));
@@ -119,47 +127,49 @@ export function useMeetingDetail(meetingId: string) {
 
   const handleJoinMeeting = async () => {
     if (!meeting || joinMutation.isPending) return;
+    if (activeSession?.meetingId === meeting.id) {
+      meetingRealtimeStore.setMinimized(false);
+      return;
+    }
+    if (activeSession && activeSession.meetingId !== meeting.id) {
+      toast.warning(
+        "You are currently in another meeting. Please leave it before joining a new one."
+      );
+      return;
+    }
     try {
-      closingRoomRef.current = false;
       const res = await joinMutation.mutateAsync(meeting.id);
-      setLivekitSession(res.livekit);
+      meetingRealtimeStore.startSession({
+        meetingId: meeting.id,
+        title: res.meeting?.title || meeting.title,
+        conversationId:
+          res.meeting?.conversationId ?? meeting.conversationId ?? null,
+        isHost,
+        livekit: res.livekit,
+      });
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Could not join meeting"));
     }
   };
 
-  const handleLeaveRoom = useCallback(async () => {
-    if (!meeting || closingRoomRef.current) return;
-    closingRoomRef.current = true;
-    try {
-      await leaveMutation.mutateAsync(meeting.id);
-      toast.info("You left the meeting room.");
-    } catch {
-      // Room may already have ended remotely
-    } finally {
-      setLivekitSession(null);
-      closingRoomRef.current = false;
+  const handleExpandMeetingRoom = () => {
+    if (isInThisMeeting) {
+      meetingRealtimeStore.setMinimized(false);
     }
-  }, [leaveMutation, meeting]);
-
-  const handleRoomDisconnected = useCallback(() => {
-    if (closingRoomRef.current || !livekitSession) return;
-    void handleLeaveRoom();
-  }, [handleLeaveRoom, livekitSession]);
+  };
 
   const handleConfirmEndMeeting = async () => {
     if (!meeting || endMutation.isPending) return;
-    closingRoomRef.current = true;
     meetingRealtimeStore.markEndedLocally(meeting.id);
     try {
       await endMutation.mutateAsync(meeting.id);
-      setLivekitSession(null);
+      if (activeSession?.meetingId === meeting.id) {
+        meetingRealtimeStore.clearSession();
+      }
       setIsEndModalOpen(false);
       toast.success("Meeting ended for all participants.");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Could not end meeting"));
-    } finally {
-      closingRoomRef.current = false;
     }
   };
 
@@ -218,6 +228,8 @@ export function useMeetingDetail(meetingId: string) {
     currentUserId,
     meeting,
     isHost,
+    isInThisMeeting,
+    isRoomMinimized: isInThisMeeting && isMinimized,
     activeTab,
     setActiveTab,
     meetingTasks,
@@ -229,16 +241,13 @@ export function useMeetingDetail(meetingId: string) {
         ? detailQuery.error.message
         : "Failed to load meeting.",
     refetch: () => void detailQuery.refetch(),
-    livekitSession,
     isStarting: startMutation.isPending,
     isJoining: joinMutation.isPending,
-    isLeaving: leaveMutation.isPending,
     isEnding: endMutation.isPending,
     isRsvpBusy: rsvpMutation.isPending,
     handleStartMeeting,
     handleJoinMeeting,
-    handleLeaveRoom,
-    handleRoomDisconnected,
+    handleExpandMeetingRoom,
     handleRsvp,
     isEditModalOpen,
     openEditModal: () => setIsEditModalOpen(true),

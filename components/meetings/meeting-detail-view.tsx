@@ -7,6 +7,7 @@ import {
   CheckSquare,
   FileText,
   Loader2,
+  Maximize2,
   RefreshCw,
 } from "lucide-react";
 import UserOnlyGuard from "@/components/auth/user-only-guard";
@@ -17,7 +18,6 @@ import MeetingDetailHeader from "@/components/meetings/meeting-detail-header";
 import MeetingFormModal from "@/components/meetings/meeting-form-modal";
 import MeetingParticipantsCard from "@/components/meetings/meeting-participants-card";
 import MeetingTasksPanel from "@/components/meetings/meeting-tasks-panel";
-import MeetingVideoRoom from "@/components/meetings/meeting-video-room";
 import type { UseMeetingDetailReturn } from "@/hooks/meetings/use-meeting-detail";
 
 export default function MeetingDetailView({
@@ -25,6 +25,8 @@ export default function MeetingDetailView({
   currentUserId,
   meeting,
   isHost,
+  isInThisMeeting,
+  isRoomMinimized,
   activeTab,
   setActiveTab,
   meetingTasks,
@@ -33,16 +35,13 @@ export default function MeetingDetailView({
   isError,
   errorMessage,
   refetch,
-  livekitSession,
   isStarting,
   isJoining,
-  isLeaving,
   isEnding,
   isRsvpBusy,
   handleStartMeeting,
   handleJoinMeeting,
-  handleLeaveRoom,
-  handleRoomDisconnected,
+  handleExpandMeetingRoom,
   handleRsvp,
   isEditModalOpen,
   openEditModal,
@@ -81,7 +80,7 @@ export default function MeetingDetailView({
               <span>Back to Meetings</span>
             </Link>
 
-            {meeting && !livekitSession && (
+            {meeting && !isInThisMeeting && (
               <button
                 type="button"
                 disabled={isFetching}
@@ -122,24 +121,29 @@ export default function MeetingDetailView({
             </div>
           ) : (
             <div className="flex flex-col gap-6">
-              {livekitSession && (
-                <MeetingVideoRoom
-                  title={meeting.title}
-                  conversationId={meeting.conversationId}
-                  livekit={livekitSession}
-                  isHost={isHost}
-                  isLeaving={isLeaving}
-                  isEnding={isEnding}
-                  onLeave={() => void handleLeaveRoom()}
-                  onRequestEnd={openEndModal}
-                  onDisconnected={handleRoomDisconnected}
-                />
+              {isRoomMinimized && (
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                    <p className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 truncate">
+                      You are currently live in this meeting room.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleExpandMeetingRoom}
+                    className="h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span>Expand Video Room</span>
+                  </button>
+                </div>
               )}
 
               <MeetingDetailHeader
                 meeting={meeting}
                 isHost={isHost}
-                isInRoom={Boolean(livekitSession)}
+                isInRoom={isInThisMeeting}
                 isActiveLifecycle={Boolean(isActiveLifecycle)}
                 needsRsvp={Boolean(needsRsvp)}
                 isStarting={isStarting}
