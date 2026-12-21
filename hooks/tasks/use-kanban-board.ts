@@ -101,12 +101,7 @@ export function useKanbanBoard() {
   );
 
   const isPastSelectedDate = scopeMode === "date" && selectedDate < todayKey;
-  const modalDefaultDeadline =
-    scopeMode === "date"
-      ? selectedDate < todayKey
-        ? todayKey
-        : selectedDate
-      : "";
+  const modalDefaultDeadline = "";
 
   const availableTags = useMemo(() => extractAvailableTaskTags(tasks), [tasks]);
   const filteredTasks = useMemo(
@@ -136,6 +131,9 @@ export function useKanbanBoard() {
 
   const handleSourceFilterChange = (nextSource: TaskSourceFilter) => {
     setSourceFilter(nextSource);
+    if (nextSource === "meeting" && scopeMode === "date") {
+      calendarDateStore.setTaskScopeMode("all");
+    }
     setPage(1);
   };
 

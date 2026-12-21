@@ -163,6 +163,9 @@ export const taskService = {
     if (params?.source) {
       queryParams.source = params.source;
     }
+    if (params?.dateField) {
+      queryParams.dateField = params.dateField;
+    }
 
     const response = await apiClient.get<GetTasksResponse | ApiTask[]>(
       "tasks",

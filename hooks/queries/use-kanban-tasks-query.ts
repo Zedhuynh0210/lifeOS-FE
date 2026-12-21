@@ -90,7 +90,8 @@ export function useKanbanTasksQuery(params?: GetTasksParams, enabled = true) {
     queryKey: [...KANBAN_TASKS_QUERY_KEY, normalizedParams],
     queryFn: () => taskService.getTasks(normalizedParams),
     enabled: !!token && enabled,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 30,
+    refetchOnMount: "always",
     placeholderData: keepPreviousData,
   });
 }

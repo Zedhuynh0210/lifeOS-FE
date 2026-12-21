@@ -69,6 +69,7 @@ export interface GetTasksParams {
   startDate?: string;
   endDate?: string;
   source?: TaskSourceFilter;
+  dateField?: "createdAt" | "deadline";
 }
 
 export interface CreateTaskPayload {

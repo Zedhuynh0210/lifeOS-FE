@@ -1,6 +1,6 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { CALENDAR_DAY_QUERY_KEY } from "@/hooks/queries/use-calendar-query";
-import { toVnDateInputValue } from "@/lib/date";
+import { getVnDateKey, toVnDateInputValue } from "@/lib/date";
 import type { CalendarDayData } from "@/types/calendar";
 import type {
   GetTasksParams,
@@ -20,15 +20,22 @@ export function doesTaskMatchQueryFilter(
   if (!filter) return true;
   if (filter.source === "meeting" && !task.meeting) return false;
   if (filter.source === "personal" && task.meeting) return false;
-  const taskDateKey = toVnDateInputValue(task.deadline);
 
-  if (filter.date) return taskDateKey === filter.date;
-  if (filter.noDeadline) return !taskDateKey;
+  if (filter.noDeadline) {
+    return !toVnDateInputValue(task.deadline);
+  }
+
+  const compareKey =
+    filter.dateField === "deadline"
+      ? toVnDateInputValue(task.deadline)
+      : toVnDateInputValue(task.createdAt) || getVnDateKey(new Date());
+
+  if (filter.date) return compareKey === filter.date;
   if (filter.startDate && filter.endDate) {
     return (
-      Boolean(taskDateKey) &&
-      taskDateKey >= filter.startDate &&
-      taskDateKey <= filter.endDate
+      Boolean(compareKey) &&
+      compareKey >= filter.startDate &&
+      compareKey <= filter.endDate
     );
   }
   return true;

@@ -18,6 +18,10 @@ export default function KanbanBoardView({
   scopeMode,
   activeScopeLabel,
   modalDefaultDeadline,
+  handleSelectActiveDate,
+  handleSelectNoDeadline,
+  handleSelectThisWeek,
+  handleSelectAllTasks,
   isFetching,
   isError,
   errorMessage,
@@ -83,11 +87,16 @@ export default function KanbanBoardView({
   return (
     <div className="flex flex-col gap-5">
       <KanbanHeader
+        scopeMode={scopeMode}
         activeScopeLabel={activeScopeLabel}
         isFetching={isFetching}
         doneCount={doneCount}
         totalCount={totalCount}
         completionRate={completionRate}
+        onSelectActiveDate={handleSelectActiveDate}
+        onSelectThisWeek={handleSelectThisWeek}
+        onSelectNoDeadline={handleSelectNoDeadline}
+        onSelectAllTasks={handleSelectAllTasks}
         onRefetch={handleRefetch}
         onCreateTask={() => openCreateModal("TODO")}
       />

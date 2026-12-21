@@ -4,7 +4,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { KANBAN_COLUMNS } from "@/components/tasks/kanban-data";
 import { getApiErrorMessage } from "@/lib/axios";
-import { toIsoDeadline } from "@/services/task";
 import type { GlobalTaskScopeMode } from "@/store/calendar-date-store";
 import type { KanbanTask, TaskStatus } from "@/types/task";
 
@@ -30,9 +29,6 @@ interface UseKanbanInteractionsParams {
 
 export function useKanbanInteractions({
   tasks,
-  scopeMode,
-  selectedDate,
-  todayKey,
   isPastSelectedDate,
   onJumpToToday,
   createTask,
@@ -83,19 +79,10 @@ export function useKanbanInteractions({
     }
 
     const targetCol = quickAddCol;
-    const effectiveDateKey =
-      scopeMode === "date"
-        ? selectedDate < todayKey
-          ? todayKey
-          : selectedDate
-        : undefined;
     try {
       const created = await createTask({
         title: trimmed,
         priority: "MEDIUM",
-        deadline: effectiveDateKey
-          ? toIsoDeadline(effectiveDateKey)
-          : undefined,
         tags: [],
       });
       if (created && targetCol && targetCol !== "TODO") {
