@@ -1,3 +1,4 @@
+import type { TaskAiAnalysis } from "@/types/ai-task-analysis";
 import type { SocialUserSummary } from "@/types/social";
 import type {
   ApiTaskPriority,
@@ -28,6 +29,7 @@ export interface MeetingTaskItem {
   assignee?: SocialUserSummary;
   assignedBy?: SocialUserSummary;
   subtasks: TaskSubtask[];
+  aiAnalysis?: TaskAiAnalysis | null;
   createdAt: string | null;
   updatedAt: string | null;
 }

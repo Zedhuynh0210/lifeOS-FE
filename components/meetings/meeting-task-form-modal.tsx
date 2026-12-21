@@ -13,6 +13,7 @@ import {
   MeetingAssigneeSelect,
   MeetingPrioritySelect,
 } from "@/components/meetings/meeting-task-form-selects";
+import TaskAiAnalysisCard from "@/components/tasks/task-ai-analysis-card";
 import DateInput from "@/components/ui/date-input";
 import { useMeetingTaskForm } from "@/hooks/meetings/use-meeting-task-form";
 import type { MeetingParticipant } from "@/types/meeting";
@@ -95,6 +96,14 @@ export default function MeetingTaskFormModal({
             <p className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
               {form.error}
             </p>
+          )}
+
+          {editingTask?.aiAnalysis && (
+            <TaskAiAnalysisCard
+              analysis={editingTask.aiAnalysis}
+              currentDescription={form.description}
+              defaultExpanded={false}
+            />
           )}
 
           <div>

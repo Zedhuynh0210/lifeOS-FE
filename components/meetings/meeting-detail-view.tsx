@@ -226,6 +226,7 @@ export default function MeetingDetailView({
               ) : (
                 <MeetingTasksPanel
                   participants={meeting.participants}
+                  currentUserId={currentUserId}
                   isHost={isHost}
                   tasksState={meetingTasks}
                 />

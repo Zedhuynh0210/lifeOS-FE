@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/axios";
 import { toVnDateInputValue } from "@/lib/date";
+import { useAiTaskAccess } from "@/hooks/use-ai-task-access";
+import { useAnalyzePersonalTaskMutation } from "@/hooks/queries/use-ai-task-analysis-query";
 import type {
   KanbanTask,
   TaskPriority,
@@ -67,7 +70,41 @@ export function useTaskModal({
     () => task?.subtasks ?? []
   );
   const [newSubtask, setNewSubtask] = useState("");
+  const [aiAnalysis, setAiAnalysis] = useState(() => task?.aiAnalysis ?? null);
   const [error, setError] = useState("");
+  const { canUseAiTaskAnalysis, ensureAiTaskAccess } = useAiTaskAccess(
+    Boolean(task)
+  );
+  const analyzeTaskMutation = useAnalyzePersonalTaskMutation();
+
+  const handleAnalyzeTask = async () => {
+    if (!task || analyzeTaskMutation.isPending) return;
+    if (!ensureAiTaskAccess()) return;
+    setError("");
+    try {
+      const res = await analyzeTaskMutation.mutateAsync({
+        taskId: task.id,
+        payload: {
+          applyToTask: true,
+          replaceSubtasks: true,
+          language: "vi",
+        },
+      });
+      if (res.task) {
+        if (res.task.description !== undefined) {
+          setDescription(res.task.description);
+        }
+        if (res.task.priority) setPriority(res.task.priority);
+        if (res.task.subtasks.length > 0) setSubtasks(res.task.subtasks);
+      }
+      if (res.aiAnalysis ?? res.task?.aiAnalysis) {
+        setAiAnalysis(res.aiAnalysis ?? res.task?.aiAnalysis ?? null);
+      }
+      toast.success("AI analysis applied to task");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "AI task analysis failed"));
+    }
+  };
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -250,5 +287,9 @@ export function useTaskModal({
     renameSubtask,
     removeSubtask,
     handleSubmit,
+    aiAnalysis,
+    canUseAiTaskAnalysis,
+    isAnalyzing: analyzeTaskMutation.isPending,
+    handleAnalyzeTask,
   };
 }

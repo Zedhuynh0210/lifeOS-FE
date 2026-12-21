@@ -1,5 +1,6 @@
 import { normalizePagination } from "@/components/ui/pagination";
 import { toVnIsoDeadline } from "@/lib/date";
+import { normalizeTaskAiAnalysis } from "@/services/ai-task-analysis-mappers";
 import type {
   ApiSubtask,
   ApiTask,
@@ -98,6 +99,7 @@ export function mapApiTaskToKanban(task: ApiTask): KanbanTask {
     meeting: mapTaskMeetingRef(task.meetingId),
     assignedBy: mapTaskAssignedByRef(task.assignedBy),
     rawRequirement: task.rawRequirement || undefined,
+    aiAnalysis: normalizeTaskAiAnalysis(task.aiAnalysis),
     completedAt: task.completedAt ?? null,
     deletedAt: task.deletedAt ?? null,
     createdAt: task.createdAt,

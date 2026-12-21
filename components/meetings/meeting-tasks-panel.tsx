@@ -2,7 +2,6 @@
 
 import {
   AlertCircle,
-  CheckCircle2,
   ClipboardList,
   Loader2,
   Plus,
@@ -11,6 +10,8 @@ import {
 import DeleteMeetingTaskModal from "@/components/meetings/delete-meeting-task-modal";
 import MeetingTaskCard from "@/components/meetings/meeting-task-card";
 import MeetingTaskFormModal from "@/components/meetings/meeting-task-form-modal";
+import MeetingTasksSummaryCard from "@/components/meetings/meeting-tasks-summary";
+import AiAnalyzeButton from "@/components/tasks/ai-analyze-button";
 import type { UseMeetingTasksReturn } from "@/hooks/meetings/use-meeting-tasks";
 import type { MeetingParticipant } from "@/types/meeting";
 import type { TaskStatus } from "@/types/task";
@@ -25,18 +26,23 @@ const STATUS_FILTER_OPTIONS: Array<{ value: TaskStatus | ""; label: string }> = 
 
 interface MeetingTasksPanelProps {
   participants: MeetingParticipant[];
+  currentUserId?: string;
   isHost: boolean;
   tasksState: UseMeetingTasksReturn;
 }
 
 export default function MeetingTasksPanel({
   participants,
+  currentUserId,
   isHost,
   tasksState,
 }: MeetingTasksPanelProps) {
   const {
     tasks,
     summary,
+    canUseAiTaskAnalysis,
+    analyzingTaskId,
+    isAnalyzingAll,
     assigneeFilter,
     setAssigneeFilter,
     statusFilter,
@@ -61,58 +67,19 @@ export default function MeetingTasksPanel({
     requestDeleteTask,
     closeDeleteModal,
     handleConfirmDelete,
-    handleAiAnalyzePlaceholder,
+    handleAnalyzeTask,
+    handleAnalyzeAllTasks,
   } = tasksState;
+
+  const eligibleTasks = isHost
+    ? tasks
+    : tasks.filter((t) => currentUserId && t.assigneeId === currentUserId);
+  const hasUnanalyzedEligible = eligibleTasks.some((t) => !t.aiAnalysis);
+  const canBulkAnalyze = eligibleTasks.length > 0;
 
   return (
     <div className="space-y-5">
-      {/* Team Progress Summary */}
-      <section className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/75 p-5 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-extrabold text-zinc-950 dark:text-white flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-              Team Task Progress
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {summary.done} of {summary.total} assigned tasks completed across
-              the team.
-            </p>
-          </div>
-          <span className="text-xl font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
-            {summary.completionRate}%
-          </span>
-        </div>
-
-        <div className="h-2.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300"
-            style={{ width: `${summary.completionRate}%` }}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          {[
-            { label: "Total", value: summary.total, tone: "text-zinc-900 dark:text-white" },
-            { label: "To Do", value: summary.todo, tone: "text-zinc-600 dark:text-zinc-300" },
-            { label: "In Progress", value: summary.inProgress, tone: "text-indigo-600 dark:text-indigo-400" },
-            { label: "In Review", value: summary.inReview, tone: "text-amber-600 dark:text-amber-400" },
-            { label: "Done", value: summary.done, tone: "text-emerald-600 dark:text-emerald-400" },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800/80 px-3 py-2"
-            >
-              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                {stat.label}
-              </p>
-              <p className={`text-base font-black tabular-nums mt-0.5 ${stat.tone}`}>
-                {stat.value}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <MeetingTasksSummaryCard summary={summary} />
 
       {/* Filter & Actions Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900/75 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
@@ -162,7 +129,25 @@ export default function MeetingTasksPanel({
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {canBulkAnalyze && (
+            <AiAnalyzeButton
+              canUseAi={canUseAiTaskAnalysis}
+              hasAnalysis={!hasUnanalyzedEligible}
+              isLoading={isAnalyzingAll}
+              disabled={Boolean(analyzingTaskId)}
+              size="md"
+              label={
+                isAnalyzingAll
+                  ? "AI is analyzing..."
+                  : hasUnanalyzedEligible
+                    ? "AI Analyze All"
+                    : "Re-analyze All"
+              }
+              onClick={() => void handleAnalyzeAllTasks(!hasUnanalyzedEligible)}
+            />
+          )}
+
           <button
             type="button"
             disabled={isFetching}
@@ -243,9 +228,15 @@ export default function MeetingTasksPanel({
               task={task}
               participants={participants}
               isHost={isHost}
+              canAnalyzeThisTask={
+                isHost || Boolean(currentUserId && task.assigneeId === currentUserId)
+              }
+              canUseAiTaskAnalysis={canUseAiTaskAnalysis}
+              isAnalyzing={analyzingTaskId === task.id}
+              isAiBusy={Boolean(analyzingTaskId) || isAnalyzingAll}
               onEdit={openEditModal}
               onDelete={requestDeleteTask}
-              onAiAnalyze={handleAiAnalyzePlaceholder}
+              onAiAnalyze={(item) => void handleAnalyzeTask(item)}
             />
           ))}
         </div>

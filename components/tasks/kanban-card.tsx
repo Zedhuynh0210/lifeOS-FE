@@ -21,6 +21,7 @@ import {
   TaskDeadlineBanner,
   resolveTaskDeadlineAlert,
 } from "@/components/tasks/task-deadline-alert";
+import TaskAiBadge from "@/components/tasks/task-ai-badge";
 import TaskMeetingBadge from "@/components/tasks/task-meeting-badge";
 
 interface KanbanCardProps {
@@ -268,23 +269,28 @@ export default function KanbanCard({
         </div>
       )}
 
-      {/* Footer Meta: Deadline */}
-      {due && (
-        <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/70 flex items-center justify-between">
-          <span
-            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-              task.status === "DONE"
-                ? "text-zinc-400 dark:text-zinc-500 bg-zinc-100/70 dark:bg-zinc-800/60"
-                : deadlineAlert === "overdue"
-                  ? "text-red-600 dark:text-red-400 bg-red-500/12"
-                  : deadlineAlert === "approaching"
-                    ? "text-amber-700 dark:text-amber-400 bg-amber-500/12"
-                    : "text-zinc-500 dark:text-zinc-400 bg-zinc-100/80 dark:bg-zinc-800/70"
-            }`}
-          >
-            <Calendar className="h-3 w-3" />
-            {due.label}
-          </span>
+      {/* Footer Meta: Deadline & AI Badge */}
+      {(due || task.aiAnalysis) && (
+        <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/70 flex items-center justify-between gap-2 flex-wrap">
+          {due ? (
+            <span
+              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                task.status === "DONE"
+                  ? "text-zinc-400 dark:text-zinc-500 bg-zinc-100/70 dark:bg-zinc-800/60"
+                  : deadlineAlert === "overdue"
+                    ? "text-red-600 dark:text-red-400 bg-red-500/12"
+                    : deadlineAlert === "approaching"
+                      ? "text-amber-700 dark:text-amber-400 bg-amber-500/12"
+                      : "text-zinc-500 dark:text-zinc-400 bg-zinc-100/80 dark:bg-zinc-800/70"
+              }`}
+            >
+              <Calendar className="h-3 w-3" />
+              {due.label}
+            </span>
+          ) : (
+            <span />
+          )}
+          <TaskAiBadge analysis={task.aiAnalysis} />
         </div>
       )}
       </div>

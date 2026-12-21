@@ -1,4 +1,5 @@
 import type { PaginationMeta } from "@/components/ui/pagination";
+import type { TaskAiAnalysis } from "@/types/ai-task-analysis";
 
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
 
@@ -44,6 +45,7 @@ export interface ApiTask {
     | { _id?: string; id?: string; name?: string; avatar?: string }
     | null;
   rawRequirement?: string;
+  aiAnalysis?: TaskAiAnalysis | null;
   completedAt?: string | null;
   createdAt: string;
   updatedAt?: string;
@@ -181,6 +183,7 @@ export interface KanbanTask {
   meeting?: TaskMeetingRef | null;
   assignedBy?: TaskAssignedByRef | null;
   rawRequirement?: string;
+  aiAnalysis?: TaskAiAnalysis | null;
   completedAt?: string | null;
   deletedAt?: string | null;
   createdAt: string;

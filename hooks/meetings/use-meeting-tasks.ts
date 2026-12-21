@@ -3,6 +3,11 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/axios";
+import { useAiTaskAccess } from "@/hooks/use-ai-task-access";
+import {
+  useAnalyzeAllMeetingTasksMutation,
+  useAnalyzeMeetingTaskMutation,
+} from "@/hooks/queries/use-ai-task-analysis-query";
 import {
   useCreateMeetingTaskMutation,
   useDeleteMeetingTaskMutation,
@@ -33,6 +38,7 @@ export function useMeetingTasks(meetingId: string, enabled: boolean) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<MeetingTaskItem | null>(null);
   const [deletingTask, setDeletingTask] = useState<MeetingTaskItem | null>(null);
+  const [analyzingTaskId, setAnalyzingTaskId] = useState<string | null>(null);
 
   const filters = useMemo(
     () => ({
@@ -46,6 +52,9 @@ export function useMeetingTasks(meetingId: string, enabled: boolean) {
   const createMutation = useCreateMeetingTaskMutation(meetingId);
   const updateMutation = useUpdateMeetingTaskMutation(meetingId);
   const deleteMutation = useDeleteMeetingTaskMutation(meetingId);
+  const analyzeTaskMutation = useAnalyzeMeetingTaskMutation(meetingId);
+  const analyzeAllMutation = useAnalyzeAllMeetingTasksMutation(meetingId);
+  const { canUseAiTaskAnalysis, ensureAiTaskAccess } = useAiTaskAccess(enabled);
 
   const tasks = tasksQuery.data?.tasks ?? [];
   const summary = tasksQuery.data?.summary ?? EMPTY_SUMMARY;
@@ -103,13 +112,57 @@ export function useMeetingTasks(meetingId: string, enabled: boolean) {
     }
   };
 
-  const handleAiAnalyzePlaceholder = (task: MeetingTaskItem) => {
-    toast.info(`AI analysis for "${task.title}" will be enabled in the next step.`);
+  const handleAnalyzeTask = async (task: MeetingTaskItem) => {
+    if (!ensureAiTaskAccess()) return;
+    if (analyzingTaskId || analyzeAllMutation.isPending) return;
+    setAnalyzingTaskId(task.id);
+    try {
+      await analyzeTaskMutation.mutateAsync({
+        taskId: task.id,
+        payload: {
+          applyToTask: true,
+          replaceSubtasks: true,
+          language: "vi",
+        },
+      });
+      toast.success(`AI analysis applied to "${task.title}"`);
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "AI analysis failed"));
+    } finally {
+      setAnalyzingTaskId(null);
+    }
+  };
+
+  const handleAnalyzeAllTasks = async (forceReanalyze = false) => {
+    if (!ensureAiTaskAccess()) return;
+    if (analyzeAllMutation.isPending || analyzingTaskId) return;
+    try {
+      const res = await analyzeAllMutation.mutateAsync({
+        applyToTask: true,
+        replaceSubtasks: true,
+        forceReanalyze,
+        language: "vi",
+      });
+      if (res.analyzedCount === 0 && res.skippedCount > 0) {
+        toast.info("All eligible tasks have already been analyzed.");
+      } else {
+        const suffix =
+          res.skippedCount > 0 ? ` (${res.skippedCount} skipped)` : "";
+        toast.success(
+          `AI analyzed ${res.analyzedCount} task${res.analyzedCount === 1 ? "" : "s"}${suffix}`
+        );
+      }
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Bulk AI analysis failed"));
+    }
   };
 
   return {
     tasks,
     summary,
+    canUseAiTaskAnalysis,
+    analyzingTaskId,
+    isAnalyzingAll: analyzeAllMutation.isPending,
     assigneeFilter,
     setAssigneeFilter,
     statusFilter,
@@ -142,7 +195,8 @@ export function useMeetingTasks(meetingId: string, enabled: boolean) {
       if (!deleteMutation.isPending) setDeletingTask(null);
     },
     handleConfirmDelete,
-    handleAiAnalyzePlaceholder,
+    handleAnalyzeTask,
+    handleAnalyzeAllTasks,
   };
 }
 

@@ -1,4 +1,5 @@
 import apiClient from "@/lib/axios";
+import { normalizeTaskAiAnalysis } from "@/services/ai-task-analysis-mappers";
 import {
   normalizeTaskPriority,
   normalizeTaskStatus,
@@ -97,6 +98,7 @@ export function normalizeMeetingTask(
     assignee: assigneeObj,
     assignedBy,
     subtasks: normalizeSubtasks(r.subtasks, id),
+    aiAnalysis: normalizeTaskAiAnalysis(r.aiAnalysis),
     createdAt: typeof r.createdAt === "string" ? r.createdAt : null,
     updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : null,
   };

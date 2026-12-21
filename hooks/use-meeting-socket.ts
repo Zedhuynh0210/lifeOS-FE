@@ -7,76 +7,21 @@ import { toast } from "sonner";
 import { connectNotificationSocket, getAuthToken } from "@/lib/socket";
 import { invalidateAllTaskQueries } from "@/hooks/queries/kanban-tasks-cache";
 import {
+  applyRealtimeTaskUpdate,
+  asRecord,
+  asString,
+  extractActorName,
+  extractMeetingId,
+  extractMessage,
+  extractTaskTitle,
+  extractTitle,
+} from "@/hooks/queries/meeting-socket-helpers";
+import {
   MEETING_TASKS_QUERY_KEY,
   getMeetingTasksQueryKey,
 } from "@/hooks/queries/use-meeting-tasks-query";
 import { MEETINGS_QUERY_KEY } from "@/hooks/queries/use-meetings-query";
 import { meetingRealtimeStore } from "@/store/meeting-realtime-store";
-
-type UnknownRecord = Record<string, unknown>;
-
-function asRecord(v: unknown): UnknownRecord | null {
-  return v && typeof v === "object" ? (v as UnknownRecord) : null;
-}
-
-function asString(v: unknown): string {
-  return typeof v === "string" ? v.trim() : "";
-}
-
-function extractMeetingId(payload: unknown): string {
-  const r = asRecord(payload);
-  if (!r) return "";
-  const meetingObj = asRecord(r.meeting);
-  const taskObj = asRecord(r.task);
-  const taskMeetingObj = asRecord(taskObj?.meetingId);
-  return (
-    asString(r.meetingId) ||
-    asString(meetingObj?._id) ||
-    asString(meetingObj?.id) ||
-    asString(taskMeetingObj?._id) ||
-    asString(taskMeetingObj?.id) ||
-    asString(taskObj?.meetingId) ||
-    asString(r._id) ||
-    asString(r.id)
-  );
-}
-
-function extractTitle(payload: unknown): string {
-  const r = asRecord(payload);
-  if (!r) return "";
-  const meetingObj = asRecord(r.meeting);
-  return asString(r.title) || asString(r.meetingTitle) || asString(meetingObj?.title);
-}
-
-function extractActorName(payload: unknown): string {
-  const r = asRecord(payload);
-  if (!r) return "";
-  const userObj =
-    asRecord(r.user) ||
-    asRecord(r.participant) ||
-    asRecord(r.host) ||
-    asRecord(r.actor) ||
-    asRecord(r.assignedBy);
-  return (
-    asString(r.userName) ||
-    asString(r.participantName) ||
-    asString(r.actorName) ||
-    asString(userObj?.name) ||
-    asString(userObj?.fullName)
-  );
-}
-
-function extractTaskTitle(payload: unknown): string {
-  const r = asRecord(payload);
-  if (!r) return "";
-  const taskObj = asRecord(r.task);
-  return asString(r.taskTitle) || asString(taskObj?.title);
-}
-
-function extractMessage(payload: unknown): string {
-  const r = asRecord(payload);
-  return r ? asString(r.message) : "";
-}
 
 export function useMeetingSocket() {
   const queryClient = useQueryClient();
@@ -161,8 +106,7 @@ export function useMeetingSocket() {
     const handleStarted = (payload?: unknown) => {
       const meetingId = extractMeetingId(payload);
       const title = extractTitle(payload) || "Meeting";
-      const msg =
-        extractMessage(payload) || `"${title}" has started!`;
+      const msg = extractMessage(payload) || `"${title}" has started!`;
       invalidateMeetings();
 
       if (
@@ -229,9 +173,7 @@ export function useMeetingSocket() {
 
       const msg =
         extractMessage(payload) ||
-        (title
-          ? `Meeting "${title}" has ended.`
-          : "The meeting has ended.");
+        (title ? `Meeting "${title}" has ended.` : "The meeting has ended.");
       toast.info(msg);
     };
 
@@ -258,7 +200,16 @@ export function useMeetingSocket() {
 
     const handleTaskUpdated = (payload?: unknown) => {
       const meetingId = extractMeetingId(payload);
-      invalidateTasks(meetingId);
+      const patched = applyRealtimeTaskUpdate(queryClient, payload);
+      if (!patched) invalidateTasks(meetingId);
+      const msg = extractMessage(payload);
+      if (msg) toast.info(msg);
+    };
+
+    const handleTaskAnalyzed = (payload?: unknown) => {
+      const meetingId = extractMeetingId(payload);
+      const patched = applyRealtimeTaskUpdate(queryClient, payload);
+      if (!patched) invalidateTasks(meetingId);
       const msg = extractMessage(payload);
       if (msg) toast.info(msg);
     };
@@ -280,6 +231,7 @@ export function useMeetingSocket() {
     socket.on("meeting:ended", handleEnded);
     socket.on("meeting:task_assigned", handleTaskAssigned);
     socket.on("meeting:task_updated", handleTaskUpdated);
+    socket.on("meeting:task_analyzed", handleTaskAnalyzed);
     socket.on("meeting:task_deleted", handleTaskDeleted);
 
     return () => {
@@ -293,6 +245,7 @@ export function useMeetingSocket() {
       socket.off("meeting:ended", handleEnded);
       socket.off("meeting:task_assigned", handleTaskAssigned);
       socket.off("meeting:task_updated", handleTaskUpdated);
+      socket.off("meeting:task_analyzed", handleTaskAnalyzed);
       socket.off("meeting:task_deleted", handleTaskDeleted);
     };
   }, [queryClient, pathname, router]);

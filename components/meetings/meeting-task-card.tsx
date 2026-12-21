@@ -6,9 +6,12 @@ import {
   CheckSquare,
   Circle,
   Pencil,
-  Sparkles,
   Trash2,
 } from "lucide-react";
+import AiAnalyzeButton from "@/components/tasks/ai-analyze-button";
+import TaskAiAnalysisCard from "@/components/tasks/task-ai-analysis-card";
+import TaskAiBadge from "@/components/tasks/task-ai-badge";
+import TaskRawRequirementBox from "@/components/tasks/task-raw-requirement-box";
 import { KANBAN_COLUMNS, PRIORITY_CONFIG } from "@/components/tasks/kanban-data";
 import { formatVnDeadlineBadge } from "@/lib/date";
 import type { MeetingParticipant } from "@/types/meeting";
@@ -18,6 +21,10 @@ interface MeetingTaskCardProps {
   task: MeetingTaskItem;
   participants: MeetingParticipant[];
   isHost: boolean;
+  canAnalyzeThisTask: boolean;
+  canUseAiTaskAnalysis: boolean;
+  isAnalyzing: boolean;
+  isAiBusy: boolean;
   onEdit: (task: MeetingTaskItem) => void;
   onDelete: (task: MeetingTaskItem) => void;
   onAiAnalyze: (task: MeetingTaskItem) => void;
@@ -27,6 +34,10 @@ export default function MeetingTaskCard({
   task,
   participants,
   isHost,
+  canAnalyzeThisTask,
+  canUseAiTaskAnalysis,
+  isAnalyzing,
+  isAiBusy,
   onEdit,
   onDelete,
   onAiAnalyze,
@@ -70,6 +81,7 @@ export default function MeetingTaskCard({
                 {due.label}
               </span>
             )}
+            <TaskAiBadge analysis={task.aiAnalysis} />
           </div>
 
           <h3
@@ -84,15 +96,22 @@ export default function MeetingTaskCard({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-          <button
-            type="button"
-            onClick={() => onAiAnalyze(task)}
-            title="AI Task Analysis (coming next)"
-            className="h-8 px-2.5 rounded-xl border border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/15 text-violet-700 dark:text-violet-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>AI Analyze</span>
-          </button>
+          {canAnalyzeThisTask && (
+            <AiAnalyzeButton
+              canUseAi={canUseAiTaskAnalysis}
+              hasAnalysis={Boolean(task.aiAnalysis)}
+              isLoading={isAnalyzing}
+              disabled={isAiBusy && !isAnalyzing}
+              label={
+                isAnalyzing
+                  ? "AI is analyzing..."
+                  : task.aiAnalysis
+                    ? "Re-analyze"
+                    : "AI Analyze"
+              }
+              onClick={() => onAiAnalyze(task)}
+            />
+          )}
 
           {isHost && (
             <>
@@ -124,16 +143,12 @@ export default function MeetingTaskCard({
         </p>
       )}
 
-      {task.rawRequirement && (
-        <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800/80 px-3 py-2">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-0.5">
-            Raw Requirement
-          </p>
-          <p className="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2">
-            {task.rawRequirement}
-          </p>
-        </div>
-      )}
+      <TaskRawRequirementBox rawRequirement={task.rawRequirement} />
+
+      <TaskAiAnalysisCard
+        analysis={task.aiAnalysis}
+        currentDescription={task.description}
+      />
 
       {totalSubtasks > 0 && (
         <div className="space-y-1.5">

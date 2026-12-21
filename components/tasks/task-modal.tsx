@@ -4,7 +4,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Calendar, Columns3, Flag, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import VnDateInput from "@/components/ui/vn-date-input";
+import AiAnalyzeButton from "@/components/tasks/ai-analyze-button";
+import TaskAiAnalysisCard from "@/components/tasks/task-ai-analysis-card";
 import TaskModalTags from "@/components/tasks/task-modal-tags";
+import TaskRawRequirementBox from "@/components/tasks/task-raw-requirement-box";
 import TaskSubtasksSection from "@/components/tasks/task-subtasks-section";
 import {
   KANBAN_COLUMNS,
@@ -60,19 +63,30 @@ function TaskModalInner(props: Omit<TaskModalProps, "open">) {
       >
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500" />
 
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-100 dark:border-zinc-800/80">
+        <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-zinc-100 dark:border-zinc-800/80">
           <h2 className="text-base font-bold text-zinc-900 dark:text-white">
             {task ? "Task Details" : "Create New Task"}
           </h2>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onClose}
-            aria-label="Close modal"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {task && (
+              <AiAnalyzeButton
+                canUseAi={modal.canUseAiTaskAnalysis}
+                hasAnalysis={Boolean(modal.aiAnalysis)}
+                isLoading={modal.isAnalyzing}
+                disabled={isSubmitting}
+                onClick={() => void modal.handleAnalyzeTask()}
+              />
+            )}
+            <button
+              type="button"
+              disabled={isSubmitting || modal.isAnalyzing}
+              onClick={onClose}
+              aria-label="Close modal"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <form onSubmit={modal.handleSubmit} className="p-6 flex flex-col gap-4">
@@ -81,6 +95,13 @@ function TaskModalInner(props: Omit<TaskModalProps, "open">) {
               {modal.error}
             </div>
           )}
+
+          <TaskAiAnalysisCard
+            analysis={modal.aiAnalysis}
+            currentDescription={modal.description}
+          />
+
+          <TaskRawRequirementBox rawRequirement={task?.rawRequirement} />
 
           <div className="space-y-1.5">
             <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
