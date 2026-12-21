@@ -200,8 +200,9 @@ export default function ExpenseEditorModal({
                     id="expense-date"
                     value={dateInput}
                     onChange={setDateInput}
+                    align="right"
                     className="w-full"
-                    inputClassName="h-10 pl-3.5 pr-9 rounded-xl font-semibold text-zinc-900 dark:text-white"
+                    inputClassName="h-10 px-3 rounded-xl font-semibold text-zinc-900 dark:text-white"
                   />
                 </div>
               </div>

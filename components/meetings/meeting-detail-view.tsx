@@ -70,30 +70,31 @@ export default function MeetingDetailView({
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex flex-col transition-colors duration-300">
         <Navbar />
 
-        <main className="flex-1 pt-24 pb-16 px-4 sm:px-6 max-w-7xl w-full mx-auto">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <Link
-              href="/meetings"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition-colors group"
-            >
-              <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
-              <span>Back to Meetings</span>
-            </Link>
+        <div className="pt-24 px-4 sm:px-6 lg:px-8 w-full flex items-center justify-between gap-3">
+          <Link
+            href="/meetings"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition-colors group"
+          >
+            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+            <span>Back to Meetings</span>
+          </Link>
 
-            {meeting && !isInThisMeeting && (
-              <button
-                type="button"
-                disabled={isFetching}
-                onClick={refetch}
-                className="h-8 px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`}
-                />
-                <span>Refresh</span>
-              </button>
-            )}
-          </div>
+          {meeting && !isInThisMeeting && (
+            <button
+              type="button"
+              disabled={isFetching}
+              onClick={refetch}
+              className="h-8 px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`}
+              />
+              <span>Refresh</span>
+            </button>
+          )}
+        </div>
+
+        <main className="flex-1 pt-4 pb-16 px-4 sm:px-6 max-w-7xl w-full mx-auto">
 
           {isCheckingAuth || isLoading ? (
             <div className="min-h-[55vh] flex flex-col items-center justify-center gap-3 text-zinc-500 dark:text-zinc-400">

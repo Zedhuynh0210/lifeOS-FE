@@ -1,7 +1,9 @@
 "use client";
 
 import { Loader2, Video, X } from "lucide-react";
+import MeetingDateTimePicker from "@/components/meetings/meeting-datetime-picker";
 import MeetingFriendPicker from "@/components/meetings/meeting-friend-picker";
+import MeetingGroupChatSelect from "@/components/meetings/meeting-group-chat-select";
 import { useMeetingForm } from "@/hooks/meetings/use-meeting-form";
 import type {
   CreateMeetingPayload,
@@ -122,43 +124,25 @@ export default function MeetingFormModal({
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="meeting-scheduled"
-                className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-              >
+              <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Scheduled Time
               </label>
-              <input
-                id="meeting-scheduled"
-                type="datetime-local"
+              <MeetingDateTimePicker
                 value={form.scheduledAt}
-                onChange={(e) => form.setScheduledAt(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-white [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                onChange={form.setScheduledAt}
               />
             </div>
 
             {!form.isEditing && (
               <div className="space-y-1.5">
-                <label
-                  htmlFor="meeting-group-select"
-                  className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-                >
+                <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Link Group Chat (Optional)
                 </label>
-                <select
-                  id="meeting-group-select"
+                <MeetingGroupChatSelect
                   value={form.conversationId}
-                  onChange={(e) => form.setConversationId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-                >
-                  <option value="">None (pick friends below)</option>
-                  {groupConversations.map((conv) => (
-                    <option key={conv.id} value={conv.id}>
-                      {conv.name || "Group Chat"} ({conv.participants.length}{" "}
-                      members)
-                    </option>
-                  ))}
-                </select>
+                  conversations={groupConversations}
+                  onChange={form.setConversationId}
+                />
               </div>
             )}
           </div>

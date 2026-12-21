@@ -9,6 +9,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import {
+  MeetingAssigneeSelect,
+  MeetingPrioritySelect,
+} from "@/components/meetings/meeting-task-form-selects";
+import DateInput from "@/components/ui/date-input";
 import { useMeetingTaskForm } from "@/hooks/meetings/use-meeting-task-form";
 import type { MeetingParticipant } from "@/types/meeting";
 import type {
@@ -16,14 +21,6 @@ import type {
   MeetingTaskItem,
   UpdateMeetingTaskPayload,
 } from "@/types/meeting-task";
-import type { TaskPriority } from "@/types/task";
-
-const PRIORITY_OPTIONS: Array<{ value: TaskPriority; label: string }> = [
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-  { value: "urgent", label: "Urgent" },
-];
 
 interface MeetingTaskFormModalProps {
   open: boolean;
@@ -114,52 +111,41 @@ export default function MeetingTaskFormModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-5">
               <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Assignee <span className="text-rose-500">*</span>
               </label>
-              <select
+              <MeetingAssigneeSelect
                 value={form.assigneeId}
-                onChange={(e) => form.setAssigneeId(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 cursor-pointer"
-                required
-              >
-                <option value="">Select member...</option>
-                {participants.map((p) => (
-                  <option key={p.userId} value={p.userId}>
-                    {p.user.name} {p.role === "HOST" ? "(Host)" : ""}
-                  </option>
-                ))}
-              </select>
+                participants={participants}
+                onChange={form.setAssigneeId}
+              />
             </div>
 
-            <div>
+            <div className="sm:col-span-3">
               <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Priority
               </label>
-              <select
+              <MeetingPrioritySelect
                 value={form.priority}
-                onChange={(e) => form.setPriority(e.target.value as TaskPriority)}
-                className="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 cursor-pointer"
-              >
-                {PRIORITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={form.setPriority}
+              />
             </div>
 
-            <div>
+            <div className="sm:col-span-4">
               <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Deadline
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={form.deadline}
-                onChange={(e) => form.setDeadline(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:[color-scheme:dark]"
+                onChange={form.setDeadline}
+                allowClear
+                align="right"
+                placeholder="Select date..."
+                ariaLabel="Task deadline"
+                className="w-full"
+                inputClassName="h-10 px-3 rounded-xl font-semibold"
               />
             </div>
           </div>
