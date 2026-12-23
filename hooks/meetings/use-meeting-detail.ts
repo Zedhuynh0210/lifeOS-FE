@@ -1,5 +1,6 @@
 "use client";
 
+import axios from "axios";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -21,7 +22,11 @@ import {
 } from "@/hooks/queries/use-meetings-query";
 import { useMeetingTasks } from "@/hooks/meetings/use-meeting-tasks";
 import { meetingRealtimeStore } from "@/store/meeting-realtime-store";
-import type { UpdateMeetingPayload } from "@/types/meeting";
+import type {
+  MeetingItem,
+  MeetingLiveKitCredentials,
+  UpdateMeetingPayload,
+} from "@/types/meeting";
 
 export type MeetingDetailTab = "overview" | "tasks";
 
@@ -84,6 +89,11 @@ export function useMeetingDetail(meetingId: string) {
   );
 
   const isInThisMeeting = activeSession?.meetingId === meetingId;
+  const isCurrentUserKicked = Boolean(
+    !isHost &&
+      currentUserId &&
+      meeting?.participants.some((p) => p.userId === currentUserId && p.isKicked)
+  );
 
   useEffect(() => {
     if (!meeting || !isInThisMeeting) return;
@@ -91,6 +101,7 @@ export function useMeetingDetail(meetingId: string) {
       title: meeting.title,
       conversationId: meeting.conversationId,
       isHost,
+      controls: meeting.controls,
     });
   }, [meeting, isInThisMeeting, isHost]);
 
@@ -101,24 +112,27 @@ export function useMeetingDetail(meetingId: string) {
   const updateMutation = useUpdateMeetingMutation(currentUserId);
   const inviteMutation = useInviteMeetingParticipantsMutation(currentUserId);
 
+  const buildSessionPayload = (
+    resMeeting: MeetingItem | null,
+    livekit: MeetingLiveKitCredentials
+  ) => ({
+    meetingId: meeting!.id,
+    title: resMeeting?.title || meeting!.title,
+    conversationId: resMeeting?.conversationId ?? meeting!.conversationId ?? null,
+    isHost,
+    controls: resMeeting?.controls ?? meeting!.controls,
+    livekit,
+  });
+
   const handleStartMeeting = async () => {
     if (!meeting || startMutation.isPending) return;
     if (activeSession && activeSession.meetingId !== meeting.id) {
-      toast.warning(
-        "You are currently in another meeting. Please leave it before starting a new one."
-      );
+      toast.warning("You are currently in another meeting. Please leave it first.");
       return;
     }
     try {
       const res = await startMutation.mutateAsync(meeting.id);
-      meetingRealtimeStore.startSession({
-        meetingId: meeting.id,
-        title: res.meeting?.title || meeting.title,
-        conversationId:
-          res.meeting?.conversationId ?? meeting.conversationId ?? null,
-        isHost,
-        livekit: res.livekit,
-      });
+      meetingRealtimeStore.startSession(buildSessionPayload(res.meeting, res.livekit));
       toast.success("Meeting started! You are now live.");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Could not start meeting"));
@@ -132,22 +146,26 @@ export function useMeetingDetail(meetingId: string) {
       return;
     }
     if (activeSession && activeSession.meetingId !== meeting.id) {
-      toast.warning(
-        "You are currently in another meeting. Please leave it before joining a new one."
-      );
+      toast.warning("You are currently in another meeting. Please leave it first.");
       return;
     }
     try {
       const res = await joinMutation.mutateAsync(meeting.id);
-      meetingRealtimeStore.startSession({
-        meetingId: meeting.id,
-        title: res.meeting?.title || meeting.title,
-        conversationId:
-          res.meeting?.conversationId ?? meeting.conversationId ?? null,
-        isHost,
-        livekit: res.livekit,
-      });
+      meetingRealtimeStore.startSession(buildSessionPayload(res.meeting, res.livekit));
     } catch (err: unknown) {
+      const code = axios.isAxiosError(err)
+        ? (err.response?.data as { code?: string } | undefined)?.code
+        : undefined;
+      if (code === "MEETING_LOCKED") {
+        toast.error("This meeting room has been locked by the Host.");
+        void detailQuery.refetch();
+        return;
+      }
+      if (code === "PARTICIPANT_KICKED") {
+        toast.error("You have been removed from this meeting by the Host.");
+        void detailQuery.refetch();
+        return;
+      }
       toast.error(getApiErrorMessage(err, "Could not join meeting"));
     }
   };
@@ -228,6 +246,7 @@ export function useMeetingDetail(meetingId: string) {
     currentUserId,
     meeting,
     isHost,
+    isCurrentUserKicked,
     isInThisMeeting,
     isRoomMinimized: isInThisMeeting && isMinimized,
     activeTab,

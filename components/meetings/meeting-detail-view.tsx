@@ -25,6 +25,7 @@ export default function MeetingDetailView({
   currentUserId,
   meeting,
   isHost,
+  isCurrentUserKicked,
   isInThisMeeting,
   isRoomMinimized,
   activeTab,
@@ -144,6 +145,7 @@ export default function MeetingDetailView({
               <MeetingDetailHeader
                 meeting={meeting}
                 isHost={isHost}
+                isCurrentUserKicked={isCurrentUserKicked}
                 isInRoom={isInThisMeeting}
                 isActiveLifecycle={Boolean(isActiveLifecycle)}
                 needsRsvp={Boolean(needsRsvp)}
@@ -217,6 +219,7 @@ export default function MeetingDetailView({
 
                   <MeetingParticipantsCard
                     participants={meeting.participants}
+                    pinnedUserId={meeting.controls.pinnedUserId}
                     currentUserId={currentUserId}
                     isHost={isHost}
                     canInvite={Boolean(isActiveLifecycle)}

@@ -14,7 +14,7 @@ import { meetingRealtimeStore } from "@/store/meeting-realtime-store";
 export function useGlobalMeetingRoom() {
   const pathname = usePathname();
   const router = useRouter();
-  const { activeSession, isMinimized } = useSyncExternalStore(
+  const { activeSession, isMinimized, kickedNotice } = useSyncExternalStore(
     meetingRealtimeStore.subscribe,
     meetingRealtimeStore.getSnapshot,
     meetingRealtimeStore.getServerSnapshot
@@ -52,7 +52,7 @@ export function useGlobalMeetingRoom() {
   }, [pathname, activeMeetingId]);
 
   useEffect(() => {
-    return meetingRealtimeStore.subscribeMeetingEnded((endedId) => {
+    const unsubEnded = meetingRealtimeStore.subscribeMeetingEnded((endedId) => {
       if (endedId !== activeMeetingId) return;
       closingRoomRef.current = true;
       setIsEndModalOpen(false);
@@ -61,6 +61,18 @@ export function useGlobalMeetingRoom() {
         closingRoomRef.current = false;
       }, 0);
     });
+    const unsubKicked = meetingRealtimeStore.subscribeKicked((notice) => {
+      if (notice.meetingId !== activeMeetingId) return;
+      closingRoomRef.current = true;
+      setIsEndModalOpen(false);
+      setTimeout(() => {
+        closingRoomRef.current = false;
+      }, 0);
+    });
+    return () => {
+      unsubEnded();
+      unsubKicked();
+    };
   }, [activeMeetingId]);
 
   const handleLeaveRoom = useCallback(async () => {
@@ -127,6 +139,8 @@ export function useGlobalMeetingRoom() {
   return {
     activeSession,
     isMinimized,
+    kickedNotice,
+    dismissKickedNotice: () => meetingRealtimeStore.clearKickedNotice(),
     isOnMeetingPage,
     isLeaving: leaveMutation.isPending,
     isEnding: endMutation.isPending,

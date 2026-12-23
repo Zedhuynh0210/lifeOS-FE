@@ -1,5 +1,6 @@
 import { mapApiSocialUser } from "@/services/social-user-mappers";
 import type {
+  MeetingControls,
   MeetingInviteStatus,
   MeetingItem,
   MeetingParticipant,
@@ -52,6 +53,43 @@ function normalizeInviteStatus(raw: unknown): MeetingInviteStatus {
   return "INVITED";
 }
 
+export const DEFAULT_MEETING_CONTROLS: MeetingControls = {
+  isLocked: false,
+  allowMemberMic: true,
+  allowMemberCamera: true,
+  allowMemberScreenShare: true,
+  pinnedUserId: null,
+  pinnedUser: null,
+};
+
+export function mapMeetingControls(raw: unknown): MeetingControls {
+  const rec = toRec(raw);
+  if (!rec) return { ...DEFAULT_MEETING_CONTROLS };
+
+  const pinnedRaw = rec.pinnedUserId ?? rec.pinnedUser;
+  const pinnedUser =
+    pinnedRaw && typeof pinnedRaw === "object"
+      ? (mapApiSocialUser(pinnedRaw as ApiSocialUser) ?? null)
+      : null;
+  const pinnedUserId =
+    pinnedUser?.id ||
+    (typeof pinnedRaw === "string" && pinnedRaw.trim() ? pinnedRaw.trim() : null);
+
+  return {
+    isLocked: Boolean(rec.isLocked),
+    allowMemberMic:
+      typeof rec.allowMemberMic === "boolean" ? rec.allowMemberMic : true,
+    allowMemberCamera:
+      typeof rec.allowMemberCamera === "boolean" ? rec.allowMemberCamera : true,
+    allowMemberScreenShare:
+      typeof rec.allowMemberScreenShare === "boolean"
+        ? rec.allowMemberScreenShare
+        : true,
+    pinnedUserId,
+    pinnedUser,
+  };
+}
+
 function mapParticipant(
   raw: unknown,
   hostId: string
@@ -80,6 +118,10 @@ function mapParticipant(
       role === "HOST"
         ? "ACCEPTED"
         : normalizeInviteStatus(rec.inviteStatus ?? rec.status),
+    isKicked: Boolean(rec.isKicked),
+    kickedAt: toOptIso(rec.kickedAt),
+    isHandRaised: Boolean(rec.isHandRaised),
+    handRaisedAt: toOptIso(rec.handRaisedAt),
   };
 }
 
@@ -149,6 +191,7 @@ export function mapApiMeeting(
     host: hostObj,
     conversationId,
     conversationName: toStr(convRec?.name) || undefined,
+    controls: mapMeetingControls(rec.controls),
     participants,
     myInviteStatus,
     myRole,

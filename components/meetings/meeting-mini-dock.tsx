@@ -6,6 +6,7 @@ import {
 } from "@livekit/components-react";
 import {
   ExternalLink,
+  Hand,
   Loader2,
   LogOut,
   Maximize2,
@@ -23,6 +24,11 @@ interface MeetingMiniDockProps {
   isOnMeetingPage: boolean;
   isLeaving: boolean;
   isEnding: boolean;
+  canUseMic: boolean;
+  canUseCamera: boolean;
+  isMyHandRaised: boolean;
+  isTogglingHand: boolean;
+  onToggleHand: () => void;
   onExpand: () => void;
   onOpenMeetingPage: () => void;
   onLeave: () => void;
@@ -35,6 +41,11 @@ export default function MeetingMiniDock({
   isOnMeetingPage,
   isLeaving,
   isEnding,
+  canUseMic,
+  canUseCamera,
+  isMyHandRaised,
+  isTogglingHand,
+  onToggleHand,
   onExpand,
   onOpenMeetingPage,
   onLeave,
@@ -46,10 +57,12 @@ export default function MeetingMiniDock({
   const totalOnline = remoteParticipants.length + 1;
 
   const toggleMic = () => {
+    if (!canUseMic) return;
     void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
   };
 
   const toggleCam = () => {
+    if (!canUseCamera) return;
     void localParticipant.setCameraEnabled(!isCameraEnabled);
   };
 
@@ -84,15 +97,22 @@ export default function MeetingMiniDock({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            disabled={!canUseMic}
             onClick={toggleMic}
-            title={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}
-            className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-              isMicrophoneEnabled
+            title={
+              !canUseMic
+                ? "Microphone disabled by Host"
+                : isMicrophoneEnabled
+                  ? "Mute microphone"
+                  : "Unmute microphone"
+            }
+            className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+              isMicrophoneEnabled && canUseMic
                 ? "bg-zinc-800 hover:bg-zinc-700 text-white"
                 : "bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30"
             }`}
           >
-            {isMicrophoneEnabled ? (
+            {isMicrophoneEnabled && canUseMic ? (
               <Mic className="h-3.5 w-3.5" />
             ) : (
               <MicOff className="h-3.5 w-3.5" />
@@ -101,19 +121,40 @@ export default function MeetingMiniDock({
 
           <button
             type="button"
+            disabled={!canUseCamera}
             onClick={toggleCam}
-            title={isCameraEnabled ? "Turn camera off" : "Turn camera on"}
-            className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-              isCameraEnabled
+            title={
+              !canUseCamera
+                ? "Camera disabled by Host"
+                : isCameraEnabled
+                  ? "Turn camera off"
+                  : "Turn camera on"
+            }
+            className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+              isCameraEnabled && canUseCamera
                 ? "bg-zinc-800 hover:bg-zinc-700 text-white"
                 : "bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30"
             }`}
           >
-            {isCameraEnabled ? (
+            {isCameraEnabled && canUseCamera ? (
               <Video className="h-3.5 w-3.5" />
             ) : (
               <VideoOff className="h-3.5 w-3.5" />
             )}
+          </button>
+
+          <button
+            type="button"
+            disabled={isTogglingHand}
+            onClick={onToggleHand}
+            title={isMyHandRaised ? "Lower hand" : "Raise hand"}
+            className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+              isMyHandRaised
+                ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40"
+                : "bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
+            }`}
+          >
+            <Hand className="h-3.5 w-3.5" />
           </button>
 
           <button

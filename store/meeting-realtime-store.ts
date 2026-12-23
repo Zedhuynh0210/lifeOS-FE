@@ -1,23 +1,45 @@
-import type { MeetingLiveKitCredentials } from "@/types/meeting";
+import type {
+  MeetingControls,
+  MeetingLiveKitCredentials,
+} from "@/types/meeting";
 
 export interface ActiveMeetingSession {
   meetingId: string;
   title: string;
   conversationId: string | null;
   isHost: boolean;
+  controls?: MeetingControls;
   livekit: MeetingLiveKitCredentials;
+}
+
+export interface MeetingControlCommand {
+  meetingId: string;
+  muteAudio: boolean;
+  muteVideo: boolean;
+}
+
+export interface MeetingKickedNotice {
+  meetingId: string;
+  reason?: string;
+  banFromRejoin?: boolean;
+  byHostName?: string;
 }
 
 export interface MeetingRealtimeSnapshot {
   activeSession: ActiveMeetingSession | null;
   isMinimized: boolean;
+  kickedNotice: MeetingKickedNotice | null;
 }
 
 type StoreListener = () => void;
 type MeetingEndedListener = (meetingId: string) => void;
+type ControlActionListener = (cmd: MeetingControlCommand) => void;
+type KickedListener = (notice: MeetingKickedNotice) => void;
 
 const storeListeners = new Set<StoreListener>();
 const endedListeners = new Set<MeetingEndedListener>();
+const controlActionListeners = new Set<ControlActionListener>();
+const kickedListeners = new Set<KickedListener>();
 const locallyEndedAt = new Map<string, number>();
 
 const LOCAL_END_DEDUPE_MS = 6000;
@@ -25,6 +47,7 @@ const LOCAL_END_DEDUPE_MS = 6000;
 const SERVER_SNAPSHOT: MeetingRealtimeSnapshot = {
   activeSession: null,
   isMinimized: false,
+  kickedNotice: null,
 };
 
 let snapshot: MeetingRealtimeSnapshot = SERVER_SNAPSHOT;
@@ -53,6 +76,7 @@ export const meetingRealtimeStore = {
     snapshot = {
       activeSession: session,
       isMinimized: false,
+      kickedNotice: null,
     };
     emitStore();
   },
@@ -60,7 +84,10 @@ export const meetingRealtimeStore = {
   updateSessionMeta(
     meetingId: string,
     patch: Partial<
-      Pick<ActiveMeetingSession, "title" | "conversationId" | "isHost">
+      Pick<
+        ActiveMeetingSession,
+        "title" | "conversationId" | "isHost" | "controls"
+      >
     >
   ) {
     const current = snapshot.activeSession;
@@ -71,10 +98,15 @@ export const meetingRealtimeStore = {
         ? patch.conversationId
         : current.conversationId;
     const nextHost = patch.isHost ?? current.isHost;
+    const nextControls = patch.controls ?? current.controls;
+    const controlsChanged =
+      patch.controls !== undefined &&
+      JSON.stringify(patch.controls) !== JSON.stringify(current.controls);
     if (
       nextTitle === current.title &&
       nextConv === current.conversationId &&
-      nextHost === current.isHost
+      nextHost === current.isHost &&
+      !controlsChanged
     ) {
       return;
     }
@@ -85,6 +117,7 @@ export const meetingRealtimeStore = {
         title: nextTitle,
         conversationId: nextConv,
         isHost: nextHost,
+        controls: nextControls,
       },
     };
     emitStore();
@@ -98,7 +131,13 @@ export const meetingRealtimeStore = {
 
   clearSession() {
     if (!snapshot.activeSession && !snapshot.isMinimized) return;
-    snapshot = SERVER_SNAPSHOT;
+    snapshot = { ...snapshot, activeSession: null, isMinimized: false };
+    emitStore();
+  },
+
+  clearKickedNotice() {
+    if (!snapshot.kickedNotice) return;
+    snapshot = { ...snapshot, kickedNotice: null };
     emitStore();
   },
 
@@ -128,9 +167,38 @@ export const meetingRealtimeStore = {
   notifyMeetingEnded(meetingId: string) {
     if (!meetingId) return;
     if (snapshot.activeSession?.meetingId === meetingId) {
-      snapshot = SERVER_SNAPSHOT;
+      snapshot = { ...snapshot, activeSession: null, isMinimized: false };
       emitStore();
     }
     endedListeners.forEach((listener) => listener(meetingId));
+  },
+
+  subscribeControlAction(listener: ControlActionListener) {
+    controlActionListeners.add(listener);
+    return () => {
+      controlActionListeners.delete(listener);
+    };
+  },
+
+  emitControlAction(cmd: MeetingControlCommand) {
+    controlActionListeners.forEach((listener) => listener(cmd));
+  },
+
+  subscribeKicked(listener: KickedListener) {
+    kickedListeners.add(listener);
+    return () => {
+      kickedListeners.delete(listener);
+    };
+  },
+
+  notifyKicked(notice: MeetingKickedNotice) {
+    kickedListeners.forEach((listener) => listener(notice));
+    const isSameRoom = snapshot.activeSession?.meetingId === notice.meetingId;
+    snapshot = {
+      activeSession: isSameRoom ? null : snapshot.activeSession,
+      isMinimized: isSameRoom ? false : snapshot.isMinimized,
+      kickedNotice: notice,
+    };
+    emitStore();
   },
 };

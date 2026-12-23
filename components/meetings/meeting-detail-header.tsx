@@ -6,10 +6,12 @@ import {
   Check,
   Clock,
   Loader2,
+  Lock,
   MessageSquare,
   Pencil,
   PhoneOff,
   Play,
+  UserX,
   Video,
   X,
 } from "lucide-react";
@@ -19,6 +21,7 @@ import type { MeetingItem } from "@/types/meeting";
 interface MeetingDetailHeaderProps {
   meeting: MeetingItem;
   isHost: boolean;
+  isCurrentUserKicked: boolean;
   isInRoom: boolean;
   isActiveLifecycle: boolean;
   needsRsvp: boolean;
@@ -36,6 +39,7 @@ interface MeetingDetailHeaderProps {
 export default function MeetingDetailHeader({
   meeting,
   isHost,
+  isCurrentUserKicked,
   isInRoom,
   isActiveLifecycle,
   needsRsvp,
@@ -68,6 +72,13 @@ export default function MeetingDetailHeader({
             >
               {meeting.status}
             </span>
+
+            {meeting.controls.isLocked && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                <Lock className="h-3 w-3" />
+                <span>Room Locked</span>
+              </span>
+            )}
 
             {meeting.scheduledAt && (
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums">
@@ -127,25 +138,37 @@ export default function MeetingDetailHeader({
           )}
 
           {!isInRoom && meeting.status === "ONGOING" && (
-            <button
-              type="button"
-              disabled={isJoining}
-              onClick={onJoinMeeting}
-              className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/25 inline-flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60"
-            >
-              {isJoining ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Video className="h-4 w-4" />
-              )}
-              <span>
-                {isJoining
-                  ? "Joining..."
-                  : isHost
-                    ? "Rejoin Meeting"
-                    : "Join Meeting"}
+            isCurrentUserKicked ? (
+              <span className="h-10 px-4 rounded-xl bg-rose-500/12 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-bold inline-flex items-center gap-1.5">
+                <UserX className="h-3.5 w-3.5" />
+                <span>Removed by Host</span>
               </span>
-            </button>
+            ) : !isHost && meeting.controls.isLocked ? (
+              <span className="h-10 px-4 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5">
+                <Lock className="h-3.5 w-3.5" />
+                <span>Room Locked</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={isJoining}
+                onClick={onJoinMeeting}
+                className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/25 inline-flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60"
+              >
+                {isJoining ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Video className="h-4 w-4" />
+                )}
+                <span>
+                  {isJoining
+                    ? "Joining..."
+                    : isHost
+                      ? "Rejoin Meeting"
+                      : "Join Meeting"}
+                </span>
+              </button>
+            )
           )}
 
           {!isInRoom && !isHost && meeting.status === "SCHEDULED" && (

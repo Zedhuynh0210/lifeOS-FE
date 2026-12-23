@@ -6,11 +6,24 @@ export type MeetingRoleFilter = "all" | "host" | "member";
 
 export type MeetingInviteStatus = "INVITED" | "ACCEPTED" | "DECLINED";
 
+export interface MeetingControls {
+  isLocked: boolean;
+  allowMemberMic: boolean;
+  allowMemberCamera: boolean;
+  allowMemberScreenShare: boolean;
+  pinnedUserId: string | null;
+  pinnedUser?: SocialUserSummary | null;
+}
+
 export interface MeetingParticipant {
   userId: string;
   user: SocialUserSummary;
   role: "HOST" | "MEMBER";
   inviteStatus: MeetingInviteStatus;
+  isKicked: boolean;
+  kickedAt: string | null;
+  isHandRaised: boolean;
+  handRaisedAt: string | null;
 }
 
 export interface MeetingItem {
@@ -26,6 +39,7 @@ export interface MeetingItem {
   host?: SocialUserSummary;
   conversationId: string | null;
   conversationName?: string;
+  controls: MeetingControls;
   participants: MeetingParticipant[];
   myInviteStatus: MeetingInviteStatus | null;
   myRole: "HOST" | "MEMBER" | null;

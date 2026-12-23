@@ -1,11 +1,12 @@
 "use client";
 
-import { Crown, UserPlus, Users } from "lucide-react";
+import { Crown, Hand, Pin, UserPlus, Users, UserX } from "lucide-react";
 import UserAvatar from "@/components/friends/user-avatar";
 import type { MeetingInviteStatus, MeetingParticipant } from "@/types/meeting";
 
 interface MeetingParticipantsCardProps {
   participants: MeetingParticipant[];
+  pinnedUserId?: string | null;
   currentUserId?: string;
   isHost: boolean;
   canInvite: boolean;
@@ -35,6 +36,7 @@ const INVITE_BADGE: Record<
 
 export default function MeetingParticipantsCard({
   participants,
+  pinnedUserId,
   currentUserId,
   isHost,
   canInvite,
@@ -114,6 +116,18 @@ export default function MeetingParticipantsCard({
                           <span>Host</span>
                         </span>
                       )}
+                      {pinnedUserId === p.userId && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 text-[9px] font-extrabold uppercase leading-none">
+                          <Pin className="h-2.5 w-2.5" />
+                          <span>Pinned</span>
+                        </span>
+                      )}
+                      {p.isHandRaised && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[9px] font-extrabold uppercase leading-none">
+                          <Hand className="h-2.5 w-2.5" />
+                          <span>Hand</span>
+                        </span>
+                      )}
                     </div>
                     {p.user.email && (
                       <p className="text-[10px] text-zinc-400 truncate max-w-[165px]">
@@ -123,11 +137,18 @@ export default function MeetingParticipantsCard({
                   </div>
                 </div>
 
-                <span
-                  className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase shrink-0 ${badge.className}`}
-                >
-                  {badge.label}
-                </span>
+                {p.isKicked ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25 text-[10px] font-bold uppercase shrink-0">
+                    <UserX className="h-2.5 w-2.5" />
+                    <span>Kicked</span>
+                  </span>
+                ) : (
+                  <span
+                    className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase shrink-0 ${badge.className}`}
+                  >
+                    {badge.label}
+                  </span>
+                )}
               </li>
             );
           })}
