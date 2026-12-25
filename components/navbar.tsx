@@ -38,6 +38,7 @@ export default function Navbar() {
 
           {nav.isRegularUser && (
             <NavbarDesktopNav
+              pathname={nav.pathname}
               initialActiveRect={nav.initialActiveRect}
               activeMenuHref={nav.activeMenuHref}
               activeMenuRect={nav.activeMenuRect}

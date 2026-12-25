@@ -14,7 +14,7 @@ import { useMySubscriptionQuery } from "@/hooks/queries/use-payment-query";
 import { useProfileQuery } from "@/hooks/queries/use-profile-query";
 import { useIsMounted } from "@/hooks/use-is-mounted";
 import { useCalendarDateStore } from "@/hooks/use-calendar-date-store";
-import { USER_MENU_HREFS } from "@/components/navbar/navbar-config";
+import { resolveActiveDesktopNavId } from "@/components/navbar/navbar-config";
 import { useNavbarSocialBadges } from "@/hooks/navbar/use-navbar-social-badges";
 import { normalizePlanTierCode } from "@/services/payment";
 import { callStore } from "@/store/call-store";
@@ -84,7 +84,7 @@ export function useNavbar() {
   const setIsMobileMenuOpen = (open: boolean) =>
     setMobileMenuOpenPath(open ? pathname : null);
 
-  const menuItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const menuItemRefs = useRef<Record<string, HTMLElement | null>>({});
   const [initialActiveRect] = useState<MenuPillRect | null>(
     () => lastActiveMenuRect
   );
@@ -180,8 +180,7 @@ export function useNavbar() {
     }
   };
 
-  const activeMenuHref =
-    USER_MENU_HREFS.find((href) => pathname.startsWith(href)) ?? null;
+  const activeMenuHref = resolveActiveDesktopNavId(pathname);
 
   useIsomorphicLayoutEffect(() => {
     if (!isRegularUser) return;
@@ -206,7 +205,7 @@ export function useNavbar() {
     return () => window.removeEventListener("resize", updateActiveRect);
   }, [isRegularUser, activeMenuHref, unreadChatCount, pendingFriendRequestsCount]);
 
-  const setMenuItemRef = (href: string, el: HTMLAnchorElement | null) => {
+  const setMenuItemRef = (href: string, el: HTMLElement | null) => {
     menuItemRefs.current[href] = el;
   };
 

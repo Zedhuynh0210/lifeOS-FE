@@ -52,7 +52,7 @@ export default function NavbarDesktopActions({
 }: NavbarDesktopActionsProps) {
   return (
     <div
-      className="hidden md:flex items-center gap-3 lg:gap-4 shrink-0"
+      className="hidden md:flex items-center gap-2 lg:gap-2.5 shrink-0"
       suppressHydrationWarning
     >
       {isRegularUser && (
@@ -61,9 +61,9 @@ export default function NavbarDesktopActions({
             <button
               type="button"
               onClick={onOpenSearch}
-              className="hidden xl:inline-flex items-center justify-between gap-4 h-10 min-w-[200px] 2xl:min-w-[240px] pl-3.5 pr-2.5 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-500 dark:text-zinc-400 text-[13px] font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
+              className="hidden lg:inline-flex items-center justify-between gap-3 h-10 min-w-[156px] xl:min-w-[180px] pl-3 pr-2 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-500 dark:text-zinc-400 text-[13px] font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
             >
-              <span className="inline-flex items-center gap-2.5">
+              <span className="inline-flex items-center gap-2">
                 <Search className="h-4 w-4 text-zinc-400" />
                 <span>Search...</span>
               </span>
@@ -73,7 +73,7 @@ export default function NavbarDesktopActions({
             </button>
           </Tooltip>
 
-          <div className="xl:hidden">
+          <div className="lg:hidden">
             <Tooltip content="Quick Search" shortcut="Ctrl K">
               <button
                 type="button"
