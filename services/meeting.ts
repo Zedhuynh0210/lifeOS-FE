@@ -1,8 +1,13 @@
 import apiClient from "@/lib/axios";
 import {
+  mapAttendanceSummary,
+  mapFaceRosterList,
+} from "@/services/meeting-attendance-mappers";
+import {
   mapApiMeeting,
   mapMeetingsListResponse,
 } from "@/services/meeting-mappers";
+import type { MeetingAttendanceSummary } from "@/types/meeting-attendance";
 import type {
   CreateMeetingPayload,
   GetMeetingsParams,
@@ -45,6 +50,7 @@ function extractMeetingRoomResult(
       token: lk.token,
       roomName: lk.roomName || "",
     },
+    faceRoster: mapFaceRosterList(rec.faceRoster),
   };
 }
 
@@ -202,12 +208,22 @@ export const meetingService = {
     }
   },
 
-  async endMeeting(id: string): Promise<void> {
-    const response = await apiClient.post<RawEnvelope<unknown>>(
+  async endMeeting(id: string): Promise<MeetingAttendanceSummary | null> {
+    const response = await apiClient.post<RawEnvelope<Record<string, unknown>>>(
       `meetings/${encodeURIComponent(id)}/end`
     );
     if (response.data?.success === false) {
       throw new Error(response.data.message || "Failed to end meeting");
     }
+    const data = response.data?.data;
+    const rawSummary =
+      data && typeof data === "object"
+        ? (data.attendanceSummary ?? null)
+        : null;
+    const title =
+      data && typeof data === "object" && typeof data.title === "string"
+        ? data.title
+        : undefined;
+    return mapAttendanceSummary(rawSummary, id, title);
   },
 };

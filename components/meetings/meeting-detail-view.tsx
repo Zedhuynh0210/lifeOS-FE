@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckSquare,
+  ClipboardCheck,
   FileText,
   Loader2,
   Maximize2,
@@ -13,7 +14,9 @@ import {
 import UserOnlyGuard from "@/components/auth/user-only-guard";
 import Navbar from "@/components/navbar";
 import EndMeetingModal from "@/components/meetings/end-meeting-modal";
+import FaceRequiredModal from "@/components/meetings/face-required-modal";
 import InviteMeetingMembersModal from "@/components/meetings/invite-meeting-members-modal";
+import MeetingAttendanceHistoryTab from "@/components/meetings/meeting-attendance-history-tab";
 import MeetingDetailHeader from "@/components/meetings/meeting-detail-header";
 import MeetingFormModal from "@/components/meetings/meeting-form-modal";
 import MeetingParticipantsCard from "@/components/meetings/meeting-participants-card";
@@ -60,6 +63,8 @@ export default function MeetingDetailView({
   openEndModal,
   closeEndModal,
   handleConfirmEndMeeting,
+  isFaceRequiredModalOpen,
+  closeFaceRequiredModal,
 }: UseMeetingDetailReturn) {
   const isActiveLifecycle =
     meeting?.status === "SCHEDULED" || meeting?.status === "ONGOING";
@@ -194,6 +199,18 @@ export default function MeetingDetailView({
                     {meetingTasks.summary.total}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("attendance")}
+                  className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                    activeTab === "attendance"
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  }`}
+                >
+                  <ClipboardCheck className="h-3.5 w-3.5" />
+                  <span>Attendance</span>
+                </button>
               </div>
 
               {activeTab === "overview" ? (
@@ -226,12 +243,18 @@ export default function MeetingDetailView({
                     onOpenInvite={openInviteModal}
                   />
                 </div>
-              ) : (
+              ) : activeTab === "tasks" ? (
                 <MeetingTasksPanel
                   participants={meeting.participants}
                   currentUserId={currentUserId}
                   isHost={isHost}
                   tasksState={meetingTasks}
+                />
+              ) : (
+                <MeetingAttendanceHistoryTab
+                  meetingId={meeting.id}
+                  isHost={isHost}
+                  fallbackSettings={meeting.attendanceSettings}
                 />
               )}
             </div>
@@ -265,6 +288,11 @@ export default function MeetingDetailView({
           isSubmitting={isEnding}
           onClose={closeEndModal}
           onConfirm={() => void handleConfirmEndMeeting()}
+        />
+
+        <FaceRequiredModal
+          open={isFaceRequiredModalOpen}
+          onClose={closeFaceRequiredModal}
         />
       </div>
     </UserOnlyGuard>

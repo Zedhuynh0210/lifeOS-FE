@@ -5,6 +5,7 @@ import {
   useRemoteParticipants,
 } from "@livekit/components-react";
 import {
+  AlertTriangle,
   ExternalLink,
   Hand,
   Loader2,
@@ -17,6 +18,7 @@ import {
   Video,
   VideoOff,
 } from "lucide-react";
+import type { MeetingAttendanceWarning } from "@/types/meeting-attendance";
 
 interface MeetingMiniDockProps {
   title: string;
@@ -28,6 +30,7 @@ interface MeetingMiniDockProps {
   canUseCamera: boolean;
   isMyHandRaised: boolean;
   isTogglingHand: boolean;
+  memberWarning?: MeetingAttendanceWarning | null;
   onToggleHand: () => void;
   onExpand: () => void;
   onOpenMeetingPage: () => void;
@@ -45,6 +48,7 @@ export default function MeetingMiniDock({
   canUseCamera,
   isMyHandRaised,
   isTogglingHand,
+  memberWarning,
   onToggleHand,
   onExpand,
   onOpenMeetingPage,
@@ -72,6 +76,16 @@ export default function MeetingMiniDock({
       aria-label="Active meeting mini bar"
       className="fixed bottom-4 right-4 z-[90] w-[calc(100vw-2rem)] max-w-md rounded-2xl border border-zinc-700/80 bg-zinc-950/95 backdrop-blur-xl text-white shadow-2xl shadow-black/50 p-3 flex flex-col gap-2.5"
     >
+      {memberWarning && (
+        <button
+          type="button"
+          onClick={onExpand}
+          className="rounded-xl bg-amber-500/20 border border-amber-400/40 px-2.5 py-1.5 flex items-center gap-2 text-left text-[11px] font-bold text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+        >
+          <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 animate-pulse" />
+          <span className="truncate flex-1">{memberWarning.message}</span>
+        </button>
+      )}
       <div className="flex items-center justify-between gap-2.5 min-w-0">
         <button
           type="button"

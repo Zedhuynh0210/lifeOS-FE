@@ -27,7 +27,9 @@ export function useMeetingControls(
   const detailQuery = useMeetingDetailQuery(meetingId, currentUserId, enabled);
   const meeting = detailQuery.data ?? null;
 
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState<
+    "controls" | "attendance" | null
+  >(null);
   const [kickTarget, setKickTarget] = useState<MeetingParticipant | null>(null);
 
   const muteMutation = useMuteMeetingMutation(meetingId);
@@ -166,9 +168,15 @@ export function useMeetingControls(
     isMyHandRaised,
     raisedHandsCount,
     pinnedUserName,
-    isDrawerOpen,
-    toggleDrawer: () => setIsDrawerOpen((prev) => !prev),
-    closeDrawer: () => setIsDrawerOpen(false),
+    isDrawerOpen: activeDrawer === "controls",
+    isAttendanceDrawerOpen: activeDrawer === "attendance",
+    activeDrawer,
+    toggleDrawer: () =>
+      setActiveDrawer((prev) => (prev === "controls" ? null : "controls")),
+    toggleAttendanceDrawer: () =>
+      setActiveDrawer((prev) => (prev === "attendance" ? null : "attendance")),
+    openAttendanceDrawer: () => setActiveDrawer("attendance"),
+    closeDrawer: () => setActiveDrawer(null),
     kickTarget,
     openKickModal: (p: MeetingParticipant) => setKickTarget(p),
     closeKickModal: () => {

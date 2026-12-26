@@ -21,6 +21,8 @@ import {
   getMeetingTasksQueryKey,
 } from "@/hooks/queries/use-meeting-tasks-query";
 import { MEETINGS_QUERY_KEY } from "@/hooks/queries/use-meetings-query";
+import { mapAttendanceSummary } from "@/services/meeting-attendance-mappers";
+import { meetingAttendanceUiStore } from "@/store/meeting-attendance-ui-store";
 import { meetingRealtimeStore } from "@/store/meeting-realtime-store";
 
 export function useMeetingSocket() {
@@ -162,10 +164,21 @@ export function useMeetingSocket() {
     };
 
     const handleEnded = (payload?: unknown) => {
+      const rec = asRecord(payload);
       const meetingId = extractMeetingId(payload);
       const title = extractTitle(payload);
-      if (meetingId) meetingRealtimeStore.notifyMeetingEnded(meetingId);
+      if (meetingId) {
+        meetingRealtimeStore.notifyMeetingEnded(meetingId);
+        meetingAttendanceUiStore.clearRoomAlerts(meetingId);
+      }
       invalidateMeetings();
+
+      const summary = meetingId
+        ? mapAttendanceSummary(rec?.attendanceSummary, meetingId, title || undefined)
+        : null;
+      if (summary) {
+        meetingAttendanceUiStore.setEndSummary(summary);
+      }
 
       if (meetingId && meetingRealtimeStore.consumeEndedLocally(meetingId)) {
         return;

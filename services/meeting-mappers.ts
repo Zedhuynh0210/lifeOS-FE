@@ -1,3 +1,4 @@
+import { mapAttendanceSettings } from "@/services/meeting-attendance-mappers";
 import { mapApiSocialUser } from "@/services/social-user-mappers";
 import type {
   MeetingControls,
@@ -192,6 +193,7 @@ export function mapApiMeeting(
     conversationId,
     conversationName: toStr(convRec?.name) || undefined,
     controls: mapMeetingControls(rec.controls),
+    attendanceSettings: mapAttendanceSettings(rec.attendanceSettings),
     participants,
     myInviteStatus,
     myRole,

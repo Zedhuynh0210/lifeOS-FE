@@ -1,3 +1,7 @@
+import type {
+  FaceRosterEntry,
+  MeetingAttendanceSettings,
+} from "@/types/meeting-attendance";
 import type { SocialUserSummary } from "@/types/social";
 
 export type MeetingStatus = "SCHEDULED" | "ONGOING" | "ENDED" | "CANCELLED";
@@ -40,6 +44,7 @@ export interface MeetingItem {
   conversationId: string | null;
   conversationName?: string;
   controls: MeetingControls;
+  attendanceSettings: MeetingAttendanceSettings;
   participants: MeetingParticipant[];
   myInviteStatus: MeetingInviteStatus | null;
   myRole: "HOST" | "MEMBER" | null;
@@ -99,4 +104,5 @@ export interface MeetingLiveKitCredentials {
 export interface MeetingRoomJoinResult {
   meeting: MeetingItem | null;
   livekit: MeetingLiveKitCredentials;
+  faceRoster?: FaceRosterEntry[];
 }

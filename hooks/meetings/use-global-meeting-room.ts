@@ -9,6 +9,7 @@ import {
   useEndMeetingMutation,
   useLeaveMeetingMutation,
 } from "@/hooks/queries/use-meeting-room-query";
+import { meetingAttendanceUiStore } from "@/store/meeting-attendance-ui-store";
 import { meetingRealtimeStore } from "@/store/meeting-realtime-store";
 
 export function useGlobalMeetingRoom() {
@@ -86,6 +87,7 @@ export function useGlobalMeetingRoom() {
       // Room may already have ended remotely
     } finally {
       setIsEndModalOpen(false);
+      meetingAttendanceUiStore.clearRoomAlerts(targetId);
       meetingRealtimeStore.clearSession();
       closingRoomRef.current = false;
     }
@@ -102,9 +104,16 @@ export function useGlobalMeetingRoom() {
     const targetId = activeSession.meetingId;
     meetingRealtimeStore.markEndedLocally(targetId);
     try {
-      await endMutation.mutateAsync(targetId);
+      const summary = await endMutation.mutateAsync(targetId);
       setIsEndModalOpen(false);
+      meetingAttendanceUiStore.clearRoomAlerts(targetId);
       meetingRealtimeStore.clearSession();
+      if (summary) {
+        meetingAttendanceUiStore.setEndSummary({
+          ...summary,
+          meetingTitle: summary.meetingTitle || activeSession.title,
+        });
+      }
       toast.success("Meeting ended for all participants.");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Could not end meeting"));

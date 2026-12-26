@@ -2,6 +2,10 @@ import type {
   MeetingControls,
   MeetingLiveKitCredentials,
 } from "@/types/meeting";
+import type {
+  FaceRosterEntry,
+  MeetingAttendanceSettings,
+} from "@/types/meeting-attendance";
 
 export interface ActiveMeetingSession {
   meetingId: string;
@@ -9,6 +13,8 @@ export interface ActiveMeetingSession {
   conversationId: string | null;
   isHost: boolean;
   controls?: MeetingControls;
+  attendanceSettings?: MeetingAttendanceSettings;
+  faceRoster?: FaceRosterEntry[];
   livekit: MeetingLiveKitCredentials;
 }
 
@@ -86,40 +92,42 @@ export const meetingRealtimeStore = {
     patch: Partial<
       Pick<
         ActiveMeetingSession,
-        "title" | "conversationId" | "isHost" | "controls"
+        | "title"
+        | "conversationId"
+        | "isHost"
+        | "controls"
+        | "attendanceSettings"
+        | "faceRoster"
       >
     >
   ) {
     const current = snapshot.activeSession;
     if (!current || current.meetingId !== meetingId) return;
-    const nextTitle = patch.title ?? current.title;
-    const nextConv =
-      patch.conversationId !== undefined
-        ? patch.conversationId
-        : current.conversationId;
-    const nextHost = patch.isHost ?? current.isHost;
-    const nextControls = patch.controls ?? current.controls;
-    const controlsChanged =
-      patch.controls !== undefined &&
-      JSON.stringify(patch.controls) !== JSON.stringify(current.controls);
+    const next: ActiveMeetingSession = {
+      ...current,
+      title: patch.title ?? current.title,
+      conversationId:
+        patch.conversationId !== undefined
+          ? patch.conversationId
+          : current.conversationId,
+      isHost: patch.isHost ?? current.isHost,
+      controls: patch.controls ?? current.controls,
+      attendanceSettings:
+        patch.attendanceSettings ?? current.attendanceSettings,
+      faceRoster: patch.faceRoster ?? current.faceRoster,
+    };
     if (
-      nextTitle === current.title &&
-      nextConv === current.conversationId &&
-      nextHost === current.isHost &&
-      !controlsChanged
+      next.title === current.title &&
+      next.conversationId === current.conversationId &&
+      next.isHost === current.isHost &&
+      JSON.stringify(next.controls) === JSON.stringify(current.controls) &&
+      JSON.stringify(next.attendanceSettings) ===
+        JSON.stringify(current.attendanceSettings) &&
+      JSON.stringify(next.faceRoster) === JSON.stringify(current.faceRoster)
     ) {
       return;
     }
-    snapshot = {
-      ...snapshot,
-      activeSession: {
-        ...current,
-        title: nextTitle,
-        conversationId: nextConv,
-        isHost: nextHost,
-        controls: nextControls,
-      },
-    };
+    snapshot = { ...snapshot, activeSession: next };
     emitStore();
   },
 

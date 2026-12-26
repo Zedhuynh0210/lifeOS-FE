@@ -12,6 +12,7 @@ import { useProfile } from "@/hooks/auth/use-profile";
 
 // Components
 import ProfileCard from "@/components/profile/profile-card";
+import FaceProfileSection from "@/components/profile/face-profile-section";
 import EditProfileModal from "@/components/profile/edit-profile-modal";
 import ChangePasswordModal from "@/components/profile/change-password-modal";
 import SetPasswordModal from "@/components/auth/set-password-modal";
@@ -98,7 +99,7 @@ export default function ProfilePage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="w-full max-w-2xl"
+            className="w-full max-w-2xl space-y-6"
           >
             <ProfileCard
               profile={profile}
@@ -111,6 +112,7 @@ export default function ProfilePage() {
               onSetPasswordClick={() => setShowSetPasswordModal(true)}
               formatDate={formatDate}
             />
+            <FaceProfileSection />
           </motion.div>
         ) : (
           <div className="flex flex-col items-center gap-3">

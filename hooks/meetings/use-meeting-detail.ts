@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/axios";
 import { getCookie } from "@/lib/cookies";
@@ -21,17 +21,25 @@ import {
   useUpdateMeetingMutation,
 } from "@/hooks/queries/use-meetings-query";
 import { useMeetingTasks } from "@/hooks/meetings/use-meeting-tasks";
+import { meetingAttendanceUiStore } from "@/store/meeting-attendance-ui-store";
 import { meetingRealtimeStore } from "@/store/meeting-realtime-store";
 import type {
   MeetingItem,
   MeetingLiveKitCredentials,
   UpdateMeetingPayload,
 } from "@/types/meeting";
+import type { FaceRosterEntry } from "@/types/meeting-attendance";
 
-export type MeetingDetailTab = "overview" | "tasks";
+export type MeetingDetailTab = "overview" | "tasks" | "attendance";
+
+function parseTabParam(raw: string | null): MeetingDetailTab | null {
+  if (raw === "overview" || raw === "tasks" || raw === "attendance") return raw;
+  return null;
+}
 
 export function useMeetingDetail(meetingId: string) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const isMounted = useIsMounted();
   const hasToken = isMounted && !!getCookie("token");
   const isCheckingAuth = !isMounted || !hasToken;
@@ -44,10 +52,20 @@ export function useMeetingDetail(meetingId: string) {
     meetingRealtimeStore.getServerSnapshot
   );
 
-  const [activeTab, setActiveTab] = useState<MeetingDetailTab>("overview");
+  const tabParam = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<MeetingDetailTab>(
+    parseTabParam(tabParam) ?? "overview"
+  );
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
+    const next = parseTabParam(tabParam);
+    if (next) setActiveTab(next);
+  }
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
+  const [isFaceRequiredModalOpen, setIsFaceRequiredModalOpen] = useState(false);
 
   useEffect(() => {
     if (isMounted && !hasToken) {
@@ -66,15 +84,8 @@ export function useMeetingDetail(meetingId: string) {
 
   const detailQuery = useMeetingDetailQuery(meetingId, currentUserId, hasToken);
   const meeting = detailQuery.data ?? null;
-  const meetingTasks = useMeetingTasks(
-    meetingId,
-    hasToken && Boolean(meeting)
-  );
-
-  const friendsQuery = useFriendsQuery(
-    currentUserId,
-    hasToken && isInviteModalOpen
-  );
+  const meetingTasks = useMeetingTasks(meetingId, hasToken && Boolean(meeting));
+  const friendsQuery = useFriendsQuery(currentUserId, hasToken && isInviteModalOpen);
 
   const eligibleInviteFriends = useMemo(() => {
     if (!meeting) return [];
@@ -83,16 +94,11 @@ export function useMeetingDetail(meetingId: string) {
   }, [friendsQuery.data, meeting]);
 
   const isHost = Boolean(
-    currentUserId &&
-      meeting &&
-      (meeting.hostId === currentUserId || meeting.myRole === "HOST")
+    currentUserId && meeting && (meeting.hostId === currentUserId || meeting.myRole === "HOST")
   );
-
   const isInThisMeeting = activeSession?.meetingId === meetingId;
   const isCurrentUserKicked = Boolean(
-    !isHost &&
-      currentUserId &&
-      meeting?.participants.some((p) => p.userId === currentUserId && p.isKicked)
+    !isHost && currentUserId && meeting?.participants.some((p) => p.userId === currentUserId && p.isKicked)
   );
 
   useEffect(() => {
@@ -102,6 +108,7 @@ export function useMeetingDetail(meetingId: string) {
       conversationId: meeting.conversationId,
       isHost,
       controls: meeting.controls,
+      attendanceSettings: meeting.attendanceSettings,
     });
   }, [meeting, isInThisMeeting, isHost]);
 
@@ -114,13 +121,16 @@ export function useMeetingDetail(meetingId: string) {
 
   const buildSessionPayload = (
     resMeeting: MeetingItem | null,
-    livekit: MeetingLiveKitCredentials
+    livekit: MeetingLiveKitCredentials,
+    faceRoster?: FaceRosterEntry[]
   ) => ({
     meetingId: meeting!.id,
     title: resMeeting?.title || meeting!.title,
     conversationId: resMeeting?.conversationId ?? meeting!.conversationId ?? null,
     isHost,
     controls: resMeeting?.controls ?? meeting!.controls,
+    attendanceSettings: resMeeting?.attendanceSettings ?? meeting!.attendanceSettings,
+    ...(faceRoster && faceRoster.length > 0 ? { faceRoster } : {}),
     livekit,
   });
 
@@ -132,7 +142,9 @@ export function useMeetingDetail(meetingId: string) {
     }
     try {
       const res = await startMutation.mutateAsync(meeting.id);
-      meetingRealtimeStore.startSession(buildSessionPayload(res.meeting, res.livekit));
+      meetingRealtimeStore.startSession(
+        buildSessionPayload(res.meeting, res.livekit, res.faceRoster)
+      );
       toast.success("Meeting started! You are now live.");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Could not start meeting"));
@@ -151,18 +163,20 @@ export function useMeetingDetail(meetingId: string) {
     }
     try {
       const res = await joinMutation.mutateAsync(meeting.id);
-      meetingRealtimeStore.startSession(buildSessionPayload(res.meeting, res.livekit));
+      meetingRealtimeStore.startSession(
+        buildSessionPayload(res.meeting, res.livekit, res.faceRoster)
+      );
     } catch (err: unknown) {
       const code = axios.isAxiosError(err)
         ? (err.response?.data as { code?: string } | undefined)?.code
         : undefined;
-      if (code === "MEETING_LOCKED") {
-        toast.error("This meeting room has been locked by the Host.");
-        void detailQuery.refetch();
-        return;
-      }
-      if (code === "PARTICIPANT_KICKED") {
-        toast.error("You have been removed from this meeting by the Host.");
+      if (code === "FACE_NOT_APPROVED") return setIsFaceRequiredModalOpen(true);
+      if (code === "MEETING_LOCKED" || code === "PARTICIPANT_KICKED") {
+        toast.error(
+          code === "MEETING_LOCKED"
+            ? "This meeting room has been locked by the Host."
+            : "You have been removed from this meeting by the Host."
+        );
         void detailQuery.refetch();
         return;
       }
@@ -180,9 +194,16 @@ export function useMeetingDetail(meetingId: string) {
     if (!meeting || endMutation.isPending) return;
     meetingRealtimeStore.markEndedLocally(meeting.id);
     try {
-      await endMutation.mutateAsync(meeting.id);
+      const summary = await endMutation.mutateAsync(meeting.id);
       if (activeSession?.meetingId === meeting.id) {
         meetingRealtimeStore.clearSession();
+      }
+      meetingAttendanceUiStore.clearRoomAlerts(meeting.id);
+      if (summary) {
+        meetingAttendanceUiStore.setEndSummary({
+          ...summary,
+          meetingTitle: summary.meetingTitle || meeting.title,
+        });
       }
       setIsEndModalOpen(false);
       toast.success("Meeting ended for all participants.");
@@ -194,24 +215,14 @@ export function useMeetingDetail(meetingId: string) {
   const handleRsvp = async (inviteStatus: "ACCEPTED" | "DECLINED") => {
     if (!meeting || rsvpMutation.isPending) return;
     try {
-      await rsvpMutation.mutateAsync({
-        id: meeting.id,
-        payload: { inviteStatus },
-      });
-      toast.success(
-        inviteStatus === "ACCEPTED"
-          ? "Invitation accepted"
-          : "Invitation declined"
-      );
+      await rsvpMutation.mutateAsync({ id: meeting.id, payload: { inviteStatus } });
+      toast.success(inviteStatus === "ACCEPTED" ? "Invitation accepted" : "Invitation declined");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to update RSVP"));
     }
   };
 
-  const handleUpdateMeeting = async (
-    id: string,
-    payload: UpdateMeetingPayload
-  ) => {
+  const handleUpdateMeeting = async (id: string, payload: UpdateMeetingPayload) => {
     try {
       await updateMutation.mutateAsync({ id, payload });
       setIsEditModalOpen(false);
@@ -225,16 +236,9 @@ export function useMeetingDetail(meetingId: string) {
   const handleInviteParticipants = async (memberIds: string[]) => {
     if (!meeting || memberIds.length === 0) return;
     try {
-      await inviteMutation.mutateAsync({
-        id: meeting.id,
-        payload: { memberIds },
-      });
+      await inviteMutation.mutateAsync({ id: meeting.id, payload: { memberIds } });
       setIsInviteModalOpen(false);
-      toast.success(
-        memberIds.length === 1
-          ? "Invited 1 participant"
-          : `Invited ${memberIds.length} participants`
-      );
+      toast.success(`Invited ${memberIds.length} participant${memberIds.length === 1 ? "" : "s"}`);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to invite participants"));
       throw err;
@@ -255,10 +259,7 @@ export function useMeetingDetail(meetingId: string) {
     isLoading: detailQuery.isLoading && detailQuery.fetchStatus !== "idle",
     isFetching: detailQuery.isFetching,
     isError: detailQuery.isError,
-    errorMessage:
-      detailQuery.error instanceof Error
-        ? detailQuery.error.message
-        : "Failed to load meeting.",
+    errorMessage: detailQuery.error instanceof Error ? detailQuery.error.message : "Failed to load meeting.",
     refetch: () => void detailQuery.refetch(),
     isStarting: startMutation.isPending,
     isJoining: joinMutation.isPending,
@@ -270,27 +271,22 @@ export function useMeetingDetail(meetingId: string) {
     handleRsvp,
     isEditModalOpen,
     openEditModal: () => setIsEditModalOpen(true),
-    closeEditModal: () => {
-      if (!updateMutation.isPending) setIsEditModalOpen(false);
-    },
+    closeEditModal: () => { if (!updateMutation.isPending) setIsEditModalOpen(false); },
     isUpdating: updateMutation.isPending,
     handleUpdateMeeting,
     isInviteModalOpen,
     openInviteModal: () => setIsInviteModalOpen(true),
-    closeInviteModal: () => {
-      if (!inviteMutation.isPending) setIsInviteModalOpen(false);
-    },
+    closeInviteModal: () => { if (!inviteMutation.isPending) setIsInviteModalOpen(false); },
     eligibleInviteFriends,
-    isLoadingFriends:
-      friendsQuery.isLoading && friendsQuery.fetchStatus !== "idle",
+    isLoadingFriends: friendsQuery.isLoading && friendsQuery.fetchStatus !== "idle",
     isInviting: inviteMutation.isPending,
     handleInviteParticipants,
     isEndModalOpen,
     openEndModal: () => setIsEndModalOpen(true),
-    closeEndModal: () => {
-      if (!endMutation.isPending) setIsEndModalOpen(false);
-    },
+    closeEndModal: () => { if (!endMutation.isPending) setIsEndModalOpen(false); },
     handleConfirmEndMeeting,
+    isFaceRequiredModalOpen,
+    closeFaceRequiredModal: () => setIsFaceRequiredModalOpen(false),
   };
 }
 

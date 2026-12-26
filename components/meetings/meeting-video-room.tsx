@@ -2,13 +2,16 @@
 
 import { LiveKitRoom } from "@livekit/components-react";
 import "@livekit/components-styles";
-import { Pin, PinOff } from "lucide-react";
+import { AlertTriangle, Pin, PinOff, X } from "lucide-react";
+import MeetingAttendancePanel from "@/components/meetings/meeting-attendance-panel";
 import MeetingControlsDrawer from "@/components/meetings/meeting-controls-drawer";
 import MeetingLiveKitStage from "@/components/meetings/meeting-livekit-stage";
 import MeetingMiniDock from "@/components/meetings/meeting-mini-dock";
 import MeetingRoomTopBar from "@/components/meetings/meeting-room-top-bar";
+import type { UseMeetingAttendanceReturn } from "@/hooks/meetings/use-meeting-attendance";
 import type { UseMeetingControlsReturn } from "@/hooks/meetings/use-meeting-controls";
 import type { MeetingLiveKitCredentials } from "@/types/meeting";
+import type { MeetingAttendanceWarning } from "@/types/meeting-attendance";
 
 interface MeetingVideoRoomProps {
   meetingId: string;
@@ -21,6 +24,9 @@ interface MeetingVideoRoomProps {
   isLeaving: boolean;
   isEnding: boolean;
   controlsState: UseMeetingControlsReturn;
+  attendanceState: UseMeetingAttendanceReturn;
+  memberWarning: MeetingAttendanceWarning | null;
+  onDismissMemberWarning: () => void;
   onMinimize: () => void;
   onExpand: () => void;
   onOpenMeetingPage: () => void;
@@ -41,6 +47,9 @@ export default function MeetingVideoRoom({
   isLeaving,
   isEnding,
   controlsState,
+  attendanceState,
+  memberWarning,
+  onDismissMemberWarning,
   onMinimize,
   onExpand,
   onOpenMeetingPage,
@@ -105,19 +114,51 @@ export default function MeetingVideoRoom({
           </div>
         )}
 
+        {memberWarning && (
+          <div
+            role="alert"
+            className="px-4 py-2 bg-amber-500/20 border-b border-amber-400/40 flex items-center justify-between gap-3 text-xs text-amber-100 shrink-0"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 animate-pulse" />
+              <span className="font-bold truncate">{memberWarning.message}</span>
+              <span className="px-1.5 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/30 text-[10px] font-extrabold text-amber-200 tabular-nums shrink-0">
+                {memberWarning.absentMinutes}/{memberWarning.thresholdMinutes} min
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissMemberWarning}
+              aria-label="Dismiss attendance warning"
+              className="p-1 rounded-lg hover:bg-amber-400/20 text-amber-200 cursor-pointer shrink-0"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         <div className="flex-1 min-h-0 flex overflow-hidden">
           <div className="flex-1 min-w-0 relative">
             <MeetingLiveKitStage
               meetingId={meetingId}
               isHost={isHost}
               controlsState={controlsState}
+              attendanceState={attendanceState}
             />
           </div>
 
-          {controlsState.isDrawerOpen && (
+          {controlsState.activeDrawer === "controls" && (
             <MeetingControlsDrawer
               isHost={isHost}
               controlsState={controlsState}
+            />
+          )}
+
+          {controlsState.activeDrawer === "attendance" && (
+            <MeetingAttendancePanel
+              isHost={isHost}
+              attendanceState={attendanceState}
+              onClose={controlsState.closeDrawer}
             />
           )}
         </div>
@@ -134,6 +175,7 @@ export default function MeetingVideoRoom({
           canUseCamera={canUseCamera}
           isMyHandRaised={controlsState.isMyHandRaised}
           isTogglingHand={controlsState.isTogglingHand}
+          memberWarning={memberWarning}
           onToggleHand={() => void controlsState.handleToggleMyHand()}
           onExpand={onExpand}
           onOpenMeetingPage={onOpenMeetingPage}

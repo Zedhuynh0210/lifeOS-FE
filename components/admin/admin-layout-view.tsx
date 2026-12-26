@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   LayoutDashboard,
   Crown,
+  ScanFace,
   Users,
   BarChart3,
   Settings,
@@ -28,6 +29,7 @@ interface AdminNavItem {
 const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
   { label: "Plans", href: "/admin/plans", icon: Crown },
+  { label: "Face Profiles", href: "/admin/face-profiles", icon: ScanFace },
   { label: "Users", href: "/admin/users", icon: Users, comingSoon: true },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3, comingSoon: true },
   { label: "System Settings", href: "/admin/settings", icon: Settings, comingSoon: true },
@@ -255,13 +257,8 @@ export default function AdminLayoutView({
   handleLogout,
   children,
 }: AdminLayoutViewProps) {
-  if (isCheckingAuth) {
-    return <AdminLoadingScreen />;
-  }
-
-  if (!isAuthorized || !profile) {
-    return <AdminRestrictedScreen />;
-  }
+  if (isCheckingAuth) return <AdminLoadingScreen />;
+  if (!isAuthorized || !profile) return <AdminRestrictedScreen />;
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex transition-colors duration-300">
