@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Loader2, Search, UserPlus, X } from "lucide-react";
 import UserAvatar from "@/components/friends/user-avatar";
+import { getApiErrorMessage } from "@/lib/axios";
 import type { MeetingItem } from "@/types/meeting";
 import type { FriendItem } from "@/types/social";
 
@@ -81,9 +82,7 @@ export default function InviteMeetingMembersModal({
     try {
       await onSubmit(selectedIds);
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to invite participants."
-      );
+      setError(getApiErrorMessage(err, "Failed to invite participants."));
     }
   };
 

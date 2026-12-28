@@ -18,16 +18,14 @@ import {
   useDeleteMessageMutation,
   useMarkConversationReadMutation,
 } from "@/hooks/queries/use-chat-query";
-import { useMySubscriptionQuery } from "@/hooks/queries/use-payment-query";
+import { useChatFiles } from "@/hooks/chat/use-chat-files";
 import { useChatSend } from "@/hooks/chat/use-chat-send";
 import { useConversationTypingUsers } from "@/hooks/use-social-realtime-store";
 import { chatService } from "@/services/chat";
-import { upgradeModalStore } from "@/store/upgrade-modal-store";
 import type { ChatLightboxItem } from "@/types/chat-media";
 import type { ChatConversationItem, ChatMessageItem } from "@/types/social";
 
 const TYPING_IDLE_MS = 2000;
-export const MAX_CHAT_FILES = 5;
 
 export function useChatWindow(
   conversation: ChatConversationItem | null,
@@ -38,7 +36,8 @@ export function useChatWindow(
 
   const [prevConvId, setPrevConvId] = useState(conversationId);
   const [draft, setDraft] = useState("");
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const { selectedFiles, setSelectedFiles, maxChatFiles, handleAddFiles, handleRemoveFile } =
+    useChatFiles(currentUserId);
   const [replyingTo, setReplyingTo] = useState<ChatMessageItem | null>(null);
   const [lightboxItem, setLightboxItem] = useState<ChatLightboxItem | null>(null);
   const [isMediaPanelOpen, setIsMediaPanelOpen] = useState(false);
@@ -63,12 +62,6 @@ export function useChatWindow(
   const prevScrollSnapshotRef = useRef<{ height: number; top: number } | null>(null);
 
   const messagesQuery = useChatMessagesQuery(conversationId, Boolean(conversationId));
-  const subscriptionQuery = useMySubscriptionQuery(Boolean(currentUserId));
-  const planFileLimit = subscriptionQuery.data?.limits.maxChatFilesPerMessage;
-  const maxChatFiles =
-    typeof planFileLimit === "number" && planFileLimit > 0
-      ? Math.min(planFileLimit, MAX_CHAT_FILES)
-      : MAX_CHAT_FILES;
   const markReadMutation = useMarkConversationReadMutation();
   const deleteMessageMutation = useDeleteMessageMutation();
   const deleteForMeMutation = useDeleteMessageForMeMutation();
@@ -186,34 +179,6 @@ export function useChatWindow(
     }
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
     typingTimerRef.current = setTimeout(() => stopTypingNow(conversationId), TYPING_IDLE_MS);
-  };
-
-  const handleAddFiles = (incoming: File[]) => {
-    if (!incoming.length) return;
-    setSelectedFiles((prev) => {
-      const combined = [...prev, ...incoming];
-      if (combined.length > maxChatFiles) {
-        if (maxChatFiles < MAX_CHAT_FILES) {
-          const tier = subscriptionQuery.data?.tier ?? "FREE";
-          upgradeModalStore.open({
-            code: "PLAN_LIMIT_REACHED",
-            message: `Your ${tier} plan allows up to ${maxChatFiles} file${maxChatFiles === 1 ? "" : "s"} per message. Upgrade to Plus or Pro to send up to ${MAX_CHAT_FILES} files at once.`,
-            requiredTier: "PLUS",
-            currentTier: tier,
-            limit: maxChatFiles,
-            currentUsage: combined.length,
-          });
-        } else {
-          toast.warning(`Maximum ${maxChatFiles} files per message.`);
-        }
-        return combined.slice(0, maxChatFiles);
-      }
-      return combined;
-    });
-  };
-
-  const handleRemoveFile = (index: number) => {
-    setSelectedFiles((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const handleSend = () => {

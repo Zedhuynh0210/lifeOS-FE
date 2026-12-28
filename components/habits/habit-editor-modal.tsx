@@ -148,7 +148,7 @@ function HabitEditorModalInner(props: Omit<HabitEditorModalProps, "open">) {
                 <button
                   type="button"
                   disabled={isSubmitting || modal.targetCount <= 1}
-                  onClick={() => modal.setTargetCount((c) => Math.max(1, c - 1))}
+                  onClick={() => modal.setTargetCount(modal.targetCount - 1)}
                   aria-label="Decrease target count"
                   className="h-7 w-7 rounded-lg hover:bg-zinc-200/70 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-600 dark:text-zinc-300 cursor-pointer disabled:opacity-40"
                 >
@@ -173,8 +173,8 @@ function HabitEditorModalInner(props: Omit<HabitEditorModalProps, "open">) {
                 />
                 <button
                   type="button"
-                  disabled={isSubmitting}
-                  onClick={() => modal.setTargetCount((c) => c + 1)}
+                  disabled={isSubmitting || modal.targetCount >= modal.maxTargetCount}
+                  onClick={() => modal.setTargetCount(modal.targetCount + 1)}
                   aria-label="Increase target count"
                   className="h-7 w-7 rounded-lg hover:bg-zinc-200/70 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-600 dark:text-zinc-300 cursor-pointer disabled:opacity-50"
                 >

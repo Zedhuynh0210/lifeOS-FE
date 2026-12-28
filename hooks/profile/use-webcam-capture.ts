@@ -1,5 +1,6 @@
 "use client";
 
+import { FACE_PHOTO_TYPES } from "@/lib/validation";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 export type FaceCaptureMode = "webcam" | "upload";
@@ -162,8 +163,8 @@ export function useWebcamCapture(
 
   const handleFilePick = (file: File | null) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setCameraError("Please select a valid image file (JPG, PNG, WebP).");
+    if (!FACE_PHOTO_TYPES.includes(file.type)) {
+      setCameraError("Please select a JPG, PNG, or WebP image.");
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {

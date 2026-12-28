@@ -1,5 +1,6 @@
 "use client";
 
+import { FACE_PHOTO_TYPES } from "@/lib/validation";
 import { useRef } from "react";
 import {
   AlertCircle,
@@ -181,7 +182,7 @@ export default function FaceCaptureModal({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept={FACE_PHOTO_TYPES.join(",")}
             className="hidden"
             onChange={(e) => {
               onClearError();

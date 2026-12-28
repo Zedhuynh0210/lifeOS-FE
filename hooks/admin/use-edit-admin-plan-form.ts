@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getApiErrorMessage } from "@/lib/axios";
 import type {
   AdminPlanConfig,
   UpdateAdminPlanBillingOptionPayload,
@@ -118,6 +119,11 @@ export function useEditAdminPlanForm(
       setError("Plan name is required.");
       return;
     }
+    const unpriced = billingOptions.find((opt) => !(opt.price > 0));
+    if (unpriced) {
+      setError(`Price for ${unpriced.name || unpriced.code} must be greater than 0.`);
+      return;
+    }
     setError(null);
 
     const payload: UpdateAdminPlanPayload = {
@@ -132,9 +138,7 @@ export function useEditAdminPlanForm(
     try {
       await onSave(plan.tier, payload);
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to update plan config."
-      );
+      setError(getApiErrorMessage(err, "Failed to update plan config."));
     }
   };
 

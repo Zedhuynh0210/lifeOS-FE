@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { getApiErrorMessage } from "@/lib/axios";
 import type {
   CreateMeetingPayload,
   MeetingItem,
@@ -138,9 +139,7 @@ export function useMeetingForm({
         });
       }
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to save meeting."
-      );
+      setError(getApiErrorMessage(err, "Failed to save meeting."));
     }
   };
 

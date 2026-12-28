@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "@/lib/axios";
+import { MAX_WEEKLY_HABIT_TARGET } from "@/lib/validation";
 import type {
   HabitFormPayload,
   HabitFrequency,
@@ -58,6 +59,21 @@ export function useHabitEditorModal({
     };
   }, [iconPreviewUrl]);
 
+  const maxTargetCount =
+    frequency === "WEEKLY" ? MAX_WEEKLY_HABIT_TARGET : Number.POSITIVE_INFINITY;
+
+  const handleTargetCountChange = (next: number) => {
+    setTargetCount(Math.min(maxTargetCount, Math.max(1, next)));
+  };
+
+  const handleFrequencyChange = (next: HabitFrequency) => {
+    if (next === frequency) return;
+    setFrequency(next);
+    if (next === "WEEKLY") {
+      setTargetCount((count) => Math.min(MAX_WEEKLY_HABIT_TARGET, count));
+    }
+  };
+
   const handleSelectIconFile = (file: File | null) => {
     if (iconPreviewUrl) URL.revokeObjectURL(iconPreviewUrl);
     setIconFile(file);
@@ -105,9 +121,10 @@ export function useHabitEditorModal({
     color,
     setColor,
     frequency,
-    setFrequency,
+    setFrequency: handleFrequencyChange,
     targetCount,
-    setTargetCount,
+    maxTargetCount,
+    setTargetCount: handleTargetCountChange,
     isActive,
     setIsActive,
     error,

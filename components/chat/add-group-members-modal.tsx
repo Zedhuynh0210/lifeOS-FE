@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Loader2, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getApiErrorMessage } from "@/lib/axios";
 import UserAvatar from "@/components/friends/user-avatar";
 import type { FriendItem } from "@/types/social";
 
@@ -82,7 +83,7 @@ export default function AddGroupMembersModal({
     try {
       await onSubmit(selectedIds);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to add members.");
+      setError(getApiErrorMessage(err, "Failed to add members."));
     }
   };
 

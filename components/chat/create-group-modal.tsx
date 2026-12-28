@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Loader2, Search, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getApiErrorMessage } from "@/lib/axios";
 import UserAvatar from "@/components/friends/user-avatar";
 import type {
   CreateGroupConversationPayload,
@@ -92,9 +93,7 @@ export default function CreateGroupModal({
         participantIds: selectedIds,
       });
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to create group chat."
-      );
+      setError(getApiErrorMessage(err, "Failed to create group chat."));
     }
   };
 

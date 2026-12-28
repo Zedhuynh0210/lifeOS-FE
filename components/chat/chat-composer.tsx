@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { formatAttachmentSize } from "@/components/chat/chat-attachments-view";
-import { MAX_CHAT_FILES } from "@/hooks/chat/use-chat-window";
+import { MAX_CHAT_FILES } from "@/hooks/chat/use-chat-files";
 import type { ChatMessageItem, ChatTypingUser } from "@/types/social";
 
 interface ChatComposerProps {
