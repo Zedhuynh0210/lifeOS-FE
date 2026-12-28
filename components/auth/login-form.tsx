@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import type { UseEmailVerificationPromptReturn } from "@/hooks/auth/use-email-verification-prompt";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import GoogleAuthButton from "@/components/auth/google-auth-button";
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 
 interface LoginFormProps {
+  emailVerification: UseEmailVerificationPromptReturn;
   formData: {
     email: string;
     password: string;
@@ -39,6 +41,7 @@ interface LoginFormProps {
 }
 
 export default function LoginForm({
+  emailVerification,
   formData,
   handleChange,
   handleSubmit,
@@ -122,7 +125,19 @@ export default function LoginForm({
             >
               <div className="flex items-center gap-2.5 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-semibold">
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{error}</span>
+                <span>
+                  {error}
+                  {emailVerification.isRequired && (
+                    <button
+                      type="button"
+                      disabled={emailVerification.isSending}
+                      onClick={emailVerification.goToVerification}
+                      className="ml-1 underline whitespace-nowrap cursor-pointer disabled:opacity-60"
+                    >
+                      {emailVerification.isSending ? "Sending code..." : "Send code and verify"}
+                    </button>
+                  )}
+                </span>
               </div>
             </motion.div>
           )}

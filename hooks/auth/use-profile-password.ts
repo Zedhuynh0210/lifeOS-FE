@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { getApiErrorMessage } from "@/lib/axios";
+import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/validation";
 import { useChangePasswordMutation } from "@/hooks/queries/use-profile-query";
 
 export function useProfilePassword() {
@@ -20,6 +21,12 @@ export function useProfilePassword() {
     setIsPasswordSubmitting(true);
     setPasswordError("");
     setPasswordSuccessMsg("");
+
+    if (newPasswordInput.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(PASSWORD_TOO_SHORT_MESSAGE);
+      setIsPasswordSubmitting(false);
+      return;
+    }
 
     if (newPasswordInput !== confirmNewPasswordInput) {
       setPasswordError("New passwords do not match.");

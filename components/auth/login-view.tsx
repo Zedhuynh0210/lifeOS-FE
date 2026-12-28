@@ -159,6 +159,7 @@ export default function LoginView({
   otpAttemptsExceeded,
   isResendingResetOtp,
   resetOtpCooldown,
+  emailVerification,
   handleChange,
   handleSubmit,
   handleForgotPasswordSubmit,
@@ -233,6 +234,7 @@ export default function LoginView({
                 error={error}
                 setError={setError}
                 resetSuccessMessage={resetSuccessMessage}
+                emailVerification={emailVerification}
                 isLoading={isLoading}
                 isGoogleLoading={isGoogleLoading}
                 formVariants={formVariants}

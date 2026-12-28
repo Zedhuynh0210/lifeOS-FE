@@ -4,11 +4,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authService } from "@/services/auth";
 import { getApiErrorMessage, isOtpMaxAttemptsError } from "@/lib/axios";
+import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/validation";
 import { getOtpRetryAfterSeconds, OTP_RESEND_COOLDOWN_SECONDS } from "@/lib/otp";
 import { extractAuthTokens, saveAuthTokens } from "@/lib/auth-tokens";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 import { useOtpCooldown } from "@/hooks/auth/use-otp-cooldown";
+import { useEmailVerificationPrompt } from "@/hooks/auth/use-email-verification-prompt";
 
 export type LoginAuthMode = "login" | "forgot_email" | "reset_password";
 
@@ -24,6 +26,7 @@ export function useLogin() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const emailVerification = useEmailVerificationPrompt(setError);
   const [success, setSuccess] = useState(false);
   const [redirectPath, setRedirectPath] = useState("/");
   const [isUnverifiedGoogle, setIsUnverifiedGoogle] = useState(false);
@@ -59,14 +62,8 @@ export function useLogin() {
     e.preventDefault();
 
     // Validations
-    if (!formData.email.trim()) {
-      setError("Email is required");
-      return;
-    }
-    if (!formData.password) {
-      setError("Password is required");
-      return;
-    }
+    if (!formData.email.trim()) return setError("Email is required");
+    if (!formData.password) return setError("Password is required");
 
     setIsLoading(true);
     setError("");
@@ -94,6 +91,7 @@ export function useLogin() {
         setError(data.message || "Login failed");
       }
     } catch (err: unknown) {
+      emailVerification.checkLoginError(err, formData.email);
       setError(getApiErrorMessage(err, "An error occurred"));
     } finally {
       setIsLoading(false);
@@ -161,6 +159,7 @@ export function useLogin() {
     e.preventDefault();
     if (!forgotOtp.trim()) return setError("OTP is required");
     if (!newPassword) return setError("New password is required");
+    if (newPassword.length < MIN_PASSWORD_LENGTH) return setError(PASSWORD_TOO_SHORT_MESSAGE);
 
     setIsLoading(true);
     setError("");
@@ -284,7 +283,7 @@ export function useLogin() {
     authMode, setAuthMode, forgotEmail, setForgotEmail, forgotOtp, setForgotOtp,
     newPassword, setNewPassword, showNewPassword, setShowNewPassword,
     resetSuccessMessage, setResetSuccessMessage,
-    otpAttemptsExceeded, isResendingResetOtp, resetOtpCooldown,
+    otpAttemptsExceeded, isResendingResetOtp, resetOtpCooldown, emailVerification,
     handleChange, handleSubmit, handleForgotPasswordSubmit,
     handleResetPasswordSubmit, handleResendResetOtp,
     handleGoogleLogin, handleGoogleLoginClick, handleMockGoogleSelect,
