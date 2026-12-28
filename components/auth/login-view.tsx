@@ -156,10 +156,14 @@ export default function LoginView({
   setShowNewPassword,
   resetSuccessMessage,
   setResetSuccessMessage,
+  otpAttemptsExceeded,
+  isResendingResetOtp,
+  resetOtpCooldown,
   handleChange,
   handleSubmit,
   handleForgotPasswordSubmit,
   handleResetPasswordSubmit,
+  handleResendResetOtp,
   handleGoogleLoginClick,
   handleMockGoogleSelect,
   handleCloseMockGoogle,
@@ -263,6 +267,10 @@ export default function LoginView({
                 setError={setError}
                 resetSuccessMessage={resetSuccessMessage}
                 setResetSuccessMessage={setResetSuccessMessage}
+                otpAttemptsExceeded={otpAttemptsExceeded}
+                isResendingResetOtp={isResendingResetOtp}
+                resetOtpCooldown={resetOtpCooldown}
+                onResendOtp={handleResendResetOtp}
                 isLoading={isLoading}
                 formVariants={formVariants}
                 errorVariants={errorVariants}

@@ -1,19 +1,22 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth";
 import { extractAuthTokens, saveAuthTokens } from "@/lib/auth-tokens";
-import { getApiErrorMessage } from "@/lib/axios";
+import { getApiErrorMessage, isOtpMaxAttemptsError } from "@/lib/axios";
+import { getOtpRetryAfterSeconds, OTP_RESEND_COOLDOWN_SECONDS } from "@/lib/otp";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 import { useIsMounted } from "@/hooks/use-is-mounted";
+import { useOtpCooldown } from "@/hooks/auth/use-otp-cooldown";
 
 export function useVerify() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
-  const [timeLeft, setTimeLeft] = useState(60);
+  const { secondsLeft: timeLeft, startCooldown } = useOtpCooldown(OTP_RESEND_COOLDOWN_SECONDS);
   const [error, setError] = useState("");
+  const [otpAttemptsExceeded, setOtpAttemptsExceeded] = useState(false);
   const [infoMessage, setInfoMessage] = useState("");
   const [success, setSuccess] = useState(false);
   const isMounted = useIsMounted();
@@ -21,15 +24,6 @@ export function useVerify() {
   const email = isMounted ? localStorage.getItem("register_email") || "" : "";
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
-
-  // Countdown timer for resending OTP
-  useEffect(() => {
-    if (timeLeft <= 0) return;
-    const timer = setInterval(() => {
-      setTimeLeft(prev => prev - 1);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [timeLeft]);
 
   const handleChange = (index: number, value: string) => {
     if (value && isNaN(Number(value))) return; // only allow numeric characters
@@ -111,6 +105,10 @@ export function useVerify() {
         setError(data.message || "Verification failed");
       }
     } catch (err: unknown) {
+      if (isOtpMaxAttemptsError(err)) {
+        setOtp(["", "", "", "", "", ""]);
+        setOtpAttemptsExceeded(true);
+      }
       setError(getApiErrorMessage(err, "An error occurred during verification"));
     } finally {
       setIsLoading(false);
@@ -133,11 +131,16 @@ export function useVerify() {
       const data = await authService.resendOtp(email);
       if (data.success) {
         setInfoMessage(data.message || "A new verification code has been sent.");
-        setTimeLeft(60); // reset timer
+        setOtp(["", "", "", "", "", ""]);
+        setOtpAttemptsExceeded(false);
+        startCooldown(OTP_RESEND_COOLDOWN_SECONDS);
+        inputRefs.current[0]?.focus();
       } else {
         setError(data.message || "Failed to resend code");
       }
     } catch (err: unknown) {
+      const retryAfter = getOtpRetryAfterSeconds(err);
+      if (retryAfter) startCooldown(retryAfter);
       setError(getApiErrorMessage(err, "An error occurred while resending the code"));
     } finally {
       setIsLoading(false);
@@ -149,6 +152,7 @@ export function useVerify() {
     timeLeft,
     error,
     setError,
+    otpAttemptsExceeded,
     infoMessage,
     success,
     isLoading,

@@ -20,6 +20,7 @@ export default function VerifyPage() {
     otp,
     timeLeft,
     error,
+    otpAttemptsExceeded,
     infoMessage,
     success,
     isLoading,
@@ -116,6 +117,7 @@ export default function VerifyPage() {
                 otp={otp}
                 timeLeft={timeLeft}
                 error={error}
+                otpAttemptsExceeded={otpAttemptsExceeded}
                 infoMessage={infoMessage}
                 isLoading={isLoading}
                 inputRefs={inputRefs}

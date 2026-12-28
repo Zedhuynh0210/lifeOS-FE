@@ -3,12 +3,14 @@
 import type { MutableRefObject } from "react";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { formatCountdown } from "@/lib/otp";
 import { ArrowLeft, AlertCircle, CheckCircle2, RotateCcw } from "lucide-react";
 
 interface VerifyFormProps {
   otp: string[];
   timeLeft: number;
   error: string;
+  otpAttemptsExceeded: boolean;
   infoMessage: string;
   isLoading: boolean;
   inputRefs: MutableRefObject<Array<HTMLInputElement | null>>;
@@ -25,6 +27,7 @@ export default function VerifyForm({
   otp,
   timeLeft,
   error,
+  otpAttemptsExceeded,
   infoMessage,
   isLoading,
   inputRefs,
@@ -117,15 +120,19 @@ export default function VerifyForm({
           type="button"
           onClick={handleResend}
           disabled={timeLeft > 0 || isLoading}
-          className={`text-xs font-semibold flex items-center justify-center gap-1.5 transition-all py-2.5 rounded-xl border border-transparent mx-auto px-4 ${
-            timeLeft > 0 
-              ? "text-zinc-550 dark:text-zinc-500 cursor-not-allowed bg-transparent" 
-              : "text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-zinc-100 dark:hover:bg-zinc-900/60 cursor-pointer"
+          className={`text-xs font-semibold flex items-center justify-center gap-1.5 transition-all py-2.5 rounded-xl border mx-auto px-4 ${
+            timeLeft > 0
+              ? "border-transparent text-zinc-550 dark:text-zinc-500 cursor-not-allowed bg-transparent"
+              : otpAttemptsExceeded
+                ? "w-full max-w-xs border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-bold shadow-sm ring-2 ring-amber-500/30 animate-pulse cursor-pointer"
+                : "border-transparent text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-zinc-100 dark:hover:bg-zinc-900/60 cursor-pointer"
           }`}
         >
           <RotateCcw className={`h-3.5 w-3.5 ${timeLeft > 0 ? "" : "animate-spin-slow"}`} />
           {timeLeft > 0 ? (
-            <span>Resend code in {timeLeft}s</span>
+            <span>Resend code in {formatCountdown(timeLeft)}</span>
+          ) : otpAttemptsExceeded ? (
+            <span>Request New OTP</span>
           ) : (
             <span>Resend OTP</span>
           )}

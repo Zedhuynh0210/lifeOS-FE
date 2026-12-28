@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { authService } from "@/services/auth";
 import { extractAuthTokens, saveAuthTokens } from "@/lib/auth-tokens";
 import { getApiErrorMessage } from "@/lib/axios";
+import { formatCountdown, getOtpRetryAfterSeconds } from "@/lib/otp";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
 
@@ -22,6 +23,7 @@ export function useRegister() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
+  const [canResumeVerification, setCanResumeVerification] = useState(false);
   const [success, setSuccess] = useState(false);
   const [redirectPath, setRedirectPath] = useState("/");
   const [isGoogleSuccess, setIsGoogleSuccess] = useState(false);
@@ -40,6 +42,7 @@ export function useRegister() {
       [name]: type === "checkbox" ? checked : value
     }));
     if (error) setError("");
+    setCanResumeVerification(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -76,6 +79,7 @@ export function useRegister() {
     }
 
     setIsLoading(true);
+    setCanResumeVerification(false);
 
     try {
       const data = await authService.register(formData);
@@ -94,7 +98,17 @@ export function useRegister() {
         setError(data.message || "Registration failed");
       }
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err, "An error occurred during registration"));
+      const retryAfter = getOtpRetryAfterSeconds(err);
+      // Only offer the pending code if this browser started that sign-up. Otherwise the account
+      // may hold a password chosen by someone else, which entering the code would activate.
+      if (retryAfter && localStorage.getItem("register_email") === formData.email) {
+        setCanResumeVerification(true);
+        setError(
+          `A code was already sent to this email. Enter it to keep the password from your first sign-up, or register again in ${formatCountdown(retryAfter)} to use these new details.`
+        );
+      } else {
+        setError(getApiErrorMessage(err, "An error occurred during registration"));
+      }
     } finally {
       setIsLoading(false);
     }
@@ -190,6 +204,7 @@ export function useRegister() {
     setShowConfirmPassword,
     error,
     setError,
+    canResumeVerification,
     success,
     redirectPath,
     isGoogleSuccess,

@@ -107,6 +107,7 @@ export default function RegisterView({
   showConfirmPassword,
   setShowConfirmPassword,
   error,
+  canResumeVerification,
   success,
   redirectPath,
   isGoogleSuccess,
@@ -176,6 +177,7 @@ export default function RegisterView({
                 showConfirmPassword={showConfirmPassword}
                 setShowConfirmPassword={setShowConfirmPassword}
                 error={error}
+                canResumeVerification={canResumeVerification}
                 isLoading={isLoading}
                 isGoogleLoading={isGoogleLoading}
                 setShowTermsModal={setShowTermsModal}

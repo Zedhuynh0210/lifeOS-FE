@@ -3,10 +3,12 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authService } from "@/services/auth";
-import { getApiErrorMessage } from "@/lib/axios";
+import { getApiErrorMessage, isOtpMaxAttemptsError } from "@/lib/axios";
+import { getOtpRetryAfterSeconds, OTP_RESEND_COOLDOWN_SECONDS } from "@/lib/otp";
 import { extractAuthTokens, saveAuthTokens } from "@/lib/auth-tokens";
 import { getRedirectPathByRole, resolveUserRoleAfterAuth } from "@/lib/auth-role";
 import { PROFILE_QUERY_KEY } from "@/hooks/queries/use-profile-query";
+import { useOtpCooldown } from "@/hooks/auth/use-otp-cooldown";
 
 export type LoginAuthMode = "login" | "forgot_email" | "reset_password";
 
@@ -32,13 +34,16 @@ export function useLogin() {
   const [showMockGoogle, setShowMockGoogle] = useState(false);
   const isDevelopment = process.env.NODE_ENV === "development";
 
-  // Forgot / Reset password states
   const [authMode, setAuthMode] = useState<LoginAuthMode>("login");
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotOtp, setForgotOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [resetSuccessMessage, setResetSuccessMessage] = useState("");
+  const [otpAttemptsExceeded, setOtpAttemptsExceeded] = useState(false);
+  const [isResendingResetOtp, setIsResendingResetOtp] = useState(false);
+  const [resetOtpSentTo, setResetOtpSentTo] = useState("");
+  const { secondsLeft: resetOtpCooldown, startCooldown } = useOtpCooldown();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -108,27 +113,54 @@ export function useLogin() {
       const data = await authService.forgotPassword(forgotEmail);
       if (data.success) {
         setAuthMode("reset_password");
+        setResetOtpSentTo(forgotEmail);
+        startCooldown(OTP_RESEND_COOLDOWN_SECONDS);
+        setOtpAttemptsExceeded(false);
         setError("");
       } else {
         setError(data.message || "Failed to send OTP");
       }
     } catch (err: unknown) {
+      const retryAfter = getOtpRetryAfterSeconds(err);
+      if (retryAfter && resetOtpSentTo === forgotEmail) {
+        // A code was already sent to this email, so let the user enter it
+        startCooldown(retryAfter);
+        setAuthMode("reset_password");
+      }
       setError(getApiErrorMessage(err, "An error occurred"));
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleResendResetOtp = async () => {
+    if (!forgotEmail.trim() || isResendingResetOtp || resetOtpCooldown > 0) return;
+    setIsResendingResetOtp(true);
+    setError("");
+    setResetSuccessMessage("");
+    try {
+      const data = await authService.forgotPassword(forgotEmail);
+      if (data.success) {
+        setForgotOtp("");
+        startCooldown(OTP_RESEND_COOLDOWN_SECONDS);
+        setOtpAttemptsExceeded(false);
+        setResetSuccessMessage("A new reset OTP has been sent to your email.");
+      } else {
+        setError(data.message || "Failed to resend OTP");
+      }
+    } catch (err: unknown) {
+      const retryAfter = getOtpRetryAfterSeconds(err);
+      if (retryAfter) startCooldown(retryAfter);
+      setError(getApiErrorMessage(err, "Failed to resend OTP"));
+    } finally {
+      setIsResendingResetOtp(false);
+    }
+  };
+
   const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!forgotOtp.trim()) {
-      setError("OTP is required");
-      return;
-    }
-    if (!newPassword) {
-      setError("New password is required");
-      return;
-    }
+    if (!forgotOtp.trim()) return setError("OTP is required");
+    if (!newPassword) return setError("New password is required");
 
     setIsLoading(true);
     setError("");
@@ -140,12 +172,17 @@ export function useLogin() {
       });
       if (data.success) {
         setResetSuccessMessage("Password reset successfully. You can now login.");
+        setOtpAttemptsExceeded(false);
         setSuccess(true);
         setError("");
       } else {
         setError(data.message || "Failed to reset password");
       }
     } catch (err: unknown) {
+      if (isOtpMaxAttemptsError(err)) {
+        setForgotOtp("");
+        setOtpAttemptsExceeded(true);
+      }
       setError(getApiErrorMessage(err, "An error occurred"));
     } finally {
       setIsLoading(false);
@@ -233,6 +270,7 @@ export function useLogin() {
   const handleBackToLoginAfterReset = () => {
     setSuccess(false);
     setResetSuccessMessage("");
+    setOtpAttemptsExceeded(false);
     setAuthMode("login");
     setForgotEmail("");
     setForgotOtp("");
@@ -240,41 +278,17 @@ export function useLogin() {
   };
 
   return {
-    formData,
-    showPassword,
-    setShowPassword,
-    error,
-    setError,
-    success,
-    setSuccess,
-    redirectPath,
-    isLoading,
-    isGoogleLoading,
-    isUnverifiedGoogle,
-    isDevelopment,
-    showMockGoogle,
-    setShowMockGoogle,
-    authMode,
-    setAuthMode,
-    forgotEmail,
-    setForgotEmail,
-    forgotOtp,
-    setForgotOtp,
-    newPassword,
-    setNewPassword,
-    showNewPassword,
-    setShowNewPassword,
-    resetSuccessMessage,
-    setResetSuccessMessage,
-    handleChange,
-    handleSubmit,
-    handleForgotPasswordSubmit,
-    handleResetPasswordSubmit,
-    handleGoogleLogin,
-    handleGoogleLoginClick,
-    handleMockGoogleSelect,
-    handleCloseMockGoogle,
-    handleBackToLoginAfterReset
+    formData, showPassword, setShowPassword, error, setError,
+    success, setSuccess, redirectPath, isLoading, isGoogleLoading,
+    isUnverifiedGoogle, isDevelopment, showMockGoogle, setShowMockGoogle,
+    authMode, setAuthMode, forgotEmail, setForgotEmail, forgotOtp, setForgotOtp,
+    newPassword, setNewPassword, showNewPassword, setShowNewPassword,
+    resetSuccessMessage, setResetSuccessMessage,
+    otpAttemptsExceeded, isResendingResetOtp, resetOtpCooldown,
+    handleChange, handleSubmit, handleForgotPasswordSubmit,
+    handleResetPasswordSubmit, handleResendResetOtp,
+    handleGoogleLogin, handleGoogleLoginClick, handleMockGoogleSelect,
+    handleCloseMockGoogle, handleBackToLoginAfterReset,
   };
 }
 

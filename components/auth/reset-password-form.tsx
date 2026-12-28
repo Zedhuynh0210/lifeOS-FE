@@ -2,7 +2,8 @@
 
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Mail, Lock, Sparkles, Eye, EyeOff, ArrowLeft, AlertCircle, CheckCircle2 } from "lucide-react";
+import { formatCountdown } from "@/lib/otp";
+import { Mail, Lock, Sparkles, Eye, EyeOff, ArrowLeft, AlertCircle, CheckCircle2, RotateCcw } from "lucide-react";
 
 interface ResetPasswordFormProps {
   forgotEmail: string;
@@ -13,11 +14,15 @@ interface ResetPasswordFormProps {
   showNewPassword: boolean;
   setShowNewPassword: (show: boolean) => void;
   handleResetPasswordSubmit: (e: React.FormEvent) => void;
+  onResendOtp: () => void;
   setAuthMode: (mode: "login" | "forgot_email" | "reset_password") => void;
   error: string;
   setError: (err: string) => void;
   resetSuccessMessage: string;
   setResetSuccessMessage: (msg: string) => void;
+  otpAttemptsExceeded: boolean;
+  isResendingResetOtp: boolean;
+  resetOtpCooldown: number;
   isLoading: boolean;
   formVariants: Variants;
   errorVariants: Variants;
@@ -32,11 +37,15 @@ export default function ResetPasswordForm({
   showNewPassword,
   setShowNewPassword,
   handleResetPasswordSubmit,
+  onResendOtp,
   setAuthMode,
   error,
   setError,
   resetSuccessMessage,
   setResetSuccessMessage,
+  otpAttemptsExceeded,
+  isResendingResetOtp,
+  resetOtpCooldown,
   isLoading,
   formVariants,
   errorVariants
@@ -163,6 +172,27 @@ export default function ResetPasswordForm({
               </>
             )}
           </Button>
+          <button
+            type="button"
+            disabled={isResendingResetOtp || isLoading || resetOtpCooldown > 0}
+            onClick={onResendOtp}
+            className={`text-xs font-semibold flex items-center justify-center gap-1.5 transition-all py-2.5 rounded-xl border mx-auto px-4 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              otpAttemptsExceeded && resetOtpCooldown === 0
+                ? "w-full max-w-xs border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-bold shadow-sm ring-2 ring-amber-500/30 animate-pulse"
+                : "border-transparent text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-zinc-100 dark:hover:bg-zinc-900/60"
+            }`}
+          >
+            <RotateCcw className={`h-3.5 w-3.5 ${isResendingResetOtp ? "animate-spin" : ""}`} />
+            <span>
+              {isResendingResetOtp
+                ? "Sending new OTP..."
+                : resetOtpCooldown > 0
+                  ? `Resend code in ${formatCountdown(resetOtpCooldown)}`
+                  : otpAttemptsExceeded
+                    ? "Request New OTP"
+                    : "Resend OTP"}
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => {

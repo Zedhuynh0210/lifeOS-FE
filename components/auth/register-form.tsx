@@ -31,6 +31,7 @@ interface RegisterFormProps {
   showConfirmPassword: boolean;
   setShowConfirmPassword: (show: boolean) => void;
   error: string;
+  canResumeVerification: boolean;
   isLoading: boolean;
   isGoogleLoading: boolean;
   setShowTermsModal: (show: boolean) => void;
@@ -48,6 +49,7 @@ export default function RegisterForm({
   showConfirmPassword,
   setShowConfirmPassword,
   error,
+  canResumeVerification,
   isLoading,
   isGoogleLoading,
   setShowTermsModal,
@@ -104,7 +106,14 @@ export default function RegisterForm({
           >
             <div className="flex items-center gap-2.5 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-500 dark:text-red-400 text-xs font-semibold">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
+              <span>
+                {error}
+                {canResumeVerification && (
+                  <Link href="/verify" className="ml-1 underline whitespace-nowrap">
+                    Enter code
+                  </Link>
+                )}
+              </span>
             </div>
           </motion.div>
         )}

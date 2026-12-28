@@ -95,6 +95,15 @@ const apiClient: AxiosInstance = axios.create({
   },
 });
 
+export function getApiErrorCode(err: unknown): string | undefined {
+  if (!axios.isAxiosError(err)) return undefined;
+  return (err.response?.data as { code?: string } | undefined)?.code;
+}
+
+export function isOtpMaxAttemptsError(err: unknown): boolean {
+  return getApiErrorCode(err) === "OTP_MAX_ATTEMPTS";
+}
+
 export function getApiErrorMessage(
   err: unknown,
   fallback = "Something went wrong"
