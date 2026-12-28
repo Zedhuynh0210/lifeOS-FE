@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/axios";
+import { toVnDateInputValue } from "@/lib/date";
 import { toApiTaskPriority, toIsoDeadline } from "@/services/task";
 import {
   useCreateTaskMutation,
@@ -49,9 +50,16 @@ export function useKanbanTaskCrud({
 
     if (existingId) {
       const existingTask = tasks.find((t) => t.id === existingId);
+      // The backend rejects past deadlines, so an overdue one is only sent when it was changed
+      const isDeadlineUnchanged =
+        existingTask !== undefined &&
+        toVnDateInputValue(existingTask.deadline) === toVnDateInputValue(payload.deadline);
       await updateTaskMutation.mutateAsync({
         id: existingId,
-        payload: apiPayload,
+        payload: {
+          ...apiPayload,
+          deadline: isDeadlineUnchanged ? undefined : apiPayload.deadline ?? null,
+        },
       });
       if (existingTask && existingTask.status !== payload.status) {
         await updateTaskStatusMutation.mutateAsync({

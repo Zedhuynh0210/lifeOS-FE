@@ -236,7 +236,8 @@ export function useTaskModal({
       setError("Please enter a task title.");
       return;
     }
-    if (!task && minDeadline && deadline && deadline < minDeadline) {
+    const isDeadlineChanged = deadline !== toVnDateInputValue(task?.deadline);
+    if (isDeadlineChanged && minDeadline && deadline && deadline < minDeadline) {
       setError("Deadline cannot be in the past.");
       return;
     }

@@ -92,7 +92,8 @@ export interface UpdateTaskPayload {
   title: string;
   description?: string;
   priority: ApiTaskPriority;
-  deadline?: string;
+  /** Omit to keep the current deadline, null to remove it. */
+  deadline?: string | null;
   tags?: string[];
 }
 

@@ -227,7 +227,7 @@ export const taskService = {
       description: payload.description?.trim() ?? "",
       priority: payload.priority,
       tags: payload.tags ?? [],
-      ...(payload.deadline ? { deadline: payload.deadline } : {}),
+      ...(payload.deadline !== undefined ? { deadline: payload.deadline } : {}),
     };
 
     const response = await apiClient.put<UpdateTaskResponse | ApiTask>(
