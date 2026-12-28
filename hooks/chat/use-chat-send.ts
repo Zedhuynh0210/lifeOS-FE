@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { getApiErrorMessage } from "@/lib/axios";
+import { getApiErrorCode, getApiErrorMessage } from "@/lib/axios";
 import {
   emitChatMessageSend,
   isChatSocketConnected,
@@ -119,7 +119,10 @@ export function useChatSend({
           clientTempId,
           { pending: false, failed: true }
         );
-        toast.error(getApiErrorMessage(err, "Failed to send message"));
+        const code = getApiErrorCode(err);
+        if (code !== "PLAN_LIMIT_REACHED" && code !== "UPGRADE_REQUIRED") {
+          toast.error(getApiErrorMessage(err, "Failed to send message"));
+        }
       }
     },
     [queryClient, revokeBlobs]

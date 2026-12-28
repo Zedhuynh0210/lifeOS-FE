@@ -18,6 +18,7 @@ interface ChatComposerProps {
   draft: string;
   onDraftChange: (val: string) => void;
   selectedFiles: File[];
+  maxFiles?: number;
   onAddFiles: (files: File[]) => void;
   onRemoveFile: (index: number) => void;
   replyingTo: ChatMessageItem | null;
@@ -40,6 +41,7 @@ export default function ChatComposer({
   draft,
   onDraftChange,
   selectedFiles,
+  maxFiles = MAX_CHAT_FILES,
   onAddFiles,
   onRemoveFile,
   replyingTo,
@@ -124,7 +126,7 @@ export default function ChatComposer({
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-[10px] font-semibold text-zinc-400 px-0.5">
             <span>
-              Attachments ({previews.length}/{MAX_CHAT_FILES})
+              Attachments ({previews.length}/{maxFiles})
             </span>
           </div>
           <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
@@ -186,8 +188,8 @@ export default function ChatComposer({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={isSending || selectedFiles.length >= MAX_CHAT_FILES}
-          title={`Attach up to ${MAX_CHAT_FILES} files`}
+          disabled={isSending || (maxFiles >= MAX_CHAT_FILES && selectedFiles.length >= maxFiles)}
+          title={`Attach up to ${maxFiles} file${maxFiles === 1 ? "" : "s"}`}
           aria-label="Attach images or files"
           className="relative h-10 w-10 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >

@@ -18,9 +18,11 @@ import {
   useDeleteMessageMutation,
   useMarkConversationReadMutation,
 } from "@/hooks/queries/use-chat-query";
+import { useMySubscriptionQuery } from "@/hooks/queries/use-payment-query";
 import { useChatSend } from "@/hooks/chat/use-chat-send";
 import { useConversationTypingUsers } from "@/hooks/use-social-realtime-store";
 import { chatService } from "@/services/chat";
+import { upgradeModalStore } from "@/store/upgrade-modal-store";
 import type { ChatLightboxItem } from "@/types/chat-media";
 import type { ChatConversationItem, ChatMessageItem } from "@/types/social";
 
@@ -61,6 +63,12 @@ export function useChatWindow(
   const prevScrollSnapshotRef = useRef<{ height: number; top: number } | null>(null);
 
   const messagesQuery = useChatMessagesQuery(conversationId, Boolean(conversationId));
+  const subscriptionQuery = useMySubscriptionQuery(Boolean(currentUserId));
+  const planFileLimit = subscriptionQuery.data?.limits.maxChatFilesPerMessage;
+  const maxChatFiles =
+    typeof planFileLimit === "number" && planFileLimit > 0
+      ? Math.min(planFileLimit, MAX_CHAT_FILES)
+      : MAX_CHAT_FILES;
   const markReadMutation = useMarkConversationReadMutation();
   const deleteMessageMutation = useDeleteMessageMutation();
   const deleteForMeMutation = useDeleteMessageForMeMutation();
@@ -184,9 +192,21 @@ export function useChatWindow(
     if (!incoming.length) return;
     setSelectedFiles((prev) => {
       const combined = [...prev, ...incoming];
-      if (combined.length > MAX_CHAT_FILES) {
-        toast.warning(`Maximum ${MAX_CHAT_FILES} files per message.`);
-        return combined.slice(0, MAX_CHAT_FILES);
+      if (combined.length > maxChatFiles) {
+        if (maxChatFiles < MAX_CHAT_FILES) {
+          const tier = subscriptionQuery.data?.tier ?? "FREE";
+          upgradeModalStore.open({
+            code: "PLAN_LIMIT_REACHED",
+            message: `Your ${tier} plan allows up to ${maxChatFiles} file${maxChatFiles === 1 ? "" : "s"} per message. Upgrade to Plus or Pro to send up to ${MAX_CHAT_FILES} files at once.`,
+            requiredTier: "PLUS",
+            currentTier: tier,
+            limit: maxChatFiles,
+            currentUsage: combined.length,
+          });
+        } else {
+          toast.warning(`Maximum ${maxChatFiles} files per message.`);
+        }
+        return combined.slice(0, maxChatFiles);
       }
       return combined;
     });
@@ -256,6 +276,7 @@ export function useChatWindow(
     draft,
     handleDraftChange,
     selectedFiles,
+    maxChatFiles,
     handleAddFiles,
     handleRemoveFile,
     replyingTo,

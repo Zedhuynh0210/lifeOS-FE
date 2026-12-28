@@ -56,6 +56,7 @@ export default function ChatWindow({
     draft,
     handleDraftChange,
     selectedFiles,
+    maxChatFiles,
     handleAddFiles,
     handleRemoveFile,
     replyingTo,
@@ -223,6 +224,7 @@ export default function ChatWindow({
           draft={draft}
           onDraftChange={handleDraftChange}
           selectedFiles={selectedFiles}
+          maxFiles={maxChatFiles}
           onAddFiles={handleAddFiles}
           onRemoveFile={handleRemoveFile}
           replyingTo={replyingTo}
