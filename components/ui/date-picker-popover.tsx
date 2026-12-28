@@ -50,7 +50,7 @@ export default function DatePickerPopover({
     <div
       className={`absolute ${
         align === "right" ? "right-0" : "left-0"
-      } top-full mt-1.5 z-40 w-[268px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-900/15 dark:shadow-black/60 p-3 space-y-2.5`}
+      } top-full mt-1.5 z-40 w-[min(268px,calc(100vw-2rem))] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-900/15 dark:shadow-black/60 p-3 space-y-2.5`}
     >
       <div className="flex items-center gap-1.5">
         <button

@@ -101,7 +101,7 @@ export default function ChatMessageBubble({
           </div>
         )}
 
-        <div className={`flex flex-col ${isOwn ? "items-end" : "items-start"}`}>
+        <div className={`flex flex-col min-w-0 max-w-full ${isOwn ? "items-end" : "items-start"}`}>
           {!isOwn && isGroup && showSenderName && message.sender?.name && (
             <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1 ml-1">
               {message.sender.name}
@@ -109,12 +109,12 @@ export default function ChatMessageBubble({
           )}
 
           <div
-            className={`flex items-center gap-1.5 ${
+            className={`flex items-center gap-1.5 max-w-full ${
               isOwn ? "flex-row-reverse" : "flex-row"
             }`}
           >
             <div
-              className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-2xs transition-opacity ${
+              className={`min-w-0 max-w-full rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-2xs transition-opacity ${
                 message.isDeleted
                   ? "border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-100/80 dark:bg-zinc-900/60 text-zinc-400 italic"
                   : isOwn
@@ -141,7 +141,7 @@ export default function ChatMessageBubble({
                           {message.replyTo.senderName}
                         </p>
                       )}
-                      <p className="truncate max-w-[220px] opacity-90">
+                      <p className="truncate max-w-full opacity-90">
                         {message.replyTo.content || "Replied message"}
                       </p>
                     </div>
@@ -155,7 +155,7 @@ export default function ChatMessageBubble({
                   />
 
                   {trimmedContent.length > 0 && (
-                    <p className="whitespace-pre-wrap break-words">
+                    <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       {message.content}
                     </p>
                   )}

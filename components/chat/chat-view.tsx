@@ -52,7 +52,7 @@ export default function ChatView({
               <p className="text-sm font-semibold">Loading messages...</p>
             </div>
           ) : (
-            <div className="flex-1 min-h-[calc(100vh-7.5rem)] max-h-[calc(100vh-7.5rem)] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/60 shadow-sm overflow-hidden flex flex-col md:flex-row">
+            <div className="flex-1 h-[calc(100dvh-6.5rem)] sm:h-[calc(100dvh-7.5rem)] max-h-[calc(100dvh-6.5rem)] sm:max-h-[calc(100dvh-7.5rem)] rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/60 shadow-sm overflow-hidden flex flex-col md:flex-row">
               <div
                 className={`${
                   mobileShowThread ? "hidden md:flex" : "flex"

@@ -82,7 +82,7 @@ export default function MeetingDateTimePicker({
       </div>
 
       {picker.open && (
-        <div className="absolute left-0 mt-1.5 z-30 w-[320px] sm:w-[370px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-900/15 dark:shadow-black/60 p-3 space-y-2.5">
+        <div className="absolute left-0 mt-1.5 z-30 w-full min-w-[260px] max-w-[370px] sm:w-[370px] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl shadow-zinc-900/15 dark:shadow-black/60 p-2.5 sm:p-3 space-y-2.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
@@ -107,7 +107,7 @@ export default function MeetingDateTimePicker({
             </button>
           </div>
 
-          <div className="grid grid-cols-[1fr_104px] gap-3 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+          <div className="grid grid-cols-[1fr_88px] sm:grid-cols-[1fr_104px] gap-2 sm:gap-3 pt-1 border-t border-zinc-100 dark:border-zinc-800">
             <div>
               <div className="flex items-center justify-between mb-2">
                 <button

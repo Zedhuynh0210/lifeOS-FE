@@ -165,11 +165,11 @@ export default function MeetingDetailView({
                 onRsvp={(st) => void handleRsvp(st)}
               />
 
-              <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white dark:bg-zinc-900/75 border border-zinc-200/80 dark:border-zinc-800/80 w-fit shadow-xs">
+              <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white dark:bg-zinc-900/75 border border-zinc-200/80 dark:border-zinc-800/80 w-fit max-w-full overflow-x-auto shadow-xs">
                 <button
                   type="button"
                   onClick={() => setActiveTab("overview")}
-                  className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === "overview"
                       ? "bg-indigo-600 text-white shadow-xs"
                       : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -181,7 +181,7 @@ export default function MeetingDetailView({
                 <button
                   type="button"
                   onClick={() => setActiveTab("tasks")}
-                  className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === "tasks"
                       ? "bg-indigo-600 text-white shadow-xs"
                       : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -202,7 +202,7 @@ export default function MeetingDetailView({
                 <button
                   type="button"
                   onClick={() => setActiveTab("attendance")}
-                  className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === "attendance"
                       ? "bg-indigo-600 text-white shadow-xs"
                       : "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"

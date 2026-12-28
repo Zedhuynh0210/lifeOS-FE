@@ -90,7 +90,7 @@ export default function MeetingsHeader({
 
       {/* Filters Bar */}
       <div className="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="inline-flex items-center p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950/80 border border-zinc-200/70 dark:border-zinc-800 w-fit">
+        <div className="inline-flex items-center p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950/80 border border-zinc-200/70 dark:border-zinc-800 w-fit max-w-full overflow-x-auto">
           {ROLE_TABS.map((tab) => {
             const active = roleFilter === tab.id;
             return (
@@ -98,7 +98,7 @@ export default function MeetingsHeader({
                 key={tab.id}
                 type="button"
                 onClick={() => onRoleChange(tab.id)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
                   active
                     ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs"
                     : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"

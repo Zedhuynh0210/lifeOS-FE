@@ -68,7 +68,7 @@ export default function NavbarMobileControls({
   onLogout,
 }: NavbarMobileControlsProps) {
   return (
-    <div className="md:hidden flex items-center gap-2" suppressHydrationWarning>
+    <div className="md:hidden flex items-center gap-1 sm:gap-2 shrink-0" suppressHydrationWarning>
       {isRegularUser && (
         <>
           <Tooltip content="Search">
@@ -140,7 +140,7 @@ export default function NavbarMobileControls({
         </SheetTrigger>
         <SheetContent
           side="right"
-          className="w-[300px] bg-white dark:bg-zinc-950 border-zinc-200/80 dark:border-zinc-800/80 flex flex-col justify-between py-6 px-5"
+          className="w-[min(86vw,300px)] bg-white dark:bg-zinc-950 border-zinc-200/80 dark:border-zinc-800/80 flex flex-col justify-between gap-6 py-6 px-5 overflow-y-auto custom-scrollbar"
         >
           <div className="flex flex-col gap-6">
             <div className="flex items-center gap-2.5">

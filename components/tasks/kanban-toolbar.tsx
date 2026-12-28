@@ -57,8 +57,8 @@ export default function KanbanToolbar({
 }: KanbanToolbarProps) {
   return (
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 rounded-2xl bg-white/90 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-      <div className="flex flex-wrap items-center gap-2.5 flex-1">
-        <div className="relative flex-1 min-w-[200px] max-w-xs">
+      <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
           <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
@@ -79,7 +79,7 @@ export default function KanbanToolbar({
           )}
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/80 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70 overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/80 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70 max-w-full overflow-x-auto">
           {SOURCE_FILTER_OPTIONS.map((opt) => {
             const active = sourceFilter === opt.value;
             return (
@@ -99,7 +99,7 @@ export default function KanbanToolbar({
           })}
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/80 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70 overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/80 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70 max-w-full overflow-x-auto">
           {PRIORITY_FILTER_OPTIONS.map((level) => {
             const active = priorityFilter === level;
             return (

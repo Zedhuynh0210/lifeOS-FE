@@ -75,7 +75,7 @@ export default function MeetingAttendancePanel({
   return (
     <aside
       aria-label="AI Attendance panel"
-      className="w-full sm:w-84 shrink-0 border-l border-zinc-800 bg-zinc-900/95 text-zinc-100 flex flex-col h-full overflow-hidden"
+      className="absolute inset-0 sm:static z-30 w-full sm:w-84 shrink-0 border-l border-zinc-800 bg-zinc-900/95 text-zinc-100 flex flex-col h-full overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">

@@ -72,13 +72,13 @@ export default function VerifyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex flex-col items-center justify-center relative overflow-hidden px-4 py-12 transition-colors duration-300">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex flex-col items-center justify-center relative overflow-hidden px-4 pt-16 pb-12 sm:py-12 transition-colors duration-300">
       {/* Background Decorative Ambient Blurs */}
       <div className="absolute top-1/4 right-1/4 w-[400px] h-[400px] bg-indigo-600/5 dark:bg-indigo-500/5 rounded-full blur-[100px] pointer-events-none" />
       <div className="absolute bottom-1/4 left-1/4 w-[350px] h-[350px] bg-emerald-600/5 dark:bg-emerald-500/5 rounded-full blur-[90px] pointer-events-none" />
 
       {/* Floating Home Link */}
-      <Link href="/" className="absolute top-6 left-6 inline-flex items-center gap-2 text-sm font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors group z-10">
+      <Link href="/" className="absolute top-4 left-4 sm:top-6 sm:left-6 inline-flex items-center gap-2 text-sm font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors group z-10">
         <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
         <span>Back to main</span>
       </Link>

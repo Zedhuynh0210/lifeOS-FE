@@ -60,7 +60,7 @@ export default function NotificationsDropdownView({
           onClick={handleToggleOpen}
           aria-label="Notifications"
           aria-expanded={open}
-          className={`relative h-10 w-10 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
+          className={`relative h-9 w-9 md:h-10 md:w-10 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 ${
             open
               ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
               : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80"
@@ -82,7 +82,7 @@ export default function NotificationsDropdownView({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
-            className="absolute right-0 mt-2.5 w-80 sm:w-96 rounded-2xl bg-white/95 dark:bg-zinc-950/95 border border-zinc-200/90 dark:border-zinc-800/90 shadow-2xl shadow-zinc-900/10 dark:shadow-black/70 z-50 backdrop-blur-xl overflow-hidden"
+            className="fixed inset-x-3 top-[78px] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2.5 w-auto sm:w-96 max-h-[calc(100dvh-96px)] flex flex-col rounded-2xl bg-white/95 dark:bg-zinc-950/95 border border-zinc-200/90 dark:border-zinc-800/90 shadow-2xl shadow-zinc-900/10 dark:shadow-black/70 z-50 backdrop-blur-xl overflow-hidden"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-100 dark:border-zinc-800/80">

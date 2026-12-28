@@ -78,7 +78,7 @@ export default function MeetingVideoRoom({
         className={
           isMinimized
             ? "fixed bottom-0 right-0 h-0 w-0 overflow-hidden opacity-0 pointer-events-none"
-            : "fixed inset-x-3 sm:inset-x-6 top-[84px] bottom-4 z-40 rounded-3xl overflow-hidden border border-zinc-800 bg-zinc-950 text-white shadow-2xl shadow-black/50 flex flex-col"
+            : "fixed inset-x-2 sm:inset-x-6 top-[78px] sm:top-[84px] bottom-2 sm:bottom-4 z-40 rounded-2xl sm:rounded-3xl overflow-hidden border border-zinc-800 bg-zinc-950 text-white shadow-2xl shadow-black/50 flex flex-col"
         }
       >
         <MeetingRoomTopBar
@@ -137,7 +137,7 @@ export default function MeetingVideoRoom({
           </div>
         )}
 
-        <div className="flex-1 min-h-0 flex overflow-hidden">
+        <div className="relative flex-1 min-h-0 flex overflow-hidden">
           <div className="flex-1 min-w-0 relative">
             <MeetingLiveKitStage
               meetingId={meetingId}

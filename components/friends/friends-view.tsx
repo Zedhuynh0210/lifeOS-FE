@@ -86,12 +86,12 @@ export default function FriendsView({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800">
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 max-w-full overflow-x-auto">
                     <button
                       type="button"
                       onClick={() => setActiveTab("friends")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                         activeTab === "friends"
                           ? "bg-indigo-600 text-white shadow-xs"
                           : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
@@ -113,7 +113,7 @@ export default function FriendsView({
                     <button
                       type="button"
                       onClick={() => setActiveTab("requests")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                         activeTab === "requests"
                           ? "bg-indigo-600 text-white shadow-xs"
                           : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
@@ -137,7 +137,7 @@ export default function FriendsView({
                     <button
                       type="button"
                       onClick={() => setActiveTab("search")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                         activeTab === "search"
                           ? "bg-indigo-600 text-white shadow-xs"
                           : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"

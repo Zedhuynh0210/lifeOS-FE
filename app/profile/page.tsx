@@ -79,16 +79,18 @@ export default function ProfilePage() {
 
       <Navbar />
 
-      {/* Floating Back to Dashboard Link */}
-      <Link 
-        href="/" 
-        className="absolute top-24 left-6 md:left-8 inline-flex items-center gap-2 text-sm font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors group z-20"
-      >
-        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-        <span>Back to Dashboard</span>
-      </Link>
+      {/* Back to Dashboard Link */}
+      <div className="relative z-20 pt-24 px-4 sm:px-6 lg:px-8 w-full">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors group"
+        >
+          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+          <span>Back to Dashboard</span>
+        </Link>
+      </div>
 
-      <main className="flex-grow pt-32 pb-20 px-4 relative z-10 flex items-center justify-center">
+      <main className="flex-grow pt-6 pb-20 px-4 relative z-10 flex items-center justify-center">
         {isLoading ? (
           <div className="flex flex-col items-center gap-3">
             <Loader2 className="h-8 w-8 text-indigo-500 animate-spin" />

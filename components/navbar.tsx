@@ -21,7 +21,7 @@ export default function Navbar() {
             : "h-20 bg-transparent border-b border-transparent"
         }`}
       >
-        <div className="w-full h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
+        <div className="w-full h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
           <Link
             href="/"
             className="flex items-center gap-2.5 group shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"

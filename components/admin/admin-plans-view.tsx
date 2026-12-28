@@ -62,11 +62,11 @@ export default function AdminPlansView({
         </div>
 
         {/* Summary Pills */}
-        <div className="mt-5 grid grid-cols-3 gap-3 max-w-md">
-          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5 flex items-center gap-2.5">
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 max-w-md">
+          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3 py-2.5 flex items-center gap-2.5 min-w-0">
             <Layers className="h-4 w-4 text-indigo-500 shrink-0" />
-            <div>
-              <p className="text-[10px] font-bold uppercase text-zinc-400">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase text-zinc-400 truncate">
                 Total
               </p>
               <p className="text-sm font-extrabold text-zinc-900 dark:text-white tabular-nums">
@@ -75,10 +75,10 @@ export default function AdminPlansView({
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5 flex items-center gap-2.5">
+          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3 py-2.5 flex items-center gap-2.5 min-w-0">
             <Eye className="h-4 w-4 text-emerald-500 shrink-0" />
-            <div>
-              <p className="text-[10px] font-bold uppercase text-zinc-400">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase text-zinc-400 truncate">
                 Active
               </p>
               <p className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
@@ -87,10 +87,10 @@ export default function AdminPlansView({
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5 flex items-center gap-2.5">
+          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 px-3 py-2.5 flex items-center gap-2.5 min-w-0">
             <EyeOff className="h-4 w-4 text-amber-500 shrink-0" />
-            <div>
-              <p className="text-[10px] font-bold uppercase text-zinc-400">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase text-zinc-400 truncate">
                 Hidden
               </p>
               <p className="text-sm font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">

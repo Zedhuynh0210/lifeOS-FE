@@ -47,9 +47,9 @@ export default function HabitsToolbar({
 }: HabitsToolbarProps) {
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-white/90 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800/80 shadow-xs">
-      <div className="flex flex-wrap items-center gap-2 flex-1">
+      <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
         {/* Search */}
-        <div className="relative flex-1 min-w-[190px] max-w-xs">
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[190px] sm:max-w-xs">
           <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
@@ -71,7 +71,7 @@ export default function HabitsToolbar({
         </div>
 
         {/* Frequency Pills */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70 max-w-full overflow-x-auto">
           {FREQUENCY_PILLS.map((pill) => {
             const active = frequencyFilter === pill.id;
             return (
@@ -79,7 +79,7 @@ export default function HabitsToolbar({
                 key={pill.id}
                 type="button"
                 onClick={() => onFrequencyFilterChange(pill.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                   active
                     ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs"
                     : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
@@ -92,7 +92,7 @@ export default function HabitsToolbar({
         </div>
 
         {/* Status Pills */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-950/70 border border-zinc-200/70 dark:border-zinc-800/70 max-w-full overflow-x-auto">
           {STATUS_PILLS.map((pill) => {
             const active = statusFilter === pill.id;
             return (
@@ -100,7 +100,7 @@ export default function HabitsToolbar({
                 key={pill.id}
                 type="button"
                 onClick={() => onStatusFilterChange(pill.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                   active
                     ? "bg-indigo-600 text-white shadow-xs"
                     : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"

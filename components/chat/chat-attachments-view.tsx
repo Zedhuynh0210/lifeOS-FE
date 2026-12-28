@@ -43,10 +43,10 @@ export default function ChatAttachmentsView({
 
   const imageGridClass =
     images.length === 1
-      ? "block"
+      ? "block max-w-full"
       : images.length === 2
-        ? "grid grid-cols-2 gap-1.5 max-w-[300px]"
-        : "grid grid-cols-3 gap-1.5 max-w-[320px]";
+        ? "grid grid-cols-2 gap-1.5 w-full max-w-[300px]"
+        : "grid grid-cols-3 gap-1.5 w-full max-w-[320px]";
 
   return (
     <div className="flex flex-col gap-2">
@@ -66,7 +66,9 @@ export default function ChatAttachmentsView({
                   })
                 }
                 className={`block rounded-xl overflow-hidden cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
-                  images.length === 1 ? "max-w-[260px]" : "aspect-square w-full"
+                  images.length === 1
+                    ? "max-w-full sm:max-w-[260px]"
+                    : "aspect-square w-full"
                 }`}
               >
                 <img
@@ -74,7 +76,7 @@ export default function ChatAttachmentsView({
                   alt={att.filename}
                   className={
                     images.length === 1
-                      ? "max-h-64 w-auto object-cover rounded-xl hover:opacity-95 transition-opacity"
+                      ? "max-h-64 max-w-full w-auto object-cover rounded-xl hover:opacity-95 transition-opacity"
                       : "h-full w-full object-cover hover:opacity-95 transition-opacity"
                   }
                 />
@@ -92,7 +94,7 @@ export default function ChatAttachmentsView({
             controls
             preload="metadata"
             src={att.url}
-            className="max-h-64 max-w-[280px] rounded-xl bg-black"
+            className="max-h-64 w-full max-w-[280px] rounded-xl bg-black"
           />
         ) : null
       )}
@@ -117,7 +119,7 @@ export default function ChatAttachmentsView({
               <FileText className="h-4 w-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold truncate max-w-[180px]">
+              <p className="text-xs font-bold truncate">
                 {att.filename}
               </p>
               {att.size ? (

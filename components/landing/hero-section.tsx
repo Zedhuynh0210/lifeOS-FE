@@ -98,16 +98,17 @@ export default function HeroSection({
 
         <div className="bg-white dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-md">
           {/* Mockup Topbar */}
-          <div className="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/50">
-            <div className="flex items-center gap-2">
-              <div className="w-3.5 h-3.5 rounded-full bg-red-400/80" />
-              <div className="w-3.5 h-3.5 rounded-full bg-yellow-400/80" />
-              <div className="w-3.5 h-3.5 rounded-full bg-green-400/80" />
-              <span className="text-xs text-zinc-400 dark:text-zinc-500 font-mono ml-4 select-none">dashboard.lifeos.app</span>
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2 bg-zinc-50/50 dark:bg-zinc-900/50">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-red-400/80 shrink-0" />
+              <div className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-yellow-400/80 shrink-0" />
+              <div className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-green-400/80 shrink-0" />
+              <span className="text-xs text-zinc-400 dark:text-zinc-500 font-mono ml-2 sm:ml-4 select-none truncate">dashboard.lifeos.app</span>
             </div>
-            <div className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-xs font-semibold">Live Interactive Mockup</span>
+            <div className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400 shrink-0">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <span className="text-xs font-semibold hidden sm:inline">Live Interactive Mockup</span>
+              <span className="text-[11px] font-semibold sm:hidden">Live</span>
             </div>
           </div>
 
